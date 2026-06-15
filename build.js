@@ -1,7 +1,11 @@
 const esbuild = require('esbuild');
 const path = require('path');
 
+const rootDir = __dirname;
+const asBuildPath = (relativePath) => `./${relativePath.replace(/\\/g, '/')}`;
+
 const baseConfig = {
+    absWorkingDir: rootDir,
     bundle: true,
     platform: 'browser',
     format: 'esm',
@@ -23,8 +27,8 @@ async function build() {
         console.log('Building renderer process code...');
         await Promise.all(entryPoints.map(point => esbuild.build({
             ...baseConfig,
-            entryPoints: [point.in],
-            outfile: `${point.out}.js`,
+            entryPoints: [asBuildPath(point.in)],
+            outfile: asBuildPath(`${point.out}.js`),
         })));
         console.log('✅ Renderer builds successful!');
     } catch (e) {
@@ -37,8 +41,8 @@ async function watch() {
     try {
         const contexts = await Promise.all(entryPoints.map(point => esbuild.context({
             ...baseConfig,
-            entryPoints: [point.in],
-            outfile: `${point.out}.js`,
+            entryPoints: [asBuildPath(point.in)],
+            outfile: asBuildPath(`${point.out}.js`),
         })));
         
         console.log('Watching for changes...');

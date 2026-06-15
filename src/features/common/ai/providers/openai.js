@@ -1,4 +1,165 @@
 const WebSocket = require('ws');
+const nodeFetch = require('node-fetch');
+const { HttpsProxyAgent } = require('https-proxy-agent');
+
+const BACKGROUND_REASONING_EFFORTS = new Set(['high', 'xhigh']);
+const OPENAI_BACKGROUND_POLL_INTERVAL_MS = 2500;
+const OPENAI_BACKGROUND_MAX_WAIT_MS = 30 * 60 * 1000;
+const proxyAgentCache = new Map();
+
+function createAbortError(reason) {
+  const message = typeof reason === 'string' ? reason : 'OpenAI request aborted';
+  const error = new Error(message);
+  error.name = 'AbortError';
+  return error;
+}
+
+function throwIfAborted(signal) {
+  if (signal?.aborted) {
+    throw createAbortError(signal.reason);
+  }
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    try {
+      throwIfAborted(signal);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
+
+    const onAbort = () => {
+      clearTimeout(timeoutId);
+      cleanup();
+      reject(createAbortError(signal.reason));
+    };
+
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function normalizeProxyUrl(proxyUrl) {
+  const candidate = typeof proxyUrl === 'string' ? proxyUrl.trim() : '';
+  if (!candidate) return '';
+
+  const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)
+    ? candidate
+    : `http://${candidate}`;
+
+  try {
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    parsed.hash = '';
+    return parsed.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function getProxyAgent(proxyUrl) {
+  const normalized = normalizeProxyUrl(proxyUrl);
+  if (!normalized) return null;
+
+  if (!proxyAgentCache.has(normalized)) {
+    proxyAgentCache.set(normalized, new HttpsProxyAgent(normalized));
+  }
+
+  return proxyAgentCache.get(normalized);
+}
+
+function nodeStreamToWebStream(nodeStream) {
+  if (!nodeStream) return null;
+  if (typeof nodeStream.getReader === 'function') return nodeStream;
+  if (typeof nodeStream.on !== 'function') {
+    return new ReadableStream({
+      start(controller) {
+        const chunk = typeof nodeStream === 'string'
+          ? new TextEncoder().encode(nodeStream)
+          : nodeStream;
+        if (chunk) {
+          controller.enqueue(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk));
+        }
+        controller.close();
+      },
+    });
+  }
+
+  return new ReadableStream({
+    start(controller) {
+      nodeStream.on('data', (chunk) => {
+        controller.enqueue(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk));
+      });
+      nodeStream.on('end', () => controller.close());
+      nodeStream.on('error', (error) => controller.error(error));
+    },
+    cancel() {
+      if (typeof nodeStream.destroy === 'function') {
+        nodeStream.destroy();
+      }
+    },
+  });
+}
+
+function nodeFetchResponseToFetchLikeResponse(response) {
+  return {
+    ok: response.ok,
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+    body: nodeStreamToWebStream(response.body),
+    json: () => response.json(),
+    text: () => response.text(),
+  };
+}
+
+function createFetchLikeStreamResponse(stream, headers = {}) {
+  const response = {
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    headers: typeof Headers === 'function' ? new Headers(headers) : headers,
+    body: stream,
+    async text() {
+      const reader = stream.getReader();
+      const decoder = new TextDecoder();
+      let text = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+      }
+
+      text += decoder.decode();
+      return text;
+    },
+    async json() {
+      return JSON.parse(await response.text());
+    },
+  };
+
+  return response;
+}
+
+async function aiFetch(url, options = {}, proxyUrl = '') {
+  const agent = getProxyAgent(proxyUrl);
+  if (!agent) {
+    return await fetch(url, options);
+  }
+
+  const response = await nodeFetch(url, { ...options, agent });
+  return nodeFetchResponseToFetchLikeResponse(response);
+}
 
 function isGpt5Model(model) {
   return typeof model === 'string' && model.toLowerCase().startsWith('gpt-5');
@@ -39,6 +200,10 @@ function buildReasoningPayload(model, reasoningEffort) {
   return effort ? { reasoning: { effort } } : {};
 }
 
+function shouldUseBackgroundResponses(model, reasoningEffort) {
+  return isGpt5Model(model) && BACKGROUND_REASONING_EFFORTS.has(normalizeReasoningEffort(reasoningEffort));
+}
+
 function buildResponsesTokenPayload(maxTokens) {
   if (!maxTokens || typeof maxTokens !== 'number') return {};
   return { max_output_tokens: maxTokens };
@@ -56,18 +221,32 @@ function normalizeResponsesRole(role) {
   return 'user';
 }
 
-function normalizeResponsesContentPart(part) {
+function normalizeResponsesContentPart(part, role = 'user') {
+  const isAssistant = role === 'assistant';
+  const textType = isAssistant ? 'output_text' : 'input_text';
+
   if (typeof part === 'string') {
-    return { type: 'input_text', text: part };
+    return { type: textType, text: part };
   }
   if (!part || typeof part !== 'object') return null;
 
   if (part.type === 'text' && typeof part.text === 'string') {
-    return { type: 'input_text', text: part.text };
+    return { type: textType, text: part.text };
   }
   if (part.type === 'input_text' && typeof part.text === 'string') {
-    return { type: 'input_text', text: part.text };
+    return { type: textType, text: part.text };
   }
+  if (part.type === 'output_text' && typeof part.text === 'string') {
+    return { type: textType, text: part.text };
+  }
+  if (isAssistant && part.type === 'refusal') {
+    const refusal = typeof part.refusal === 'string'
+      ? part.refusal
+      : (typeof part.text === 'string' ? part.text : '');
+    return refusal ? { type: 'refusal', refusal } : null;
+  }
+
+  if (isAssistant) return null;
 
   if (part.type === 'image_url') {
     const imageUrl = typeof part.image_url === 'string'
@@ -89,18 +268,19 @@ function convertMessagesToResponsesInput(model, messages) {
   return normalizedMessages
     .filter((message) => message && typeof message === 'object')
     .map((message) => {
+      const role = normalizeResponsesRole(message.role);
       const rawContent = message.content;
       const contentArray = Array.isArray(rawContent) ? rawContent : [rawContent];
       const content = contentArray
-        .map(normalizeResponsesContentPart)
+        .map((part) => normalizeResponsesContentPart(part, role))
         .filter(Boolean);
 
       if (content.length === 0) {
-        content.push({ type: 'input_text', text: '' });
+        content.push({ type: role === 'assistant' ? 'output_text' : 'input_text', text: '' });
       }
 
       return {
-        role: normalizeResponsesRole(message.role),
+        role,
         content
       };
     });
@@ -181,6 +361,143 @@ async function createApiError(response, label) {
 
   const suffix = details ? ` - ${details}` : '';
   return new Error(`${label} API error: ${response.status} ${response.statusText}${suffix}`);
+}
+
+function createJsonHeaders(apiKey) {
+  return {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+async function fetchJson(url, options, label, proxyUrl = '') {
+  const response = await aiFetch(url, options, proxyUrl);
+  if (!response.ok) {
+    throw await createApiError(response, label);
+  }
+  return await response.json();
+}
+
+function getBackgroundError(responseObject) {
+  if (!responseObject || typeof responseObject !== 'object') return '';
+
+  const error = responseObject.error;
+  if (typeof error === 'string') return error;
+  if (typeof error?.message === 'string') return error.message;
+
+  const incomplete = responseObject.incomplete_details;
+  if (typeof incomplete === 'string') return incomplete;
+  if (typeof incomplete?.reason === 'string') return incomplete.reason;
+
+  return '';
+}
+
+async function cancelBackgroundResponse(apiKey, responseId, proxyUrl = '') {
+  if (!responseId) return;
+
+  try {
+    await aiFetch(`https://api.openai.com/v1/responses/${encodeURIComponent(responseId)}/cancel`, {
+      method: 'POST',
+      headers: createJsonHeaders(apiKey),
+    }, proxyUrl);
+  } catch (error) {
+    console.warn(`[OpenAIProvider] Failed to cancel background response ${responseId}:`, error.message);
+  }
+}
+
+async function pollBackgroundResponse({ apiKey, initialResponse, signal, timeoutMs = OPENAI_BACKGROUND_MAX_WAIT_MS, proxyUrl = '' }) {
+  const startedAt = Date.now();
+  let responseObject = initialResponse;
+  let responseId = responseObject?.id;
+
+  if (!responseId) {
+    throw new Error('OpenAI background response did not return an id.');
+  }
+
+  while (responseObject?.status === 'queued' || responseObject?.status === 'in_progress') {
+    throwIfAborted(signal);
+
+    if (Date.now() - startedAt > timeoutMs) {
+      throw new Error(`OpenAI background response timed out after ${Math.round(timeoutMs / 60000)} minutes.`);
+    }
+
+    await sleep(OPENAI_BACKGROUND_POLL_INTERVAL_MS, signal);
+    responseObject = await fetchJson(
+      `https://api.openai.com/v1/responses/${encodeURIComponent(responseId)}`,
+      {
+        method: 'GET',
+        headers: createJsonHeaders(apiKey),
+        signal,
+      },
+      'OpenAI',
+      proxyUrl
+    );
+    responseId = responseObject?.id || responseId;
+  }
+
+  if (responseObject?.status === 'completed') {
+    return responseObject;
+  }
+
+  const details = getBackgroundError(responseObject);
+  const status = responseObject?.status || 'unknown';
+  throw new Error(`OpenAI background response ended with status "${status}"${details ? `: ${details}` : ''}`);
+}
+
+async function createBackgroundResponse({ apiKey, payload, signal, timeoutMs, proxyUrl = '' }) {
+  let responseId = null;
+
+  try {
+    const initialResponse = await fetchJson(
+      'https://api.openai.com/v1/responses',
+      {
+        method: 'POST',
+        headers: createJsonHeaders(apiKey),
+        signal,
+        body: JSON.stringify({
+          ...payload,
+          background: true,
+          stream: false,
+        }),
+      },
+      'OpenAI',
+      proxyUrl
+    );
+
+    responseId = initialResponse?.id || null;
+    return await pollBackgroundResponse({ apiKey, initialResponse, signal, timeoutMs, proxyUrl });
+  } catch (error) {
+    if (signal?.aborted && responseId) {
+      await cancelBackgroundResponse(apiKey, responseId, proxyUrl);
+    }
+    throw error;
+  }
+}
+
+function createSseResponseFromText(text, rawResponse) {
+  const stream = new ReadableStream({
+    start(controller) {
+      const encoder = new TextEncoder();
+      const deltaPayload = JSON.stringify({
+        type: 'response.output_text.delta',
+        delta: text || '',
+      });
+      const completedPayload = JSON.stringify({
+        type: 'response.completed',
+        response: rawResponse,
+      });
+
+      controller.enqueue(encoder.encode(`data: ${deltaPayload}\n\n`));
+      controller.enqueue(encoder.encode(`data: ${completedPayload}\n\n`));
+      controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+      controller.close();
+    },
+  });
+
+  return createFetchLikeStreamResponse(stream, {
+    'Content-Type': 'text/event-stream',
+    Connection: 'keep-alive',
+  });
 }
 
 
@@ -347,7 +664,8 @@ async function createSTT({ apiKey, language = 'en', callbacks = {}, usePortkey =
  * @param {string} [opts.portkeyVirtualKey] - Portkey virtual key
  * @returns {object} LLM instance
  */
-function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2048, usePortkey = false, portkeyVirtualKey, reasoningEffort, ...config }) {
+function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2048, usePortkey = false, portkeyVirtualKey, reasoningEffort, signal, aiProxyUrl = '', proxyUrl = '', ...config }) {
+  const effectiveProxyUrl = normalizeProxyUrl(aiProxyUrl || proxyUrl);
   const callApi = async (messages) => {
     const reasoningPayload = buildReasoningPayload(model, reasoningEffort);
     const temperaturePayload = buildTemperaturePayload(model, temperature);
@@ -355,21 +673,35 @@ function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2
     if (!usePortkey) {
       const responsesInput = convertMessagesToResponsesInput(model, messages);
       const tokenPayload = buildResponsesTokenPayload(maxTokens);
+      const payload = {
+        model,
+        input: responsesInput,
+        ...temperaturePayload,
+        ...tokenPayload,
+        ...reasoningPayload
+      };
 
-      const response = await fetch('https://api.openai.com/v1/responses', {
+      if (config.background !== false && shouldUseBackgroundResponses(model, reasoningEffort)) {
+        const result = await createBackgroundResponse({
+          apiKey,
+          payload,
+          signal,
+          timeoutMs: config.backgroundTimeoutMs,
+          proxyUrl: effectiveProxyUrl,
+        });
+
+        return {
+          content: extractAssistantContentFromResponses(result),
+          raw: result
+        };
+      }
+
+      const response = await aiFetch('https://api.openai.com/v1/responses', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model,
-          input: responsesInput,
-          ...temperaturePayload,
-          ...tokenPayload,
-          ...reasoningPayload
-        }),
-      });
+        headers: createJsonHeaders(apiKey),
+        signal,
+        body: JSON.stringify(payload),
+      }, effectiveProxyUrl);
 
       if (!response.ok) {
         throw await createApiError(response, 'OpenAI');
@@ -384,20 +716,21 @@ function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2
 
     const normalizedMessages = normalizeMessagesForModel(model, messages);
     const tokenPayload = buildTokenPayload(model, maxTokens, { forceLegacyMaxTokens: true });
-    const response = await fetch('https://api.portkey.ai/v1/chat/completions', {
+    const response = await aiFetch('https://api.portkey.ai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'x-portkey-api-key': 'gRv2UGRMq6GGLJ8aVEB4e7adIewu',
         'x-portkey-virtual-key': portkeyVirtualKey || apiKey,
         'Content-Type': 'application/json',
       },
+      signal,
       body: JSON.stringify({
         model,
         messages: normalizedMessages,
         ...temperaturePayload,
         ...tokenPayload,
       }),
-    });
+    }, effectiveProxyUrl);
 
     if (!response.ok) {
       throw await createApiError(response, 'Portkey');
@@ -462,7 +795,8 @@ function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2
  * @param {string} [opts.portkeyVirtualKey] - Portkey virtual key
  * @returns {object} Streaming LLM instance
  */
-function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2048, usePortkey = false, portkeyVirtualKey, reasoningEffort, ...config }) {
+function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2048, usePortkey = false, portkeyVirtualKey, reasoningEffort, signal, aiProxyUrl = '', proxyUrl = '', ...config }) {
+  const effectiveProxyUrl = normalizeProxyUrl(aiProxyUrl || proxyUrl);
   return {
     streamChat: async (messages) => {
       const reasoningPayload = buildReasoningPayload(model, reasoningEffort);
@@ -470,22 +804,35 @@ function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxT
       if (!usePortkey) {
         const responsesInput = convertMessagesToResponsesInput(model, messages);
         const tokenPayload = buildResponsesTokenPayload(maxTokens);
+        const payload = {
+          model,
+          input: responsesInput,
+          ...temperaturePayload,
+          ...tokenPayload,
+          ...reasoningPayload,
+        };
 
-        const response = await fetch('https://api.openai.com/v1/responses', {
+        if (config.background !== false && shouldUseBackgroundResponses(model, reasoningEffort)) {
+          console.log(`[OpenAIProvider] Using background response mode for ${model} (${reasoningEffort}).`);
+          const result = await createBackgroundResponse({
+            apiKey,
+            payload,
+            signal,
+            timeoutMs: config.backgroundTimeoutMs,
+            proxyUrl: effectiveProxyUrl,
+          });
+          return createSseResponseFromText(extractAssistantContentFromResponses(result), result);
+        }
+
+        const response = await aiFetch('https://api.openai.com/v1/responses', {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-          },
+          headers: createJsonHeaders(apiKey),
+          signal,
           body: JSON.stringify({
-            model,
-            input: responsesInput,
-            ...temperaturePayload,
-            ...tokenPayload,
-            ...reasoningPayload,
+            ...payload,
             stream: true,
           }),
-        });
+        }, effectiveProxyUrl);
 
         if (!response.ok) {
           throw await createApiError(response, 'OpenAI');
@@ -496,13 +843,14 @@ function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxT
 
       const normalizedMessages = normalizeMessagesForModel(model, messages);
       const tokenPayload = buildTokenPayload(model, maxTokens, { forceLegacyMaxTokens: true });
-      const response = await fetch('https://api.portkey.ai/v1/chat/completions', {
+      const response = await aiFetch('https://api.portkey.ai/v1/chat/completions', {
         method: 'POST',
         headers: {
           'x-portkey-api-key': 'gRv2UGRMq6GGLJ8aVEB4e7adIewu',
           'x-portkey-virtual-key': portkeyVirtualKey || apiKey,
           'Content-Type': 'application/json',
         },
+        signal,
         body: JSON.stringify({
           model,
           messages: normalizedMessages,
@@ -510,7 +858,7 @@ function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxT
           ...tokenPayload,
           stream: true,
         }),
-      });
+      }, effectiveProxyUrl);
 
       if (!response.ok) {
         throw await createApiError(response, 'Portkey');

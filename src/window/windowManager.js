@@ -278,7 +278,7 @@ async function handleWindowVisibilityRequest(windowPool, layoutManager, movement
     const disableClicks = (selectedWindow) => {
         for (const [name, win] of windowPool) {
             if (win !== selectedWindow && !win.isDestroyed()) {
-                win.setIgnoreMouseEvents(true);
+                win.setIgnoreMouseEvents(true, { forward: true });
             }
         }
     };

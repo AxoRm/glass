@@ -98,6 +98,8 @@ contextBridge.exposeInMainWorld('api', {
     removeOnAuthFailed: (callback) => ipcRenderer.removeListener('auth-failed', callback),
     onForceShowApiKeyHeader: (callback) => ipcRenderer.on('force-show-apikey-header', callback),
     removeOnForceShowApiKeyHeader: (callback) => ipcRenderer.removeListener('force-show-apikey-header', callback),
+    onForceShowHeader: (callback) => ipcRenderer.on('header:force-show', callback),
+    removeOnForceShowHeader: (callback) => ipcRenderer.removeListener('header:force-show', callback),
   },
 
   // src/ui/app/MainHeader.js
@@ -152,10 +154,13 @@ contextBridge.exposeInMainWorld('api', {
     
     // Message Handling
     sendMessage: (text) => ipcRenderer.invoke('ask:sendQuestionFromAsk', text),
+    resetContext: () => ipcRenderer.invoke('ask:resetContext'),
 
     // Listeners
     onAskStateUpdate: (callback) => ipcRenderer.on('ask:stateUpdate', callback),
     removeOnAskStateUpdate: (callback) => ipcRenderer.removeListener('ask:stateUpdate', callback),
+    onAskContextReset: (callback) => ipcRenderer.on('ask:contextReset', callback),
+    removeOnAskContextReset: (callback) => ipcRenderer.removeListener('ask:contextReset', callback),
 
     onAskStreamError: (callback) => ipcRenderer.on('ask-response-stream-error', callback),
     removeOnAskStreamError: (callback) => ipcRenderer.removeListener('ask-response-stream-error', callback),
@@ -234,6 +239,8 @@ contextBridge.exposeInMainWorld('api', {
     setAutoUpdate: (isEnabled) => ipcRenderer.invoke('settings:set-auto-update', isEnabled),
     getReasoningEffort: () => ipcRenderer.invoke('settings:get-reasoning-effort'),
     setReasoningEffort: (value) => ipcRenderer.invoke('settings:set-reasoning-effort', value),
+    getAiProxyUrl: () => ipcRenderer.invoke('settings:get-ai-proxy-url'),
+    setAiProxyUrl: (value) => ipcRenderer.invoke('settings:set-ai-proxy-url', value),
     getContentProtectionStatus: () => ipcRenderer.invoke('get-content-protection-status'),
     toggleContentProtection: () => ipcRenderer.invoke('toggle-content-protection'),
     getCurrentShortcuts: () => ipcRenderer.invoke('settings:getCurrentShortcuts'),

@@ -323,6 +323,8 @@ export class MainHeader extends LitElement {
             filter: none !important;
             backdrop-filter: none !important;
             box-shadow: none !important;
+            cursor: none !important;
+            caret-color: transparent !important;
         }
 
         :host-context(body.has-glass) .header,
@@ -436,26 +438,55 @@ export class MainHeader extends LitElement {
     }
 
     hide() {
+        this.isVisible = false;
         this.classList.remove('showing');
         this.classList.add('hiding');
     }
     
     show() {
+        this.isVisible = true;
         this.classList.remove('hiding', 'hidden');
         this.classList.add('showing');
+    }
+
+    forceShowForExternalActivation() {
+        if (this.animationEndTimer) {
+            clearTimeout(this.animationEndTimer);
+            this.animationEndTimer = null;
+        }
+
+        this.isAnimating = false;
+        this.show();
+
+        this.animationEndTimer = setTimeout(() => {
+            this.animationEndTimer = null;
+            this.classList.remove('showing');
+            if (window.api) {
+                window.api.mainHeader.sendHeaderAnimationFinished('visible');
+            }
+        }, 400);
     }
     
     handleAnimationEnd(e) {
         if (e.target !== this) return;
+
+        if (this.animationEndTimer) {
+            clearTimeout(this.animationEndTimer);
+            this.animationEndTimer = null;
+        }
     
         this.isAnimating = false;
     
         if (this.classList.contains('hiding')) {
+            this.isVisible = false;
+            this.classList.remove('hiding');
             this.classList.add('hidden');
             if (window.api) {
                 window.api.mainHeader.sendHeaderAnimationFinished('hidden');
             }
         } else if (this.classList.contains('showing')) {
+            this.isVisible = true;
+            this.classList.remove('showing');
             if (window.api) {
                 window.api.mainHeader.sendHeaderAnimationFinished('visible');
             }

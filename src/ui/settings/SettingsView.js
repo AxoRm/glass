@@ -1,6 +1,14 @@
 import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
 // import { getOllamaProgressTracker } from '../../features/common/services/localProgressTracker.js'; // 제거됨
 
+const REASONING_EFFORT_OPTIONS = [
+    { value: 'none', label: 'None' },
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' },
+    { value: 'xhigh', label: 'XHigh' },
+];
+
 export class SettingsView extends LitElement {
     static styles = css`
         * {
@@ -437,6 +445,47 @@ export class SettingsView extends LitElement {
         }
         .model-item:hover { background-color: rgba(255,255,255,0.1); }
         .model-item.selected { background-color: rgba(0, 122, 255, 0.4); font-weight: 500; }
+        .reasoning-trigger {
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .reasoning-trigger span:first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .reasoning-chevron {
+            color: rgba(255, 255, 255, 0.65);
+            font-size: 10px;
+            line-height: 1;
+        }
+        .reasoning-list {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            max-height: 150px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            padding: 4px;
+            margin-top: 4px;
+            box-sizing: border-box;
+        }
+        .reasoning-item {
+            width: 100%;
+            border: 0;
+            color: white;
+            background: transparent;
+            border-radius: 3px;
+            padding: 5px 8px;
+            font-size: 11px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .reasoning-item:hover { background-color: rgba(255,255,255,0.1); }
+        .reasoning-item.selected { background-color: rgba(0, 122, 255, 0.4); font-weight: 500; }
         .model-status { 
             font-size: 9px; 
             color: rgba(255,255,255,0.6); 
@@ -492,6 +541,8 @@ export class SettingsView extends LitElement {
             border-radius: 0 !important;
             transition: none !important;
             animation: none !important;
+            cursor: none !important;
+            caret-color: transparent !important;
         }
 
         :host-context(body.has-glass) .settings-container::before {
@@ -521,6 +572,9 @@ export class SettingsView extends LitElement {
         autoUpdateEnabled: { type: Boolean, state: true },
         autoUpdateLoading: { type: Boolean, state: true },
         reasoningEffort: { type: String, state: true },
+        isReasoningListVisible: { type: Boolean, state: true },
+        aiProxyUrl: { type: String, state: true },
+        aiProxySaving: { type: Boolean, state: true },
         // Ollama related properties
         ollamaStatus: { type: Object, state: true },
         ollamaModels: { type: Array, state: true },
@@ -560,6 +614,9 @@ export class SettingsView extends LitElement {
         this.autoUpdateEnabled = true;
         this.autoUpdateLoading = true;
         this.reasoningEffort = 'medium';
+        this.isReasoningListVisible = false;
+        this.aiProxyUrl = 'http://127.0.0.1:12334';
+        this.aiProxySaving = false;
         this.loadInitialData();
         //////// after_modelStateService ////////
     }
@@ -598,9 +655,21 @@ export class SettingsView extends LitElement {
         this.requestUpdate();
     }
 
-    async handleReasoningEffortChange(event) {
-        const nextValue = event?.target?.value || 'medium';
+    getReasoningEffortLabel(value = this.reasoningEffort) {
+        return REASONING_EFFORT_OPTIONS.find(option => option.value === value)?.label || 'Medium';
+    }
+
+    toggleReasoningList() {
+        this.isReasoningListVisible = !this.isReasoningListVisible;
+        this.isLlmListVisible = false;
+        this.isSttListVisible = false;
+        this.requestUpdate();
+    }
+
+    async selectReasoningEffort(nextValue) {
+        nextValue = nextValue || 'medium';
         this.reasoningEffort = nextValue;
+        this.isReasoningListVisible = false;
         this.requestUpdate();
 
         try {
@@ -615,6 +684,40 @@ export class SettingsView extends LitElement {
             this.reasoningEffort = fallback || 'medium';
         }
         this.requestUpdate();
+    }
+
+    async handleReasoningEffortChange(event) {
+        await this.selectReasoningEffort(event?.target?.value || 'medium');
+    }
+
+    handleAiProxyInput(event) {
+        this.aiProxyUrl = event?.target?.value || '';
+    }
+
+    async saveAiProxyUrl(value = this.aiProxyUrl) {
+        if (!window.api || this.aiProxySaving) return;
+
+        this.aiProxySaving = true;
+        this.requestUpdate();
+
+        try {
+            const result = await window.api.settingsView.setAiProxyUrl(value);
+            if (!result?.success) {
+                console.error('[SettingsView] Failed to save AI proxy URL:', result?.error);
+            }
+            this.aiProxyUrl = await window.api.settingsView.getAiProxyUrl();
+        } catch (error) {
+            console.error('[SettingsView] Failed to save AI proxy URL:', error);
+            this.aiProxyUrl = await window.api.settingsView.getAiProxyUrl();
+        } finally {
+            this.aiProxySaving = false;
+            this.requestUpdate();
+        }
+    }
+
+    async clearAiProxyUrl() {
+        this.aiProxyUrl = '';
+        await this.saveAiProxyUrl('');
     }
 
     async loadLocalAIStatus() {
@@ -655,14 +758,15 @@ export class SettingsView extends LitElement {
         this.isLoading = true;
         try {
             // Load essential data first
-            const [userState, modelSettings, presets, contentProtection, shortcuts, selectedPresetId, reasoningEffort] = await Promise.all([
+            const [userState, modelSettings, presets, contentProtection, shortcuts, selectedPresetId, reasoningEffort, aiProxyUrl] = await Promise.all([
                 window.api.settingsView.getCurrentUser(),
                 window.api.settingsView.getModelSettings(), // Facade call
                 window.api.settingsView.getPresets(),
                 window.api.settingsView.getContentProtectionStatus(),
                 window.api.settingsView.getCurrentShortcuts(),
                 window.api.settingsView.getSelectedPresetId(),
-                window.api.settingsView.getReasoningEffort()
+                window.api.settingsView.getReasoningEffort(),
+                window.api.settingsView.getAiProxyUrl()
             ]);
             
             if (userState && userState.isLoggedIn) this.firebaseUser = userState;
@@ -681,6 +785,7 @@ export class SettingsView extends LitElement {
             this.isContentProtectionOn = contentProtection;
             this.shortcuts = shortcuts || {};
             this.reasoningEffort = reasoningEffort || 'medium';
+            this.aiProxyUrl = aiProxyUrl || '';
             const userPresets = this.presets.filter(p => p.is_default === 0);
             if (userPresets.length > 0) {
                 const selected = selectedPresetId
@@ -802,6 +907,7 @@ export class SettingsView extends LitElement {
 
         // 데이터 새로고침 후, 목록의 표시 상태를 토글합니다.
         this[visibilityProp] = !this[visibilityProp];
+        this.isReasoningListVisible = false;
         this.requestUpdate();
     }
     
@@ -834,6 +940,7 @@ export class SettingsView extends LitElement {
         if (type === 'stt') this.selectedStt = modelId;
         this.isLlmListVisible = false;
         this.isSttListVisible = false;
+        this.isReasoningListVisible = false;
         this.saving = false;
         this.requestUpdate();
     }
@@ -1021,6 +1128,12 @@ export class SettingsView extends LitElement {
         this._settingsUpdatedListener = (event, settings) => {
             console.log('[SettingsView] Received settings-updated');
             this.settings = settings;
+            if (settings && Object.prototype.hasOwnProperty.call(settings, 'aiProxyUrl')) {
+                this.aiProxyUrl = settings.aiProxyUrl || '';
+            }
+            if (settings && Object.prototype.hasOwnProperty.call(settings, 'reasoningEffort')) {
+                this.reasoningEffort = settings.reasoningEffort || 'medium';
+            }
             this.requestUpdate();
         };
 
@@ -1346,6 +1459,16 @@ export class SettingsView extends LitElement {
             return model ? model.name : id;
         }
 
+        const reasoningOptionsHTML = REASONING_EFFORT_OPTIONS.map(option => html`
+            <button
+                type="button"
+                class="reasoning-item ${this.reasoningEffort === option.value ? 'selected' : ''}"
+                @click=${() => this.selectReasoningEffort(option.value)}
+            >
+                <span>${option.label}</span>
+            </button>
+        `);
+
         const modelSelectionHTML = html`
             <div class="model-selection-section">
                 <div class="model-select-group">
@@ -1419,19 +1542,46 @@ export class SettingsView extends LitElement {
                     ` : ''}
                 </div>
                 <div class="model-select-group">
-                    <label for="reasoning-effort">Reasoning Effort</label>
-                    <select
-                        id="reasoning-effort"
-                        class="settings-select"
-                        .value=${this.reasoningEffort || 'medium'}
-                        @change=${this.handleReasoningEffortChange}
+                    <label>Reasoning Effort: <strong>${this.getReasoningEffortLabel()}</strong></label>
+                    <button
+                        type="button"
+                        class="settings-button full-width reasoning-trigger"
+                        @click=${this.toggleReasoningList}
+                        ?disabled=${this.saving}
+                        aria-haspopup="listbox"
+                        aria-expanded=${this.isReasoningListVisible ? 'true' : 'false'}
                     >
-                        <option value="none">None</option>
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                        <option value="xhigh">XHigh</option>
-                    </select>
+                        <span>${this.getReasoningEffortLabel()}</span>
+                        <span class="reasoning-chevron">${this.isReasoningListVisible ? '^' : 'v'}</span>
+                    </button>
+                    ${this.isReasoningListVisible ? html`
+                        <div class="reasoning-list" role="listbox" aria-label="Reasoning Effort">
+                            ${reasoningOptionsHTML}
+                        </div>
+                    ` : ''}
+                </div>
+                <div class="provider-key-group">
+                    <label>AI Proxy</label>
+                    <input
+                        type="text"
+                        placeholder="http://127.0.0.1:12334"
+                        .value=${this.aiProxyUrl || ''}
+                        @input=${(event) => this.handleAiProxyInput(event)}
+                        @keydown=${(event) => {
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                this.saveAiProxyUrl();
+                            }
+                        }}
+                    >
+                    <div class="key-buttons">
+                        <button class="settings-button" @click=${() => this.saveAiProxyUrl()} ?disabled=${this.aiProxySaving}>
+                            ${this.aiProxySaving ? 'Saving...' : 'Save Proxy'}
+                        </button>
+                        <button class="settings-button danger" @click=${() => this.clearAiProxyUrl()} ?disabled=${this.aiProxySaving}>
+                            Clear
+                        </button>
+                    </div>
                 </div>
             </div>
         `;

@@ -158,6 +158,12 @@ export class WelcomeHeader extends LitElement {
             cursor: pointer;
             -webkit-app-region: no-drag;
         }
+
+        :host-context(body.has-glass),
+        :host-context(body.has-glass) * {
+            cursor: none !important;
+            caret-color: transparent !important;
+        }
     `;
 
     static properties = {

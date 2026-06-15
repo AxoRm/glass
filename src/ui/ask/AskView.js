@@ -15,6 +15,7 @@ export class AskView extends LitElement {
         headerText: { type: String },
         headerAnimating: { type: Boolean },
         isStreaming: { type: Boolean },
+        contextTurnCount: { type: Number },
     };
 
     static styles = css`
@@ -339,6 +340,36 @@ export class AskView extends LitElement {
             transform: translate(-50%, -50%) scale(1);
         }
 
+        .reset-button {
+            background: rgba(255, 255, 255, 0.07);
+            color: white;
+            border: none;
+            padding: 4px;
+            border-radius: 20px;
+            outline: 1px rgba(255, 255, 255, 0.3) solid;
+            outline-offset: -1px;
+            backdrop-filter: blur(0.5px);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+        }
+
+        .reset-button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 1);
+        }
+
+        .reset-button svg {
+            transition: transform 0.18s ease;
+        }
+
+        .reset-button:hover svg {
+            transform: rotate(-45deg);
+        }
+
         .close-button {
             background: rgba(255, 255, 255, 0.07);
             color: white;
@@ -629,6 +660,7 @@ export class AskView extends LitElement {
         :host-context(body.has-glass) .response-header,
         :host-context(body.has-glass) .response-icon,
         :host-context(body.has-glass) .copy-button,
+        :host-context(body.has-glass) .reset-button,
         :host-context(body.has-glass) .close-button,
         :host-context(body.has-glass) .line-copy-button,
         :host-context(body.has-glass) .text-input-container,
@@ -648,6 +680,7 @@ export class AskView extends LitElement {
         }
 
         :host-context(body.has-glass) .copy-button:hover,
+        :host-context(body.has-glass) .reset-button:hover,
         :host-context(body.has-glass) .close-button:hover,
         :host-context(body.has-glass) .line-copy-button,
         :host-context(body.has-glass) .line-copy-button:hover,
@@ -658,6 +691,12 @@ export class AskView extends LitElement {
         :host-context(body.has-glass) .response-container::-webkit-scrollbar-track,
         :host-context(body.has-glass) .response-container::-webkit-scrollbar-thumb {
             background: transparent !important;
+        }
+
+        :host-context(body.has-glass),
+        :host-context(body.has-glass) * {
+            cursor: none !important;
+            caret-color: transparent !important;
         }
 
         .submit-btn, .clear-btn {
@@ -735,10 +774,15 @@ export class AskView extends LitElement {
         this.voiceDraft = '';
         this.isLoading = false;
         this.copyState = 'idle';
+        this.isHovering = false;
+        this.hoveredLineIndex = -1;
+        this.lineCopyState = {};
+        this.lineCopyTimeouts = {};
         this.showTextInput = true;
         this.headerText = 'AI Response';
         this.headerAnimating = false;
         this.isStreaming = false;
+        this.contextTurnCount = 0;
 
         this.marked = null;
         this.hljs = null;
@@ -757,6 +801,7 @@ export class AskView extends LitElement {
         this.handleEscKey = this.handleEscKey.bind(this);
         this.handleScroll = this.handleScroll.bind(this);
         this.handleCloseAskWindow = this.handleCloseAskWindow.bind(this);
+        this.handleResetContext = this.handleResetContext.bind(this);
         this.handleCloseIfNoContent = this.handleCloseIfNoContent.bind(this);
 
         this.loadLibraries();
@@ -792,7 +837,7 @@ export class AskView extends LitElement {
         };
 
         if (window.api) {
-            window.api.askView.onShowTextInput(() => {
+            this.handleShowTextInput = () => {
                 console.log('Show text input signal received');
                 if (!this.showTextInput) {
                     this.showTextInput = true;
@@ -800,16 +845,16 @@ export class AskView extends LitElement {
                   } else {
                     this.focusTextInput();
                   }
-            });
-
-            window.api.askView.onScrollResponseUp(() => this.handleScroll('up'));
-            window.api.askView.onScrollResponseDown(() => this.handleScroll('down'));
-            window.api.askView.onAskStateUpdate((event, newState) => {
+            };
+            this.handleScrollUp = () => this.handleScroll('up');
+            this.handleScrollDown = () => this.handleScroll('down');
+            this.handleAskStateUpdate = (event, newState) => {
                 this.currentResponse = newState.currentResponse;
                 this.currentQuestion = newState.currentQuestion;
                 this.voiceDraft = newState.voiceDraft || '';
                 this.isLoading       = newState.isLoading;
                 this.isStreaming     = newState.isStreaming;
+                this.contextTurnCount = newState.contextTurnCount || 0;
               
                 const wasHidden = !this.showTextInput;
                 this.showTextInput = newState.showTextInput;
@@ -821,7 +866,26 @@ export class AskView extends LitElement {
                     this.focusTextInput();
                   }
                 }
-              });
+            };
+            this.handleAskStreamError = (event, payload = {}) => {
+                const error = payload.error || 'Unknown streaming error';
+                this.isLoading = false;
+                this.isStreaming = false;
+                this.currentResponse = [
+                    `Request failed: ${error}`,
+                    '',
+                    'The answer window stayed open so you can retry.'
+                ].join('\n');
+                this.showTextInput = true;
+                this.requestUpdate();
+            };
+
+            window.api.askView.onShowTextInput(this.handleShowTextInput);
+            window.api.askView.onScrollResponseUp(this.handleScrollUp);
+            window.api.askView.onScrollResponseDown(this.handleScrollDown);
+            window.api.askView.onAskContextReset(this.clearResponseContent);
+            window.api.askView.onAskStateUpdate(this.handleAskStateUpdate);
+            window.api.askView.onAskStreamError(this.handleAskStreamError);
             console.log('AskView: IPC 이벤트 리스너 등록 완료');
         }
     }
@@ -846,13 +910,15 @@ export class AskView extends LitElement {
             clearTimeout(this.streamingTimeout);
         }
 
-        Object.values(this.lineCopyTimeouts).forEach(timeout => clearTimeout(timeout));
+        Object.values(this.lineCopyTimeouts || {}).forEach(timeout => clearTimeout(timeout));
 
         if (window.api) {
-            window.api.askView.removeOnAskStateUpdate(this.handleAskStateUpdate);
-            window.api.askView.removeOnShowTextInput(this.handleShowTextInput);
-            window.api.askView.removeOnScrollResponseUp(this.handleScroll);
-            window.api.askView.removeOnScrollResponseDown(this.handleScroll);
+            if (this.handleAskStateUpdate) window.api.askView.removeOnAskStateUpdate(this.handleAskStateUpdate);
+            if (this.handleShowTextInput) window.api.askView.removeOnShowTextInput(this.handleShowTextInput);
+            if (this.handleScrollUp) window.api.askView.removeOnScrollResponseUp(this.handleScrollUp);
+            if (this.handleScrollDown) window.api.askView.removeOnScrollResponseDown(this.handleScrollDown);
+            window.api.askView.removeOnAskContextReset(this.clearResponseContent);
+            if (this.handleAskStreamError) window.api.askView.removeOnAskStreamError(this.handleAskStreamError);
             console.log('✅ AskView: IPC 이벤트 리스너 제거 필요');
         }
     }
@@ -861,15 +927,15 @@ export class AskView extends LitElement {
     async loadLibraries() {
         try {
             if (!window.marked) {
-                await this.loadScript('../../assets/marked-4.3.0.min.js');
+                await this.loadScript('../assets/marked-4.3.0.min.js');
             }
 
             if (!window.hljs) {
-                await this.loadScript('../../assets/highlight-11.9.0.min.js');
+                await this.loadScript('../assets/highlight-11.9.0.min.js');
             }
 
             if (!window.DOMPurify) {
-                await this.loadScript('../../assets/dompurify-3.0.7.min.js');
+                await this.loadScript('../assets/dompurify-3.0.7.min.js');
             }
 
             this.marked = window.marked;
@@ -919,6 +985,19 @@ export class AskView extends LitElement {
         window.api.askView.closeAskWindow();
     }
 
+    async handleResetContext() {
+        this.clearResponseContent();
+        this.contextTurnCount = 0;
+
+        if (window.api) {
+            try {
+                await window.api.askView.resetContext();
+            } catch (error) {
+                console.error('AskView reset context failed:', error);
+            }
+        }
+    }
+
     handleCloseIfNoContent() {
         if (!this.currentResponse && !this.isLoading && !this.isStreaming) {
             this.handleCloseAskWindow();
@@ -939,6 +1018,7 @@ export class AskView extends LitElement {
         this.isStreaming = false;
         this.headerText = 'AI Response';
         this.showTextInput = true;
+        this.contextTurnCount = 0;
         this.lastProcessedLength = 0;
         this.smdParser = null;
         this.smdContainer = null;
@@ -1382,6 +1462,12 @@ export class AskView extends LitElement {
                                     stroke-width="2.5"
                                 >
                                     <path d="M20 6L9 17l-5-5" />
+                                </svg>
+                            </button>
+                            <button class="reset-button" title="Reset context" @click=${this.handleResetContext}>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                                    <path d="M21 3v6h-6" />
                                 </svg>
                             </button>
                             <button class="close-button" @click=${this.handleCloseAskWindow}>

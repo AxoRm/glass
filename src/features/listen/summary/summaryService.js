@@ -93,6 +93,7 @@ Please build upon this context while analyzing the new conversation segments.
 
         const selectedPresetPrompt = await settingsService.getSelectedPresetPrompt();
         const reasoningEffort = await settingsService.getReasoningEffort();
+        const aiProxyUrl = await settingsService.getAiProxyUrl();
         const basePrompt = getSystemPrompt('pickle_glass_analysis', selectedPresetPrompt || '', false);
         const systemPrompt = basePrompt.replace('{{CONVERSATION_HISTORY}}', recentConversation);
 
@@ -148,6 +149,7 @@ Keep all points concise and build upon previous analysis if provided.`,
                 usePortkey: modelInfo.provider === 'openai-glass',
                 portkeyVirtualKey: modelInfo.provider === 'openai-glass' ? modelInfo.apiKey : undefined,
                 reasoningEffort,
+                aiProxyUrl,
             });
 
             const completion = await llm.chat(messages);

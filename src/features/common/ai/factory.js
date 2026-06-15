@@ -22,6 +22,7 @@ const PROVIDERS = {
       name: 'OpenAI',
       handler: () => require("./providers/openai"),
       llmModels: [
+          { id: 'gpt-5.4', name: 'GPT-5.4' },
           { id: 'gpt-5.2', name: 'GPT-5.2' },
           { id: 'gpt-5', name: 'GPT-5' },
           { id: 'gpt-5-mini', name: 'GPT-5 Mini' },
@@ -38,6 +39,7 @@ const PROVIDERS = {
       name: 'OpenAI (Glass)',
       handler: () => require("./providers/openai"),
       llmModels: [
+          { id: 'gpt-5.4-glass', name: 'GPT-5.4 (glass)' },
           { id: 'gpt-5.2-glass', name: 'GPT-5.2 (glass)' },
           { id: 'gpt-5-glass', name: 'GPT-5 (glass)' },
           { id: 'gpt-5-mini-glass', name: 'GPT-5 Mini (glass)' },

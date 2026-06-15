@@ -90,6 +90,8 @@ export class ShortcutSettingsView extends LitElement {
           border-radius: 0 !important;
           transition: none !important;
           animation: none !important;
+          cursor: none !important;
+          caret-color: transparent !important;
         }
     `;
 

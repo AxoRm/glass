@@ -259,6 +259,12 @@ export class PermissionHeader extends LitElement {
         :host-context(body.has-glass) .close-button:hover {
             background: transparent !important;
         }
+
+        :host-context(body.has-glass),
+        :host-context(body.has-glass) * {
+            cursor: none !important;
+            caret-color: transparent !important;
+        }
     `;
 
     static properties = {

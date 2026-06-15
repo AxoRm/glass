@@ -1,8 +1,5 @@
 import './globals.css'
-import { Inter } from 'next/font/google'
 import ClientLayout from '@/components/ClientLayout'
-
-const inter = Inter({ subsets: ['latin'] })
 
 export const metadata = {
   title: 'pickleglass - AI Assistant',
@@ -16,7 +13,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body>
         <ClientLayout>
           {children}
         </ClientLayout>

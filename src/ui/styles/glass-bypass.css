@@ -9,4 +9,6 @@ body.has-glass * {
     border: none !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
+    cursor: none !important;
+    caret-color: transparent !important;
 }

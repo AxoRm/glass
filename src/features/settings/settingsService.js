@@ -205,12 +205,33 @@ const DEFAULT_KEYBINDS = {
 // Service state
 let currentSettings = null;
 const REASONING_EFFORT_VALUES = ['none', 'low', 'medium', 'high', 'xhigh'];
+const DEFAULT_AI_PROXY_URL = 'http://127.0.0.1:12334';
 
 function normalizeReasoningEffort(value) {
     const candidate = (typeof value === 'string' ? value.trim().toLowerCase() : '');
     if (candidate === 'minimal') return 'none';
     if (candidate === 'x-high' || candidate === 'x_high' || candidate === 'x high') return 'xhigh';
     return REASONING_EFFORT_VALUES.includes(candidate) ? candidate : 'medium';
+}
+
+function normalizeAiProxyUrl(value) {
+    const candidate = typeof value === 'string' ? value.trim() : '';
+    if (!candidate) return '';
+
+    const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)
+        ? candidate
+        : `http://${candidate}`;
+
+    try {
+        const parsed = new URL(withProtocol);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return '';
+        }
+        parsed.hash = '';
+        return parsed.toString().replace(/\/$/, '');
+    } catch {
+        return '';
+    }
 }
 
 function getDefaultSettings() {
@@ -230,7 +251,8 @@ function getDefaultSettings() {
         backgroundTransparency: 0.5,
         fontSize: 14,
         contentProtection: true,
-        reasoningEffort: 'medium'
+        reasoningEffort: 'medium',
+        aiProxyUrl: DEFAULT_AI_PROXY_URL
     };
 }
 
@@ -489,6 +511,26 @@ async function setReasoningEffort(value) {
     }
 }
 
+async function getAiProxyUrl() {
+    try {
+        const settings = await getSettings();
+        return normalizeAiProxyUrl(settings?.aiProxyUrl);
+    } catch (error) {
+        console.error('[SettingsService] Error getting AI proxy URL:', error);
+        return DEFAULT_AI_PROXY_URL;
+    }
+}
+
+async function setAiProxyUrl(value) {
+    try {
+        const aiProxyUrl = normalizeAiProxyUrl(value);
+        return await saveSettings({ aiProxyUrl });
+    } catch (error) {
+        console.error('[SettingsService] Error setting AI proxy URL:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 function initialize() {
     // cleanup 
     windowNotificationManager.cleanup();
@@ -527,6 +569,8 @@ module.exports = {
     setAutoUpdateSetting,
     getReasoningEffort,
     setReasoningEffort,
+    getAiProxyUrl,
+    setAiProxyUrl,
     // Model settings facade
     getModelSettings,
     clearApiKey,

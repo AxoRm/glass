@@ -100,8 +100,32 @@ class HeaderTransitionManager {
                     await this._resizeForApiKey();
                     this.ensureHeader('apikey');
                 }
-            });            
+            });
+
+            window.api.headerController.onForceShowHeader(() => {
+                console.log('[HeaderController] Received force-show header request.');
+                this.forceShowCurrentHeader();
+            });
         }
+    }
+
+    forceShowCurrentHeader() {
+        const activeHeader = this.mainHeader
+            || this.apiKeyHeader
+            || this.permissionHeader
+            || this.welcomeHeader
+            || this.headerContainer?.firstElementChild;
+
+        if (!activeHeader) return;
+
+        if (typeof activeHeader.forceShowForExternalActivation === 'function') {
+            activeHeader.forceShowForExternalActivation();
+            return;
+        }
+
+        activeHeader.classList?.remove('hiding', 'hidden');
+        activeHeader.classList?.add('showing');
+        setTimeout(() => activeHeader.classList?.remove('showing'), 400);
     }
 
     notifyHeaderState(stateOverride) {

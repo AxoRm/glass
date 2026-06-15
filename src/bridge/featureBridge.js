@@ -24,6 +24,8 @@ module.exports = {
     ipcMain.handle('settings:set-auto-update', async (event, isEnabled) => await settingsService.setAutoUpdateSetting(isEnabled));  
     ipcMain.handle('settings:get-reasoning-effort', async () => await settingsService.getReasoningEffort());
     ipcMain.handle('settings:set-reasoning-effort', async (event, value) => await settingsService.setReasoningEffort(value));
+    ipcMain.handle('settings:get-ai-proxy-url', async () => await settingsService.getAiProxyUrl());
+    ipcMain.handle('settings:set-ai-proxy-url', async (event, value) => await settingsService.setAiProxyUrl(value));
     ipcMain.handle('settings:get-model-settings', async () => await settingsService.getModelSettings());
     ipcMain.handle('settings:clear-api-key', async (e, { provider }) => await settingsService.clearApiKey(provider));
     ipcMain.handle('settings:set-selected-model', async (e, { type, modelId }) => await settingsService.setSelectedModel(type, modelId));    
@@ -87,6 +89,7 @@ module.exports = {
     ipcMain.handle('ask:sendQuestionFromSummary', async (event, userPrompt) => await askService.sendMessage(userPrompt));
     ipcMain.handle('ask:toggleAskButton', async () => await askService.toggleAskButton());
     ipcMain.handle('ask:closeAskWindow',  async () => await askService.closeAskWindow());
+    ipcMain.handle('ask:resetContext', async () => await askService.resetContext());
     
     // Listen
     ipcMain.handle('listen:sendMicAudio', async (event, { data, mimeType }) => await listenService.handleSendMicAudioContent(data, mimeType));

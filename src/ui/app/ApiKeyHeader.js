@@ -321,6 +321,12 @@ export class ApiKeyHeader extends LitElement {
             word-wrap: break-word;
             width: 240px;
         }
+
+        :host-context(body.has-glass),
+        :host-context(body.has-glass) * {
+            cursor: none !important;
+            caret-color: transparent !important;
+        }
     `;
 
 

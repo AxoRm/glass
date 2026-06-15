@@ -338,6 +338,8 @@ export class ListenView extends LitElement {
             filter: none !important;
             backdrop-filter: none !important;
             box-shadow: none !important;
+            cursor: none !important;
+            caret-color: transparent !important;
         }
 
         :host-context(body.has-glass) .assistant-container,
@@ -401,6 +403,8 @@ export class ListenView extends LitElement {
             filter: none !important;
             backdrop-filter: none !important;
             box-shadow: none !important;
+            cursor: none !important;
+            caret-color: transparent !important;
         }
 
         :host-context(body.has-glass) .assistant-container,

@@ -177,7 +177,7 @@ class ShortcutsService {
         if (!win || win.isDestroyed()) return;
         if (this.mouseEventsIgnored) {
             // Keep window fully transparent for mouse so OS cursor comes from background app.
-            win.setIgnoreMouseEvents(true);
+            win.setIgnoreMouseEvents(true, { forward: true });
             return;
         }
         win.setIgnoreMouseEvents(false);

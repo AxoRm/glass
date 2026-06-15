@@ -5,6 +5,34 @@
 // } catch (err) {
 // }
 
+function isBrokenPipeError(error) {
+    return error && (error.code === 'EPIPE' || error.errno === 'EPIPE');
+}
+
+function hardenConsolePipes() {
+    for (const stream of [process.stdout, process.stderr]) {
+        if (!stream || typeof stream.on !== 'function') continue;
+        stream.on('error', error => {
+            if (isBrokenPipeError(error)) return;
+            setImmediate(() => { throw error; });
+        });
+    }
+
+    for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
+        const original = console[method];
+        if (typeof original !== 'function') continue;
+        console[method] = (...args) => {
+            try {
+                original.apply(console, args);
+            } catch (error) {
+                if (!isBrokenPipeError(error)) throw error;
+            }
+        };
+    }
+}
+
+hardenConsolePipes();
+
 require('dotenv').config();
 
 if (require('electron-squirrel-startup')) {
@@ -118,13 +146,40 @@ function setupProtocolHandling() {
     });
 }
 
+function restoreAndFocusWindow(win) {
+    if (!win || win.isDestroyed()) return false;
+    const wasVisible = win.isVisible();
+    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) win.show();
+    if (win.webContents && !win.webContents.isDestroyed()) {
+        win.webContents.send('header:force-show');
+    }
+    if (typeof win.moveTop === 'function') win.moveTop();
+    win.focus();
+    console.log(`[WindowFocus] Restored window (wasVisible=${wasVisible}, isVisible=${win.isVisible()})`);
+    return true;
+}
+
+function restoreShortcutStateAfterExternalActivation() {
+    try {
+        const shortcutsService = require('./features/shortcuts/shortcutsService');
+        shortcutsService.allWindowVisibility = true;
+        if (typeof shortcutsService.registerShortcuts === 'function') {
+            shortcutsService.registerShortcuts().catch((error) => {
+                console.error('[WindowFocus] Failed to re-register shortcuts after external activation:', error?.message || error);
+            });
+        }
+    } catch (error) {
+        console.error('[WindowFocus] Failed to restore shortcut state:', error?.message || error);
+    }
+}
+
 function focusMainWindow() {
     const { windowPool } = require('./window/windowManager.js');
     if (windowPool) {
         const header = windowPool.get('header');
-        if (header && !header.isDestroyed()) {
-            if (header.isMinimized()) header.restore();
-            header.focus();
+        if (restoreAndFocusWindow(header)) {
+            restoreShortcutStateAfterExternalActivation();
             return true;
         }
     }
@@ -133,9 +188,8 @@ function focusMainWindow() {
     const windows = BrowserWindow.getAllWindows();
     if (windows.length > 0) {
         const mainWindow = windows[0];
-        if (!mainWindow.isDestroyed()) {
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.focus();
+        if (restoreAndFocusWindow(mainWindow)) {
+            restoreShortcutStateAfterExternalActivation();
             return true;
         }
     }

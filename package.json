@@ -5,7 +5,7 @@
     "description": "Cl*ely for Free",
     "main": "src/index.js",
     "scripts": {
-        "setup": "npm install && cd pickleglass_web && npm install && npm run build && cd .. && npm start",
+        "setup": "npm ci && npm --prefix pickleglass_web ci && node -e \"require('fs').rmSync('pickleglass_web/.next',{recursive:true,force:true})\" && npm --prefix pickleglass_web run build && npm start",
         "start": "npm run build:renderer && electron .",
         "package": "npm run build:all && electron-builder --dir",
         "make": "npm run build:renderer && electron-forge make",
@@ -15,7 +15,7 @@
         "lint": "eslint --ext .ts,.tsx,.js .",
         "postinstall": "electron-builder install-app-deps",
         "build:renderer": "node build.js",
-        "build:web": "cd pickleglass_web && npm run build && cd ..",
+        "build:web": "npm --prefix pickleglass_web run build",
         "build:all": "npm run build:renderer && npm run build:web",
         "watch:renderer": "node build.js --watch"
     },
@@ -46,6 +46,7 @@
         "express": "^4.18.2",
         "firebase": "^11.10.0",
         "firebase-admin": "^13.4.0",
+        "https-proxy-agent": "^7.0.6",
         "jsonwebtoken": "^9.0.2",
         "keytar": "^7.9.0",
         "node-fetch": "^2.7.0",
