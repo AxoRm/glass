@@ -26,7 +26,7 @@ jobs:
           - os: ubuntu-22.04
             target: linux
             arch: x64
-          - os: macos-15
+          - os: macos-26
             target: mac
             arch: arm64
           - os: macos-15-intel
@@ -60,6 +60,12 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
+            test "$(dpkg-deb --field dist/Glass-*-Linux-x64.deb Architecture)" = amd64
+            dpkg-deb --extract dist/Glass-*-Linux-x64.deb "$RUNNER_TEMP/deb"
+            chmod +x dist/Glass-*-Linux-x64.AppImage
+            dist/Glass-*-Linux-x64.AppImage --appimage-extract > "$RUNNER_TEMP/appimage.list"
+            cmp dist/linux-unpacked/resources/app.asar "$RUNNER_TEMP/deb/opt/Glass/resources/app.asar"
+            cmp dist/linux-unpacked/resources/app.asar squashfs-root/resources/app.asar
             xvfb-run -a node scripts/check-package.js
           else
             node scripts/check-package.js

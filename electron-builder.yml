@@ -65,7 +65,7 @@ mac:
     target: dmg
 
 linux:
-    artifactName: Glass-${version}-Linux-${arch}.${ext}
+    artifactName: Glass-${version}-Linux-x64.${ext}
     icon: src/ui/assets/logo.png
     category: Utility
     executableName: pickle-glass
