@@ -12,7 +12,15 @@ router.get('/', async (req, res) => {
     }
 });
 
-router.post('/', async (req, res) => {
+function validate(req, res, next) {
+    const { title, prompt } = req.body || {};
+    if (typeof title !== 'string' || typeof prompt !== 'string' || !title.trim() || !prompt.trim()
+        || title.length > 100 || prompt.length > 20000) return res.status(400).json({ error: 'Invalid instruction.' });
+    req.body = { title: title.trim(), prompt: prompt.trim() };
+    next();
+}
+
+router.post('/', validate, async (req, res) => {
     try {
         const result = await ipcRequest(req, 'create-preset', req.body);
         res.status(201).json({ ...result, message: 'Preset created successfully' });
@@ -22,7 +30,7 @@ router.post('/', async (req, res) => {
     }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', validate, async (req, res) => {
     try {
         await ipcRequest(req, 'update-preset', { id: req.params.id, data: req.body });
         res.json({ message: 'Preset updated successfully' });
@@ -42,4 +50,4 @@ router.delete('/:id', async (req, res) => {
     }
 });
 
-module.exports = router; 
+module.exports = router;

@@ -7,8 +7,9 @@ const commonSystemShortcuts = new Set([
 ]);
 
 const displayNameMap = {
+    toggleMicrophone: 'Mute or unmute mic',
     nextStep: 'Ask Anything',
-    toggleListen: 'Listen Start/Stop',
+    toggleListen: 'Open Listen or stop audio',
     toggleSettings: 'Toggle Settings',
     closeExtraWindows: 'Close Extra Windows',
     moveUp: 'Move Up Window',
@@ -22,7 +23,7 @@ export class ShortcutSettingsView extends LitElement {
         * { font-family:'Helvetica Neue',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
             cursor:default; user-select:none; box-sizing:border-box; }
 
-        :host { display:flex; width:100%; height:100%; color:white; }
+        :host { display:flex; width:100%; height:100vh; color:white; }
 
         .container { display:flex; flex-direction:column; height:100%;
             background:rgba(20,20,20,.9); border-radius:12px;
@@ -73,26 +74,18 @@ export class ShortcutSettingsView extends LitElement {
         .settings-button.danger:hover{background:rgba(255,59,48,.15);
         }
 
-        /* ────────────────[ GLASS BYPASS ]─────────────── */
-        :host-context(body.has-glass) {
-          animation: none !important;
-          transition: none !important;
-          transform: none !important;
-          will-change: auto !important;
-        }
-        :host-context(body.has-glass) * {
-          background: transparent !important;   /* 요청한 투명 처리 */
-          filter: none !important;
-          backdrop-filter: none !important;
-          box-shadow: none !important;
-          outline: none !important;
-          border: none !important;
-          border-radius: 0 !important;
-          transition: none !important;
-          animation: none !important;
-          cursor: none !important;
-          caret-color: transparent !important;
-        }
+        .container{width:100%;min-height:0;background:#151822;padding:16px;border-radius:16px}
+        .scroll-area{min-height:0;scrollbar-width:thin}
+        .action-btn{color:#abf2da;min-height:28px;font-size:12px}
+        .shortcut-entry{display:grid;grid-template-columns:1fr auto auto;gap:4px;padding:0;margin:0}
+        .shortcut-input{grid-column:1/-1;width:100%;text-align:left;font-size:12px;padding:7px}
+        .shortcut-name{font-weight:500;white-space:normal;font-size:13px}
+        .close-button{width:26px;height:26px}
+        .feedback{font-size:12px;min-height:13px}
+        .feedback.error,.settings-button.danger{color:#ffb6bd}
+        .settings-button{font-size:12px;padding:8px 4px}
+        .settings-button.primary{background:#abf2da;color:#152921}
+        :focus-visible{outline:2px solid #abf2da}
     `;
 
     static properties = {
@@ -161,7 +154,7 @@ export class ShortcutSettingsView extends LitElement {
     
         const map={ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',' ':'Space'};
         const codeMap={Backslash:'\\',BracketLeft:'[',BracketRight:']'};
-        let keyPart = codeMap[e.code] || map[e.key] || e.key;
+        let keyPart = codeMap[e.code] || (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : map[e.key] || e.key);
         if (keyPart.length === 1 && keyPart !== '\\') keyPart = keyPart.toUpperCase();
         parts.push(keyPart);
         const accel=parts.join('+');
@@ -173,7 +166,12 @@ export class ShortcutSettingsView extends LitElement {
         return {accel};
       }
 
-    startCapture(key){ this.capturingKey = key; this.feedback = {...this.feedback, [key]:undefined}; }
+    async startCapture(key) {
+        this.capturingKey = key;
+        this.feedback = { ...this.feedback, [key]: undefined };
+        await this.updateComplete;
+        this.shadowRoot.querySelector('.capturing')?.focus();
+    }
 
     disableShortcut(key){
         this.shortcuts = {...this.shortcuts, [key]:''};         // 공백 => 작동 X
@@ -236,12 +234,12 @@ export class ShortcutSettingsView extends LitElement {
                     <span class="shortcut-name">${this.formatShortcutName(key)}</span>
     
                     <!-- Edit & Disable 버튼 -->
-                    <button class="action-btn" @click=${()=>this.startCapture(key)}>Edit</button>
-                    <button class="action-btn" @click=${()=>this.disableShortcut(key)}>Disable</button>
+                    <button class="action-btn" aria-label=${"Edit " + this.formatShortcutName(key)} @click=${()=>this.startCapture(key)}>Edit</button>
+                    <button class="action-btn" aria-label=${"Disable " + this.formatShortcutName(key)} @click=${()=>this.disableShortcut(key)}>Disable</button>
     
-                    <input readonly
+                    <input readonly aria-label=${this.formatShortcutName(key)}
                       class="shortcut-input ${this.capturingKey===key?'capturing':''}"
-                      .value=${this.shortcuts[key]||''}
+                      .value=${this.capturingKey === key ? "" : this.shortcuts[key]||''}
                       placeholder=${this.capturingKey===key?'Press new shortcut…':'Click to edit'}
                       @click=${()=>this.startCapture(key)}
                       @keydown=${e=>this.handleKeydown(e,key)}

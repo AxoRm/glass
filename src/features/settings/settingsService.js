@@ -2,7 +2,7 @@ const { ipcMain, BrowserWindow } = require('electron');
 const Store = require('electron-store');
 const authService = require('../common/services/authService');
 const settingsRepository = require('./repositories');
-const { getStoredApiKey, getStoredProvider, windowPool } = require('../../window/windowManager');
+const getWindowPool = () => require('../../window/windowManager').windowPool;
 
 // New imports for common services
 const modelStateService = require('../common/services/modelStateService');
@@ -17,7 +17,7 @@ const store = new Store({
 
 // Configuration constants
 const NOTIFICATION_CONFIG = {
-    RELEVANT_WINDOW_TYPES: ['settings', 'main'],
+    RELEVANT_WINDOW_TYPES: ['settings', 'header', 'listen'],
     DEBOUNCE_DELAY: 300, // prevent spam during bulk operations (ms)
     MAX_RETRY_ATTEMPTS: 3,
     RETRY_BASE_DELAY: 1000, // exponential backoff base (ms)
@@ -34,7 +34,8 @@ async function getModelSettings() {
             modelStateService.getAvailableModels('stt')
         ]);
         
-        return { success: true, data: { config, storedKeys, availableLlm, availableStt, selectedModels } };
+        const connected = Object.keys(storedKeys).filter(id => storedKeys[id]);
+        return { success: true, data: { config, connected, availableLlm, availableStt, selectedModels } };
     } catch (error) {
         console.error('[SettingsService] Error getting model settings:', error);
         return { success: false, error: error.message };
@@ -126,7 +127,7 @@ class WindowNotificationManager {
         allWindows.forEach(win => {
             if (win.isDestroyed()) return;
 
-            for (const [windowName, poolWindow] of windowPool || []) {
+            for (const [windowName, poolWindow] of getWindowPool() || []) {
                 if (poolWindow === win && windowTypes.includes(windowName)) {
                     if (windowName === 'settings' || win.isVisible()) {
                         relevantWindows.push(win);
@@ -205,7 +206,7 @@ const DEFAULT_KEYBINDS = {
 // Service state
 let currentSettings = null;
 const REASONING_EFFORT_VALUES = ['none', 'low', 'medium', 'high', 'xhigh'];
-const DEFAULT_AI_PROXY_URL = 'http://127.0.0.1:12334';
+const DEFAULT_AI_PROXY_URL = '';
 
 function normalizeReasoningEffort(value) {
     const candidate = (typeof value === 'string' ? value.trim().toLowerCase() : '');
@@ -296,7 +297,7 @@ async function saveSettings(settings) {
 async function getPresets() {
     try {
         // The adapter now handles which presets to return based on login state.
-        const presets = await settingsRepository.getPresets();
+        const presets = await require('../common/repositories/preset').getPresets();
         return presets;
     } catch (error) {
         console.error('[SettingsService] Error getting presets:', error);
@@ -460,7 +461,7 @@ async function updateContentProtection(enabled) {
         
         // Update content protection in main window
         const { app } = require('electron');
-        const mainWindow = windowPool.get('main');
+        const mainWindow = getWindowPool().get('header');
         if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.setContentProtection(enabled);
         }
@@ -524,6 +525,7 @@ async function getAiProxyUrl() {
 async function setAiProxyUrl(value) {
     try {
         const aiProxyUrl = normalizeAiProxyUrl(value);
+        if (value?.trim() && !aiProxyUrl) return { success: false, error: 'Enter an HTTP or HTTPS proxy address.' };
         return await saveSettings({ aiProxyUrl });
     } catch (error) {
         console.error('[SettingsService] Error setting AI proxy URL:', error);

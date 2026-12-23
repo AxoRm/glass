@@ -91,7 +91,9 @@ Please build upon this context while analyzing the new conversation segments.
 `;
         }
 
-        const selectedPresetPrompt = await settingsService.getSelectedPresetPrompt();
+        const sessionId = this.currentSessionId;
+        const { audioPresetId } = await settingsService.getSettings();
+        const selectedPresetPrompt = (await settingsService.getPresets()).find(p => p.id === audioPresetId)?.prompt;
         const reasoningEffort = await settingsService.getReasoningEffort();
         const aiProxyUrl = await settingsService.getAiProxyUrl();
         const basePrompt = getSystemPrompt('pickle_glass_analysis', selectedPresetPrompt || '', false);
@@ -153,6 +155,7 @@ Keep all points concise and build upon previous analysis if provided.`,
             });
 
             const completion = await llm.chat(messages);
+            if (!sessionId || sessionId !== this.currentSessionId) return null;
 
             const responseText = completion.content;
             console.log(`✅ Analysis response received: ${responseText}`);
@@ -312,7 +315,9 @@ Keep all points concise and build upon previous analysis if provided.`,
         if (this.conversationHistory.length >= 5 && this.conversationHistory.length % 5 === 0) {
             console.log(`Triggering analysis - ${this.conversationHistory.length} conversation texts accumulated`);
 
+            const activeSession = this.currentSessionId;
             const data = await this.makeOutlineAndRequests(this.conversationHistory);
+            if (!activeSession || activeSession !== this.currentSessionId) return;
             if (data) {
                 console.log('Sending structured data to renderer');
                 this.sendToRenderer('summary-update', data);
@@ -336,4 +341,4 @@ Keep all points concise and build upon previous analysis if provided.`,
     }
 }
 
-module.exports = SummaryService; 
+module.exports = SummaryService;

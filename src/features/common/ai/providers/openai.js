@@ -7,6 +7,11 @@ const OPENAI_BACKGROUND_POLL_INTERVAL_MS = 2500;
 const OPENAI_BACKGROUND_MAX_WAIT_MS = 30 * 60 * 1000;
 const proxyAgentCache = new Map();
 
+function getPortkeyApiKey() {
+  if (!process.env.PORTKEY_API_KEY) throw new Error('Set PORTKEY_API_KEY or connect your own OpenAI key in Settings.');
+  return process.env.PORTKEY_API_KEY;
+}
+
 function createAbortError(reason) {
   const message = typeof reason === 'string' ? reason : 'OpenAI request aborted';
   const error = new Error(message);
@@ -538,28 +543,18 @@ class OpenAIProvider {
  * @returns {Promise<object>} STT session
  */
 async function createSTT({ apiKey, language = 'en', callbacks = {}, usePortkey = false, portkeyVirtualKey, ...config }) {
-  const keyType = usePortkey ? 'vKey' : 'apiKey';
-  const key = usePortkey ? (portkeyVirtualKey || apiKey) : apiKey;
+  if (!usePortkey) return require('./realtime').connect({ apiKey, language, callbacks, ...config, transcribe: true });
+  const key = portkeyVirtualKey || apiKey;
   const transcriptionModel = typeof config.model === 'string' && config.model.trim()
     ? config.model.trim()
     : 'gpt-4o-mini-transcribe';
 
-  const wsUrl = keyType === 'apiKey'
-    ? 'wss://api.openai.com/v1/realtime?intent=transcription'
-    : 'wss://api.portkey.ai/v1/realtime?intent=transcription';
-
-  const headers = keyType === 'apiKey'
-    ? {
-        'Authorization': `Bearer ${key}`,
-        'OpenAI-Beta': 'realtime=v1',
-      }
-    : {
-        'x-portkey-api-key': 'gRv2UGRMq6GGLJ8aVEB4e7adIewu',
-        'x-portkey-virtual-key': key,
-        'OpenAI-Beta': 'realtime=v1',
-      };
-
-  const ws = new WebSocket(wsUrl, { headers });
+  const headers = {
+    'x-portkey-api-key': getPortkeyApiKey(),
+    'x-portkey-virtual-key': key,
+    'OpenAI-Beta': 'realtime=v1',
+  };
+  const ws = new WebSocket('wss://api.portkey.ai/v1/realtime?intent=transcription', { headers });
 
   return new Promise((resolve, reject) => {
     ws.onopen = () => {
@@ -719,7 +714,7 @@ function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2
     const response = await aiFetch('https://api.portkey.ai/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'x-portkey-api-key': 'gRv2UGRMq6GGLJ8aVEB4e7adIewu',
+        'x-portkey-api-key': getPortkeyApiKey(),
         'x-portkey-virtual-key': portkeyVirtualKey || apiKey,
         'Content-Type': 'application/json',
       },
@@ -846,7 +841,7 @@ function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxT
       const response = await aiFetch('https://api.portkey.ai/v1/chat/completions', {
         method: 'POST',
         headers: {
-          'x-portkey-api-key': 'gRv2UGRMq6GGLJ8aVEB4e7adIewu',
+          'x-portkey-api-key': getPortkeyApiKey(),
           'x-portkey-virtual-key': portkeyVirtualKey || apiKey,
           'Content-Type': 'application/json',
         },
@@ -874,4 +869,4 @@ module.exports = {
     createSTT,
     createLLM,
     createStreamingLLM
-}; 
+};

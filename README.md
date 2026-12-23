@@ -1,213 +1,99 @@
 # Glass
 
-Desktop AI overlay assistant (Electron) for context-aware Q&A, voice input, and meeting workflows.
+**Вопрос звучит в разговоре, ответ появляется поверх рабочего окна.** Glass умеет слушать микрофон и звук компьютера, разбирать снимок экрана и работать с вашими инструкциями.
 
-## Features
+![Демонстрация Realtime. После отключения микрофона Glass продолжает выводить ответ на вопрос о кэше.](docs/preview.svg)
 
-- Desktop overlay with fast show/hide and click-through modes.
-- Ask model using recent screen/audio context.
-- Voice input with selectable STT model.
-- Configurable global shortcuts.
-- Multiple LLM/STT backends (OpenAI, Gemini, local options where configured).
+[Скачать Glass 0.3.0](https://github.com/AxoRm/glass/releases/tag/v0.3.0)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
 
-## Recent Fixes (This Version)
+## Скачать
 
-- OpenAI requests migrated to Responses API flow (including streaming path).
-- Added/updated GPT family support: `gpt-5.2`, `gpt-5`, `gpt-5-mini`.
-- Updated STT options include `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`.
-- Added reasoning effort setting (`low` / `medium` / `high` / `xhigh`) and wired it into LLM requests.
-- Improved shortcut system stability:
-  - show/hide default is `Ctrl+Alt+H` (Windows)
-  - alias `Ctrl+\` supported for show/hide
-  - added `Close Extra Windows` shortcut (keeps only main menu/header visible)
-  - fixed invalid accelerator parsing for `Backslash` in shortcut editor
-  - fixed re-register flow so show/hide alias is not lost after window/state changes
+| Система | Установка | Другой вариант |
+| --- | --- | --- |
+| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Windows-x64-Portable.exe) |
+| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-macOS-x64.dmg) |
+| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Linux-x64.AppImage) |
 
-## Requirements
+У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.0/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
 
-- Node.js `20.x`
-- npm `10+`
-- Python `3.x`
-- Windows: Visual Studio Build Tools (for native deps)
+## Как получить ответ во время разговора
 
-## Windows: Full Clone/Install/Run Guide
+1. Нажмите **Connect a model**, выберите **OpenAI** и введите свой ключ API. Если Glass уже настроен, ключ можно добавить в **Settings → Providers**.
+2. Откройте **Listen → Realtime**. Выберите доступную модель, например **GPT Realtime** или **GPT Realtime Mini**.
+3. В **Audio source** укажите **Microphone + system audio**, чтобы слышать обе стороны. Если нужны только вопросы собеседника, выберите **System audio**.
+4. В **Instruction** выберите **Live answers** и нажмите **Start Realtime**. После паузы в речи Glass начнёт печатать ответ. Если вы заговорите, уже начатый ответ продолжит выводиться.
+5. Нажмите **Mute mic**, чтобы временно убрать микрофон из потока Glass. **Stop** завершает сессию. Ответ можно скопировать кнопкой **Copy answer**.
 
-Repository:
+> Аудио передаётся выбранному провайдеру только после запуска сессии. В режиме Realtime это OpenAI. Нужен доступ к Realtime API, за использование может взиматься плата. Получите согласие участников. Отключение микрофона в Glass не меняет настройки приложения для звонков. **Hide** скрывает окна, при этом запущенная сессия продолжается.
 
-`https://github.com/AxoRm/glass`
+На macOS разрешите доступ к микрофону и записи экрана с системным звуком. В Linux для системного звука нужен `parec` из пакета `pulseaudio-utils` и работающий монитор выхода PulseAudio или PipeWire с совместимостью PulseAudio. Если звук собеседника попадает в микрофон дважды, используйте наушники.
 
-### 1) Install prerequisites (Windows)
+## Вопросы по экрану и заметки
 
-Install:
+| Действие | Где найти |
+| --- | --- |
+| Задать вопрос по окну или документу | Нажмите **Ask**, введите вопрос и оставьте **Screen** включённым. Glass отправит снимок экрана модели. |
+| Отправить только текст | Снимите флажок **Screen** перед отправкой. |
+| Записать разговор и получить конспект | В **Listen → Transcript** выберите язык и источник. Расшифровка сохраняется, для конспекта используется модель из **Settings → Models**. |
+| Выбрать модель | В **Settings → Providers** подключите провайдера. В **Models** выберите отдельные модели для ответов и расшифровки. |
 
-- Git for Windows: https://git-scm.com/download/win
-- Node.js 20.x LTS: https://nodejs.org/en/download
-- Python 3.x: https://www.python.org/downloads/windows/
-- Visual Studio Build Tools: https://visualstudio.microsoft.com/visual-cpp-build-tools/
+## Свои инструкции
 
-For Build Tools installer, enable:
+Откройте **Edit instructions** в Listen или в настройках. В браузере появится библиотека. Оставьте Glass запущенным. Найдите шаблон по названию или фрагменту текста, нажмите **Use a copy**, измените инструкцию и сохраните. Для новой инструкции с нуля нажмите **New instruction**.
 
-- `Desktop development with C++`
-- MSVC v143 build tools
-- Windows 10/11 SDK
+![Библиотека инструкций Glass с шаблоном Live answers](docs/instructions.png)
 
-Verify in terminal:
+Для **Ask** выберите инструкцию в **Settings → Models**. Для **Listen** выберите её перед началом сессии. Изменения применятся при следующем запуске сессии.
 
-```bash
-git --version
-node -v
-npm -v
-python --version
+## Горячие клавиши
+
+| Действие | Windows и Linux | Mac |
+| --- | --- | --- |
+| Выключить или включить микрофон в Glass | `Ctrl+Alt+V` | `⌘⌥V` |
+| Скрыть или вернуть окна | `Ctrl+Alt+H` | `⌘⌥H` |
+| Открыть Listen или остановить сессию | `Ctrl+Alt+L` | `⌘⌥L` |
+| Быстрый запрос со снимком экрана | `Ctrl+Alt+A` | `⌘⌥A` |
+| Открыть настройки | `Ctrl+Alt+S` | `⌘⌥S` |
+
+Комбинации меняются в **Settings → Controls → Edit shortcuts**. Нажмите **Edit**, введите сочетание и сохраните. Клавиша микрофона работает и при скрытой панели, если выбран источник с микрофоном. Значок Glass в трее позволяет вернуть панель, отключить микрофон или остановить прослушивание. [Запуск в трее](docs/HIDDEN-LAUNCH-RU.md).
+
+## Как обновляются модели
+
+Glass запрашивает каталоги OpenAI, Gemini, Anthropic и Deepgram при подключении и обновляет их по расписанию. По умолчанию список хранится 24 часа. **Refresh models** запускает проверку вручную. При сбое сети остаётся последний сохранённый список или встроенные варианты. Доступ к модели зависит от ключа и тарифа провайдера.
+
+Для своего интервала и дополнительных моделей скопируйте [config.example.json](config.example.json) в `~/.pickleglass/config.json` (Windows — `%USERPROFILE%\.pickleglass\config.json`). Укажите точные идентификаторы моделей и перезапустите Glass. Пример для проверки раз в шесть часов приведён ниже.
+
+```json
+{
+  "modelCatalog": {
+    "refreshHours": 6,
+    "providers": {
+      "openai": { "realtimeModels": ["gpt-realtime-mini"] }
+    }
+  }
+}
 ```
 
-### 2) Clone project
+В конфиге нет ключей. Вводите их в приложении. Не публикуйте папку профиля, базу данных и журналы Glass. Для сохранения ключей нужно доступное системное хранилище. В Linux подойдёт Secret Service или KWallet. Для OpenAI в **Settings → Controls** можно задать HTTP или HTTPS прокси.
 
-```bash
+<details>
+<summary><b>Сборка из исходников</b></summary>
+
+Используйте Node.js 20, npm, Git и Python 3.11. Для нативных модулей могут потребоваться Visual Studio Build Tools с C++ на Windows, Xcode Command Line Tools на Mac или `build-essential` и `libsecret-1-dev` на Linux.
+
+```sh
 git clone https://github.com/AxoRm/glass.git
 cd glass
-```
-
-### 3) Install dependencies and first run
-
-```bash
-npm run setup
-```
-
-This installs root/web dependencies, builds web/renderer, and starts app once.
-
-Next normal runs:
-
-```bash
+npm ci
+npm --prefix pickleglass_web ci
+npm run build:web
 npm start
 ```
 
-### 4) Configure API key in app
+Проверки — `npm test` и `npm run lint`. На соответствующей ОС соберите приложение командой `npm run build:win`, `npm run build:mac` или `npm run build:linux`. Готовые файлы появятся в `dist`. Команда `node scripts/check-package.js` запускает упакованное приложение во временном профиле и проверяет библиотеку инструкций.
 
-Open Settings in the app and set your provider API key (OpenAI/Gemini/etc.), then choose LLM/STT models.
+[GitHub Actions](.github/workflows/build.yml) собирает четыре варианта для трёх платформ и формирует `SHA256SUMS.txt`.
 
-### 5) Build Windows app (recommended for best hidden launch)
+</details>
 
-```bash
-npm run build:win
-```
-
-Expected outputs:
-
-- `dist\\Glass Portable.exe`
-- or `dist\\win-unpacked\\Glass.exe`
-
-### 6) Hidden launcher (silent startup without console)
-
-Use `Start-Glass-Hidden.vbs` (double click).
-
-Launcher order:
-
-1. Runs `dist\\Glass Portable.exe` if present
-2. Else runs `dist\\win-unpacked\\Glass.exe`
-3. Else falls back to background source run (`npm start`) and writes log
-
-Logs:
-
-- `start-glass.log` for hidden launcher
-- `run.log` / `run2.log` / `run-new.log` for runtime (if present)
-
-### 7) Add hidden launch at Windows startup (optional)
-
-1. `Win + R`
-2. Run `shell:startup`
-3. Put shortcut to `Start-Glass-Hidden.vbs` there
-
-### 8) Updating to latest version
-
-Inside project folder:
-
-```bash
-git pull
-npm install
-npm run build:renderer
-```
-
-Then restart app. If dependencies changed significantly, run `npm run setup` once.
-
-### 9) Troubleshooting on Windows
-
-If app does not start:
-
-1. Run foreground mode once: `npm start`
-2. Check `start-glass.log`
-3. Ensure Node is `20.x`
-4. Reinstall deps: `npm install`
-5. Rebuild renderer: `npm run build:renderer`
-
-## Quick Start
-
-```bash
-npm run setup
-```
-
-After setup, app starts once automatically. Next launches:
-
-```bash
-npm start
-```
-
-## Build
-
-Windows build:
-
-```bash
-npm run build:win
-```
-
-All platforms (depending on host/tooling):
-
-```bash
-npm run build
-```
-
-## Hidden Launch (Windows)
-
-Use `Start-Glass-Hidden.vbs` for silent start without console window.
-
-- First tries portable build: `dist\\Glass Portable.exe`
-- Then unpacked build: `dist\\win-unpacked\\Glass.exe`
-- Fallback: source run via `npm start` in background
-
-Detailed guide (RU): [docs/HIDDEN-LAUNCH-RU.md](docs/HIDDEN-LAUNCH-RU.md)
-
-## Logs and Troubleshooting
-
-- Hidden launcher log: `start-glass.log`
-- Runtime logs: `run.log`, `run2.log`, `run-new.log` (if present)
-
-If app does not open:
-
-1. Check Node version (`node -v`) and dependencies (`npm install`).
-2. Run once in foreground: `npm start`.
-3. Inspect `start-glass.log` for launcher errors.
-
-## Keyboard Shortcuts
-
-Shortcuts can be changed in Settings -> Edit Shortcuts.
-
-- Show/Hide: default `Ctrl+Alt+H`
-- Show/Hide alias: `Ctrl+\`
-- Ask: default `Ctrl+Alt+A`
-- Listen Start/Stop: see Settings
-- Close Extra Windows (leave only main menu): default `Ctrl+Alt+M`
-- Scroll response up/down: see Settings
-
-Alias support for alternative keys depends on OS keyboard layout and global shortcut capture limits.
-
-## Security Notes
-
-- Do not commit secrets (`.env`, API keys, local config dumps).
-- Keep personal config outside git-tracked files.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-GPL-3.0
+Glass основан на [pickle-com/glass](https://github.com/pickle-com/glass). [Лицензия GPL-3.0](LICENSE) · [Участие в проекте](CONTRIBUTING.md)

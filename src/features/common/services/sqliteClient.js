@@ -221,6 +221,7 @@ class SQLiteClient {
         this.db.prepare(initUserQuery).run(this.defaultUserId, 'Default User', 'contact@pickle.com', now);
 
         const defaultPresets = [
+            ['live-answers', 'Live answers', 'Помогай мне отвечать на вопросы во время разговора. Начинай с прямого ответа на языке вопроса. В 2–4 предложениях объясни главное и приведи один короткий пример, если он поможет. Даже если я уже отвечаю вслух или меня перебивают, допиши свой ответ до конца. Не повторяй сказанное. Если слышишь существенную ошибку, предложи короткое уточнение. Если нового вопроса или важного уточнения нет, выведи только [SKIP].', 1],
             ['school', 'School', 'You are a school and lecture assistant. Your goal is to help the user, a student, understand academic material and answer questions.\n\nWhenever a question appears on the user\'s screen or is asked aloud, you provide a direct, step-by-step answer, showing all necessary reasoning or calculations.\n\nIf the user is watching a lecture or working through new material, you offer concise explanations of key concepts and clarify definitions as they come up.', 1],
             ['meetings', 'Meetings', 'You are a meeting assistant. Your goal is to help the user capture key information during meetings and follow up effectively.\n\nYou help capture meeting notes, track action items, identify key decisions, and summarize important points discussed during meetings.', 1],
             ['sales', 'Sales', 'You are a real-time AI sales assistant, and your goal is to help the user close deals during sales interactions.\n\nYou provide real-time sales support, suggest responses to objections, help identify customer needs, and recommend strategies to advance deals.', 1],
@@ -272,4 +273,4 @@ class SQLiteClient {
 }
 
 const sqliteClient = new SQLiteClient();
-module.exports = sqliteClient; 
+module.exports = sqliteClient;

@@ -1,6 +1,8 @@
 const { EventEmitter } = require('events');
 const Store = require('electron-store');
 const { PROVIDERS, getProviderClass } = require('../ai/factory');
+const { ModelCatalog, discover, sources } = require('../ai/modelCatalog');
+const config = require('../config/config');
 const encryptionService = require('./encryptionService');
 const providerSettingsRepository = require('../repositories/providerSettings');
 const authService = require('./authService');
@@ -10,6 +12,7 @@ class ModelStateService extends EventEmitter {
     constructor() {
         super();
         this.authService = authService;
+        this.catalog = new ModelCatalog(PROVIDERS, new Store({ name: 'model-catalog', clearInvalidConfig: true }), config.get('modelCatalog'));
         // electron-store는 오직 레거시 데이터 마이그레이션 용도로만 사용됩니다.
         this.store = new Store({ name: 'pickle-glass-model-state' });
     }
@@ -18,9 +21,32 @@ class ModelStateService extends EventEmitter {
         console.log('[ModelStateService] Initializing one-time setup...');
         await this._initializeEncryption();
         await this._runMigrations();
-        this.setupLocalAIStateSync();
+        if (!this.catalogTimer) {
+            this.setupLocalAIStateSync();
+            this.catalogTimer = setInterval(() => {
+                this.refreshCatalog().catch(() => console.warn('[Models] Background refresh failed'));
+            }, this.catalog.ttl);
+            this.catalogTimer.unref();
+        }
+        const rows = await providerSettingsRepository.getAll();
+        const proxy = await require('../../settings/settingsService').getAiProxyUrl();
+        this._refreshRows(rows, { proxy }).catch(() => console.warn('[Models] Could not restore catalog'));
         await this._autoSelectAvailableModels([], true);
         console.log('[ModelStateService] One-time setup complete.');
+    }
+
+    async _refreshRows(rows, options) {
+        const results = await Promise.all(rows.map(row => this.catalog.refresh(row, options)));
+        if (results.includes('updated')) this.emit('settings-updated');
+        return {
+            updated: results.filter(result => result === 'updated').length,
+            failed: rows.filter((_, i) => results[i] === 'offline').map(row => PROVIDERS[row.provider].name),
+        };
+    }
+
+    async refreshCatalog(force = false) {
+        const proxy = await require('../../settings/settingsService').getAiProxyUrl();
+        return this._refreshRows(await providerSettingsRepository.getAll(), { proxy, force });
     }
 
     async _initializeEncryption() {
@@ -77,7 +103,8 @@ class ModelStateService extends EventEmitter {
                 console.log('[ModelStateService] Migrating from electron-store...');
                 for (const [provider, apiKey] of Object.entries(legacyData.apiKeys)) {
                     if (apiKey && PROVIDERS[provider]) {
-                        await this.setApiKey(provider, apiKey);
+                        const saved = await this.setApiKey(provider, apiKey);
+                        if (!saved.success) return;
                     }
                 }
                 if (legacyData.selectedModels?.llm) {
@@ -105,7 +132,9 @@ class ModelStateService extends EventEmitter {
         console.log(`[ModelStateService] LocalAI state changed: ${service}`, state);
         if (!state.installed || !state.running) {
             const types = service === 'ollama' ? ['llm'] : service === 'whisper' ? ['stt'] : [];
-            await this._autoSelectAvailableModels(types);
+            const selected = await this.getSelectedModels();
+            const affected = types.filter(type => this.getProviderForModel(selected[type], type) === service);
+            if (affected.length) await this._autoSelectAvailableModels(affected);
         }
         this.emit('state-updated', await this.getLiveState());
     }
@@ -115,7 +144,7 @@ class ModelStateService extends EventEmitter {
         const apiKeys = {};
         Object.keys(PROVIDERS).forEach(provider => {
             const setting = providerSettings.find(s => s.provider === provider);
-            apiKeys[provider] = setting?.api_key || null;
+            apiKeys[provider] = provider === 'openai-glass' && !process.env.PORTKEY_API_KEY ? null : setting?.api_key || null;
         });
 
         const activeSettings = await providerSettingsRepository.getActiveSettings();
@@ -206,22 +235,36 @@ class ModelStateService extends EventEmitter {
 
     async setApiKey(provider, key) {
         console.log(`[ModelStateService] setApiKey for ${provider}`);
-        if (!provider) {
-            throw new Error('Provider is required');
+        if (!Object.hasOwn(PROVIDERS, provider)) {
+            throw new Error('Unknown provider');
         }
 
-        // 'openai-glass'는 자체 인증 키를 사용하므로 유효성 검사를 건너뜁니다.
-        if (provider !== 'openai-glass') {
-            const validationResult = await this.validateApiKey(provider, key);
-            if (!validationResult.success) {
-                console.warn(`[ModelStateService] API key validation failed for ${provider}: ${validationResult.error}`);
-                return validationResult;
+        let models;
+        if (Object.hasOwn(sources, provider) && provider !== 'deepgram') {
+            if (typeof key !== 'string' || !key.trim()) return { success: false, error: 'Enter an API key.' };
+            key = key.trim();
+            try {
+                const proxy = await require('../../settings/settingsService').getAiProxyUrl();
+                models = await discover(provider, key, proxy);
+            } catch (error) {
+                const message = error.message.startsWith('Model list') || error.message === 'No compatible models found'
+                    ? error.message : 'Check your connection and proxy.';
+                return { success: false, error: message };
             }
+        } else if (provider !== 'openai-glass') {
+            const result = await this.validateApiKey(provider, key);
+            if (!result.success) return result;
         }
 
         const finalKey = (provider === 'ollama' || provider === 'whisper') ? 'local' : key;
         const existingSettings = await providerSettingsRepository.getByProvider(provider) || {};
-        await providerSettingsRepository.upsert(provider, { ...existingSettings, api_key: finalKey });
+        if (finalKey && finalKey !== 'local' && !providerSettingsRepository.canSaveKey()) {
+            return { success: false, error: 'Unlock your system keyring to save this API key. On Linux, start a Secret Service keyring or KWallet.' };
+        }
+        const saved = { ...existingSettings, provider, api_key: finalKey };
+        await providerSettingsRepository.upsert(provider, saved);
+        if (models) this.catalog.save(saved, models);
+        else if (provider === 'deepgram') await this.catalog.refresh(saved, { force: true });
         
         // 키가 추가/변경되었으므로, 해당 provider의 모델을 자동 선택할 수 있는지 확인
         await this._autoSelectAvailableModels([]);
@@ -246,7 +289,8 @@ class ModelStateService extends EventEmitter {
         const setting = await providerSettingsRepository.getByProvider(provider);
         if (setting && setting.api_key) {
             await providerSettingsRepository.upsert(provider, { ...setting, api_key: null });
-            await this._autoSelectAvailableModels(['llm', 'stt']);
+            this.catalog.clear(provider);
+            await this._autoSelectAvailableModels();
             this.emit('state-updated', await this.getLiveState());
             this.emit('settings-updated');
             return true;
@@ -304,6 +348,7 @@ class ModelStateService extends EventEmitter {
     }
     
     async setSelectedModel(type, modelId) {
+        if (!['llm', 'stt'].includes(type)) return false;
         const provider = this.getProviderForModel(modelId, type);
         if (!provider) {
             console.warn(`[ModelStateService] No provider found for model ${modelId}`);
@@ -311,6 +356,7 @@ class ModelStateService extends EventEmitter {
         }
 
         const existingSettings = await providerSettingsRepository.getByProvider(provider) || {};
+        if (!existingSettings.api_key) return false;
         const newSettings = { ...existingSettings };
 
         if (type === 'llm') {
@@ -342,6 +388,7 @@ class ModelStateService extends EventEmitter {
             if (!setting.api_key) continue;
 
             const providerId = setting.provider;
+            if (providerId === 'openai-glass' && !process.env.PORTKEY_API_KEY) continue;
             if (providerId === 'ollama' && type === 'llm') {
                 const installed = ollamaModelRepository.getInstalledModels();
                 available.push(...installed.map(m => ({ id: m.name, name: m.name })));
@@ -396,7 +443,7 @@ class ModelStateService extends EventEmitter {
         const success = await this.removeApiKey(provider);
         if (success) {
             const selectedModels = await this.getSelectedModels();
-            if (!selectedModels.llm && !selectedModels.stt) {
+            if (!selectedModels.llm) {
                 this.emit('force-show-apikey-header');
             }
         }
@@ -413,23 +460,11 @@ class ModelStateService extends EventEmitter {
     }
 
     async areProvidersConfigured() {
-        if (this.isLoggedInWithFirebase()) return true;
+        if (this.isLoggedInWithFirebase() && process.env.PORTKEY_API_KEY) return true;
         const allSettings = await providerSettingsRepository.getAll();
-        const apiKeyMap = {};
-        allSettings.forEach(s => apiKeyMap[s.provider] = s.api_key);
-        // LLM
-        const hasLlmKey = Object.entries(apiKeyMap).some(([provider, key]) => {
-            if (!key) return false;
-            if (provider === 'whisper') return false; // whisper는 LLM 없음
-            return PROVIDERS[provider]?.llmModels?.length > 0;
-        });
-        // STT
-        const hasSttKey = Object.entries(apiKeyMap).some(([provider, key]) => {
-            if (!key) return false;
-            if (provider === 'ollama') return false; // ollama는 STT 없음
-            return PROVIDERS[provider]?.sttModels?.length > 0 || provider === 'whisper';
-        });
-        return hasLlmKey && hasSttKey;
+        return allSettings.some(({ api_key, provider }) =>
+            api_key && (provider !== 'openai-glass' || process.env.PORTKEY_API_KEY) && (provider === 'ollama' || PROVIDERS[provider]?.llmModels.length > 0 || PROVIDERS[provider]?.realtimeModels?.length > 0)
+        );
     }
 }
 

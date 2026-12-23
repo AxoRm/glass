@@ -104,13 +104,14 @@ contextBridge.exposeInMainWorld('api', {
 
   // src/ui/app/MainHeader.js
   mainHeader: {
+    onSettingsVisibility: callback => ipcRenderer.on('settings-visibility', callback),
+    removeOnSettingsVisibility: callback => ipcRenderer.removeListener('settings-visibility', callback),
     // Window Management
     getHeaderPosition: () => ipcRenderer.invoke('get-header-position'),
     moveHeaderTo: (x, y) => ipcRenderer.invoke('move-header-to', x, y),
     sendHeaderAnimationFinished: (state) => ipcRenderer.send('header-animation-finished', state),
 
     // Settings Window Management
-    cancelHideSettingsWindow: () => ipcRenderer.send('cancel-hide-settings-window'),
     showSettingsWindow: () => ipcRenderer.send('show-settings-window'),
     hideSettingsWindow: () => ipcRenderer.send('hide-settings-window'),
     
@@ -153,7 +154,7 @@ contextBridge.exposeInMainWorld('api', {
     adjustWindowHeight: (winName, height) => ipcRenderer.invoke('adjust-window-height', { winName, height }),
     
     // Message Handling
-    sendMessage: (text) => ipcRenderer.invoke('ask:sendQuestionFromAsk', text),
+    sendMessage: (text, screen) => ipcRenderer.invoke('ask:sendQuestionFromAsk', text, screen),
     resetContext: () => ipcRenderer.invoke('ask:resetContext'),
 
     // Listeners
@@ -177,12 +178,20 @@ contextBridge.exposeInMainWorld('api', {
 
   // src/ui/listen/ListenView.js
   listenView: {
-    // Window Management
-    adjustWindowHeight: (winName, height) => ipcRenderer.invoke('adjust-window-height', { winName, height }),
-    
-    // Listeners
-    onSessionStateChanged: (callback) => ipcRenderer.on('session-state-changed', callback),
-    removeOnSessionStateChanged: (callback) => ipcRenderer.removeListener('session-state-changed', callback)
+    options: () => ipcRenderer.invoke('listen:options'),
+    start: options => ipcRenderer.invoke('listen:start', options),
+    stop: () => ipcRenderer.invoke('listen:stop'),
+    toggleMic: () => ipcRenderer.invoke('listen:mute'),
+    close: () => ipcRenderer.invoke('listen:changeSession', 'Done'),
+    subscribe: callback => {
+      const channels = ['listen:state', 'listen:answer', 'listen:notice', 'listen:muted', 'shortcuts-updated'];
+      const subscriptions = channels.map(channel => {
+        const listener = (_, data) => callback(channel, data);
+        ipcRenderer.on(channel, listener);
+        return () => ipcRenderer.removeListener(channel, listener);
+      });
+      return () => subscriptions.forEach(unsubscribe => unsubscribe());
+    }
   },
 
   // src/ui/listen/stt/SttView.js
@@ -205,6 +214,7 @@ contextBridge.exposeInMainWorld('api', {
 
   // src/ui/settings/SettingsView.js
   settingsView: {
+    refreshModels: () => ipcRenderer.invoke('model:refresh'),
     // User & Auth
     getCurrentUser: () => ipcRenderer.invoke('get-current-user'),
     openPersonalizePage: () => ipcRenderer.invoke('open-personalize-page'),
@@ -214,7 +224,6 @@ contextBridge.exposeInMainWorld('api', {
     // Model & Provider Management
     getModelSettings: () => ipcRenderer.invoke('settings:get-model-settings'), // Facade call
     getProviderConfig: () => ipcRenderer.invoke('model:get-provider-config'),
-    getAllKeys: () => ipcRenderer.invoke('model:get-all-keys'),
     getAvailableModels: (type) => ipcRenderer.invoke('model:get-available-models', type),
     getSelectedModels: () => ipcRenderer.invoke('model:get-selected-models'),
     validateKey: (data) => ipcRenderer.invoke('model:validate-key', data),
@@ -248,7 +257,6 @@ contextBridge.exposeInMainWorld('api', {
     
     // Window Management
     moveWindowStep: (direction) => ipcRenderer.invoke('move-window-step', direction),
-    cancelHideSettingsWindow: () => ipcRenderer.send('cancel-hide-settings-window'),
     hideSettingsWindow: () => ipcRenderer.send('hide-settings-window'),
     
     // App Control
@@ -297,15 +305,8 @@ contextBridge.exposeInMainWorld('api', {
     // Audio Management
     sendMicAudioContent: (data) => ipcRenderer.invoke('listen:sendMicAudio', data),
     sendSystemAudioContent: (data) => ipcRenderer.invoke('listen:sendSystemAudio', data),
-    startMacosSystemAudio: () => ipcRenderer.invoke('listen:startMacosSystemAudio'),
-    stopMacosSystemAudio: () => ipcRenderer.invoke('listen:stopMacosSystemAudio'),
-    
-    // Session Management
-    isSessionActive: () => ipcRenderer.invoke('listen:isSessionActive'),
-    
-    // Listeners
-    onSystemAudioData: (callback) => ipcRenderer.on('system-audio-data', callback),
-    removeOnSystemAudioData: (callback) => ipcRenderer.removeListener('system-audio-data', callback)
+    failed: (id, message) => ipcRenderer.send('listen:failed', id, message),
+    onMute: callback => ipcRenderer.on('listen:muted', (_, muted) => callback(muted))
   },
 
   // src/ui/listen/audioCore/renderer.js

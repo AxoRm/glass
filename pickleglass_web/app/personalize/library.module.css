@@ -1,0 +1,65 @@
+.library {
+  color: #172f2c;
+  background: #f7f9f7;
+  min-height: 100%;
+  padding: clamp(24px, 5vw, 72px);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.library > * {max-width: 1170px; margin-inline: auto}
+.library header, .bar, .library footer, .search, .library h2 {display:flex; align-items:center; gap:12px}
+.library header {justify-content:space-between; margin-bottom:36px; flex-wrap:wrap}
+.library h1 {font-size:clamp(30px, 3.2vw, 42px); font-weight:650; letter-spacing:-.045em; line-height:1.2}
+.library p {color:#516560; margin-top:8px; max-width:60ch}
+.library button {display:inline-flex; align-items:center; justify-content:center; gap:8px; font-size:14px; font-weight:550;
+  padding:9px 14px; min-height:40px; border-radius:10px; white-space:nowrap; color:#23443c}
+.library button:hover {background:#e8eeeb}
+.library :focus-visible {outline:3px solid #038575; outline-offset:2px}
+.library button:disabled {opacity:.5; cursor:default}
+.library svg {flex-shrink:0}
+.library .primary {background:#175849; color:white; padding-inline:19px}
+.library .primary:hover {background:#10493d}
+.library .danger, .library [role=alert] {color:#a73537}
+.library .danger:hover {background:#ffeded}
+.workspace {display:grid; grid-template-columns:minmax(210px, 28%) minmax(0, 1fr); align-items:start; gap:clamp(24px, 3.6vw, 60px)}
+.list {min-width:0}
+.search {padding:0 12px; height:44px; border:1px solid #cbd6d1; background:white; border-radius:11px; color:#48615a; gap:9px}
+.search input {background:none; min-width:0; flex:1; font-size:14px}
+.search input:focus-visible {outline:none}
+.search:focus-within {outline:2px solid #038575}
+.search button {padding:2px; min-height:32px}
+.library input::placeholder,.library textarea::placeholder {color:#657871}
+.library h2 {font-size:13px; font-weight:600; color:#52645e; margin:24px 12px 9px;justify-content:space-between}
+.library .item {width:100%; justify-content:flex-start; padding:11px 12px; margin-bottom:3px; gap:10px; font-weight:450}
+.item span {text-overflow:ellipsis; overflow:hidden; flex:1; text-align:left}
+.library .item[aria-pressed=true] {background:#d6f1e7; color:#125441; font-weight:600}
+.editor {background:white; border:1px solid #dfe5e1; border-radius:18px; padding:clamp(20px, 2.8vw, 38px);
+  box-shadow:0 2px 6px #163f3005,0 12px 35px #163f3005; scroll-margin-block:14px; overflow-wrap:anywhere}
+.editor:focus {outline:none}
+.bar {margin-bottom:26px; flex-wrap:wrap; gap:8px}
+.bar strong {color:#275e51; font-size:13px; background:#e9f4f0; border-radius:6px; padding:5px 9px; font-weight:550}
+.bar span, .library footer span {flex:1; color:#536861; font-size:13px}
+.bar button {border:1px solid #d2dcd7}
+.library h3 {font-size:clamp(23px,2.4vw,32px); font-weight:600; letter-spacing:-.03em; margin-bottom:17px}
+.prompt {white-space:pre-wrap; font-size:16px; line-height:1.75; color:#324c45; max-height:53vh; min-height:200px; overflow:auto; padding-right:8px}
+.library fieldset {min-width:0}
+.library label {display:block; font-size:14px; font-weight:550; margin-top:16px}
+.library label input,.library textarea {display:block;width:100%;margin-top:7px; padding:12px 14px; border:1px solid #bccdc6;
+  border-radius:10px; font-size:16px; line-height:1.6; font-weight:400; color:#172f2c}
+.library textarea {min-height:180px;resize:vertical}
+.library footer {border-top:1px solid #e6ebe8; padding-top:18px; margin-top:28px; color:#52645e; font-size:14px; flex-wrap:wrap;gap:6px}
+@media (max-width: 1090px) {
+  .library {padding:28px}
+}
+@media (max-width: 849px) {
+  .workspace {display:flex; flex-direction:column; gap:18px}
+  .workspace > * {width:100%}
+  .library {padding:22px 16px}
+  .library header {margin-bottom:20px}
+  .list {max-height:34vh; overflow:auto; padding:4px}
+  .search {position:sticky;top:0;z-index:1}
+  .editor {padding:18px}
+  .library footer button {padding-inline:10px}
+  .bar span:empty {display:none}
+  .bar {justify-content:space-between}
+}

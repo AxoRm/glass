@@ -15,6 +15,10 @@ class ShortcutsService {
 
     initialize(windowPool) {
         this.windowPool = windowPool;
+        internalBridge.on('listen:active', (active, source) => {
+            this.micShortcutEnabled = active && source !== 'system';
+            this.registerShortcuts();
+        });
         internalBridge.on('reregister-shortcuts', () => {
             console.log('[ShortcutsService] Reregistering shortcuts due to header state change.');
             this.registerShortcuts();
@@ -67,6 +71,7 @@ class ShortcutsService {
             toggleVisibility: isMac ? 'Cmd+Alt+H' : 'Ctrl+Alt+H',
             toggleClickThrough: isMac ? 'Cmd+Alt+C' : 'Ctrl+Alt+C',
             nextStep: isMac ? 'Cmd+Alt+A' : 'Ctrl+Alt+A',
+            toggleMicrophone: isMac ? 'Cmd+Alt+V' : 'Ctrl+Alt+V',
             toggleListen: isMac ? 'Cmd+Alt+L' : 'Ctrl+Alt+L',
             toggleSettings: isMac ? 'Cmd+Alt+S' : 'Ctrl+Alt+S',
             closeExtraWindows: isMac ? 'Cmd+Alt+M' : 'Ctrl+Alt+M',
@@ -115,7 +120,7 @@ class ShortcutsService {
         const legacyDefaults = this.getLegacyDefaultKeybinds();
         let needsUpdate = false;
         for (const action in defaults) {
-            if (!keybinds[action]) {
+            if (!Object.hasOwn(keybinds, action)) {
                 keybinds[action] = defaults[action];
                 needsUpdate = true;
                 continue;
@@ -158,19 +163,10 @@ class ShortcutsService {
         console.log(`[Shortcuts] Saved keybinds.`);
     }
 
-    async toggleAllWindowsVisibility() {
-        const targetVisibility = !this.allWindowVisibility;
-        internalBridge.emit('window:requestToggleAllWindowsVisibility', {
-            targetVisibility: targetVisibility
-        });
-
-        if (this.allWindowVisibility) {
-            await this.registerShortcuts(true);
-        } else {
-            await this.registerShortcuts();
-        }
-
-        this.allWindowVisibility = !this.allWindowVisibility;
+    async toggleAllWindowsVisibility(target = !this.allWindowVisibility) {
+        this.allWindowVisibility = target;
+        internalBridge.emit('window:requestToggleAllWindowsVisibility', { targetVisibility: target });
+        await this.registerShortcuts();
     }
 
     applyClickThroughStateToWindow(win) {
@@ -244,6 +240,7 @@ class ShortcutsService {
 
     _closeExtraWindowsToMainMenu() {
         const header = this.windowPool.get('header');
+        if (listenService.isSessionActive()) listenService.closeSession();
         if (header && !header.isDestroyed() && !header.isVisible()) {
             header.show();
         }
@@ -261,7 +258,7 @@ class ShortcutsService {
         const isActive = listenService.isSessionActive();
         const isListenVisible = Boolean(listenWindow && !listenWindow.isDestroyed() && listenWindow.isVisible());
 
-        const listenButtonText = isActive ? 'Stop' : (isListenVisible ? 'Done' : 'Listen');
+        const listenButtonText = isActive ? 'Stop' : (isListenVisible && listenService.completed ? 'Done' : 'Listen');
         await listenService.handleListenRequest(listenButtonText);
     }
 
@@ -312,7 +309,11 @@ class ShortcutsService {
             }
         };
 
-        if (registerOnlyToggleVisibility) {
+        if (this.micShortcutEnabled && keybinds.toggleMicrophone) {
+            const ok = this._registerShortcutSafe(this._normalizeAccelerator(keybinds.toggleMicrophone), () => listenService.toggleMic(), 'toggleMicrophone');
+            if (!ok) sendToRenderer('listen:notice', 'Microphone shortcut unavailable. Choose a different shortcut in Settings.');
+        }
+        if (registerOnlyToggleVisibility || !this.allWindowVisibility) {
             registerToggleVisibilityWithAliases();
             console.log('[Shortcuts] registerOnlyToggleVisibility, only toggleVisibility shortcut is registered.');
             return;
@@ -343,7 +344,7 @@ class ShortcutsService {
         });
 
         // --- User-configurable shortcuts ---
-        if (header?.currentHeaderState === 'apikey') {
+        if (header?.currentHeaderState !== 'main') {
             registerToggleVisibilityWithAliases();
             console.log('[Shortcuts] ApiKeyHeader is active, only toggleVisibility shortcut is registered.');
             return;
@@ -352,7 +353,7 @@ class ShortcutsService {
         registerToggleVisibilityWithAliases();
 
         for (const action in keybinds) {
-            if (action === 'toggleVisibility') continue;
+            if (action === 'toggleVisibility' || action === 'toggleMicrophone') continue;
             const accelerator = this._normalizeAccelerator(keybinds[action]);
             if (!accelerator) continue;
 

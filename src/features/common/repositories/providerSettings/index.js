@@ -6,6 +6,7 @@ function getBaseRepository() {
 }
 
 const providerSettingsRepositoryAdapter = {
+    canSaveKey: () => getBaseRepository().canSaveKey(),
     // Core CRUD operations
     async getByProvider(provider) {
         const repo = getBaseRepository();
@@ -65,4 +66,4 @@ const providerSettingsRepositoryAdapter = {
 
 module.exports = {
     ...providerSettingsRepositoryAdapter
-}; 
+};

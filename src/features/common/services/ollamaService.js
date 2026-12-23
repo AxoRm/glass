@@ -890,7 +890,7 @@ class OllamaService extends EventEmitter {
                     try {
                         const isLoaded = loadedModels.includes(model.name);
                         // DB에는 installed 상태만 저장, loaded 상태는 메모리에서 관리
-                        await ollamaModelRepository.updateInstallStatus(model.name, true, false);
+                        await ollamaModelRepository.upsertModel({ name: model.name, size: model.size || 0, installed: true });
                         
                         // 로드 상태를 인스턴스 변수에 저장
                         if (!this.modelLoadStatus) {
@@ -1260,6 +1260,7 @@ class OllamaService extends EventEmitter {
         
         const models = [];
         for (const model of installedModels) {
+            await ollamaModelRepository.upsertModel({ name: model.name, size: model.size || 0, installed: true });
             const isWarmingUp = this.warmingModels.has(model.name);
             const isWarmedUp = this.warmedModels.has(model.name);
             const isLoaded = loadedModels.includes(model.name);
@@ -1411,8 +1412,7 @@ class OllamaService extends EventEmitter {
             await ollamaModelRepository.updateInstallStatus(modelName, false, true);
 
             await this.pullModel(modelName);
-
-            await ollamaModelRepository.updateInstallStatus(modelName, true, false);
+            await ollamaModelRepository.upsertModel({ name: modelName, size: 0, installed: true });
 
             console.log(`[OllamaService] Model ${modelName} pull successful`);
             return { success: true };

@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="498" viewBox="0 0 1160 498" role="img" aria-labelledby="name description">
+  <title id="name">Glass · Realtime</title>
+  <desc id="description">Собеседник спрашивает, зачем нужен кэш. В Glass появляется текст ответа. Микрофон выключается, а системный звук и вывод текста продолжаются.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#131a2d"/><stop offset=".55" stop-color="#123340"/><stop offset="1" stop-color="#527a79"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#79eace" stop-opacity=".36"/><stop offset="1" stop-color="#5ca5b0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="slope" x2="0" y2="1"><stop stop-color="#6fccc0" stop-opacity=".45"/><stop offset="1" stop-color="#092b35" stop-opacity=".55"/></linearGradient>
+    <clipPath id="frame"><rect width="1160" height="498" rx="26"/></clipPath>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="13" stdDeviation="22" flood-color="#051b24" flood-opacity=".38"/></filter>
+    <style>
+      text {font-family:"Segoe UI",Arial,sans-serif;fill:#f4f8fa;font-size:19px}
+      .accent {fill:#abf2da}
+      .muted {fill:#c4cdd9;font-size:16px}
+      .wave rect {transform-box:fill-box;transform-origin:center;animation:pulse 1.1s ease-in-out infinite alternate}
+      .answer {animation:reply 8s ease-in-out infinite}
+      .part {animation:part 8s ease-in-out infinite}
+      .off {animation:off 8s ease-in-out infinite}
+      .on {opacity:0;animation:on 8s ease-in-out infinite}
+      @keyframes pulse {0%{transform:scaleY(.28)}100%{transform:scaleY(1)}}
+      @keyframes reply {0%,19%,100%{opacity:0;transform:translateY(7px)}26%,93%{opacity:1;transform:translateY(0)}}
+      @keyframes part {0%,50%,100%{opacity:0;transform:translateY(7px)}58%,93%{opacity:1;transform:translateY(0)}}
+      @keyframes on {0%,35%,100%{opacity:1}38%,96%{opacity:0}}
+      @keyframes off {0%,37%,100%{opacity:0}40%,95%{opacity:1}}
+      @media (prefers-reduced-motion:reduce){.wave rect,.answer,.part,.on,.off{animation:none}}
+    </style>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h1160v498H0z"/>
+    <ellipse cx="842" cy="216" rx="570" ry="380" fill="url(#light)"/>
+    <path fill="url(#slope)" d="M0 458Q200 346 385 407T738 350T1160 154V498H0Z"/>
+    <path fill="#102535" opacity=".6" d="M0 404Q204 520 520 408T883 369T1160 318V498H0Z"/>
+    <path fill="#112636" opacity=".8" d="M0 453Q243 380 441 464T896 438T1160 400V498H0Z"/>
+    <g transform="translate(66 0)">
+      <text y="136" style="font-size:76px;font-weight:650;letter-spacing:-4px">Glass</text>
+      <text y="182" class="accent" style="font-size:23px">Ответы во время разговора</text>
+      <g transform="translate(0 270)"><g class="wave" fill="#abf2da">
+      <rect x="0" y="-14" width="5" height="28" rx="2.5" style="animation-delay:-0.00s"/>
+      <rect x="10" y="-27.5" width="5" height="55" rx="2.5" style="animation-delay:-0.14s"/>
+      <rect x="20" y="-11.5" width="5" height="23" rx="2.5" style="animation-delay:-0.27s"/>
+      <rect x="30" y="-9" width="5" height="18" rx="2.5" style="animation-delay:-0.41s"/>
+      <rect x="40" y="-25" width="5" height="50" rx="2.5" style="animation-delay:-0.55s"/>
+      <rect x="50" y="-15" width="5" height="30" rx="2.5" style="animation-delay:-0.69s"/>
+      <rect x="60" y="-5" width="5" height="10" rx="2.5" style="animation-delay:-0.82s"/>
+      <rect x="70" y="-5" width="5" height="10" rx="2.5" style="animation-delay:-0.96s"/>
+      <rect x="80" y="-14" width="5" height="28" rx="2.5" style="animation-delay:-1.10s"/>
+      <rect x="90" y="-8" width="5" height="16" rx="2.5" style="animation-delay:-1.23s"/>
+      <rect x="100" y="-10.5" width="5" height="21" rx="2.5" style="animation-delay:-1.37s"/>
+      <rect x="110" y="-29" width="5" height="58" rx="2.5" style="animation-delay:-1.51s"/>
+      <rect x="120" y="-18" width="5" height="36" rx="2.5" style="animation-delay:-1.64s"/>
+      <rect x="130" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-1.78s"/>
+      <rect x="140" y="-18" width="5" height="36" rx="2.5" style="animation-delay:-1.92s"/>
+      <rect x="150" y="-14" width="5" height="28" rx="2.5" style="animation-delay:-2.06s"/>
+      <rect x="160" y="-4.5" width="5" height="9" rx="2.5" style="animation-delay:-2.19s"/>
+      <rect x="170" y="-7.5" width="5" height="15" rx="2.5" style="animation-delay:-2.33s"/>
+      <rect x="180" y="-20" width="5" height="40" rx="2.5" style="animation-delay:-2.47s"/>
+      <rect x="190" y="-13.5" width="5" height="27" rx="2.5" style="animation-delay:-2.60s"/>
+      <rect x="200" y="-7" width="5" height="14" rx="2.5" style="animation-delay:-2.74s"/>
+      <rect x="210" y="-26" width="5" height="52" rx="2.5" style="animation-delay:-2.88s"/>
+      <rect x="220" y="-23" width="5" height="46" rx="2.5" style="animation-delay:-3.01s"/>
+      <rect x="230" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-3.15s"/>
+      <rect x="240" y="-10.5" width="5" height="21" rx="2.5" style="animation-delay:-3.29s"/>
+      <rect x="250" y="-9" width="5" height="18" rx="2.5" style="animation-delay:-3.43s"/>
+      <rect x="260" y="-6.5" width="5" height="13" rx="2.5" style="animation-delay:-3.56s"/>
+      <rect x="270" y="-6.5" width="5" height="13" rx="2.5" style="animation-delay:-3.70s"/>
+      <rect x="280" y="-23" width="5" height="46" rx="2.5" style="animation-delay:-3.84s"/>
+      <rect x="290" y="-21" width="5" height="42" rx="2.5" style="animation-delay:-3.97s"/>
+      <rect x="300" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-4.11s"/>
+      <rect x="310" y="-19" width="5" height="38" rx="2.5" style="animation-delay:-4.25s"/>
+      <rect x="320" y="-24" width="5" height="48" rx="2.5" style="animation-delay:-4.38s"/>
+      <rect x="330" y="-7.5" width="5" height="15" rx="2.5" style="animation-delay:-4.52s"/>
+      <rect x="340" y="-6" width="5" height="12" rx="2.5" style="animation-delay:-4.66s"/>
+      <rect x="350" y="-8" width="5" height="16" rx="2.5" style="animation-delay:-4.79s"/>
+      <rect x="360" y="-11.5" width="5" height="23" rx="2.5" style="animation-delay:-4.93s"/>
+      <rect x="370" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-5.07s"/>
+      <rect x="380" y="-21.5" width="5" height="43" rx="2.5" style="animation-delay:-5.21s"/>
+      </g></g>
+      <text y="348" style="font-size:25px;font-weight:500">«Зачем приложению кэш?»</text>
+      <text y="380" class="muted">Системный звук</text>
+    </g>
+    <g transform="translate(559 48)" filter="url(#shadow)">
+      <rect width="535" height="57" rx="28.5" fill="#151822" stroke="#71878c"/>
+      <g fill="#8898a8"><circle cx="23" cy="22" r="1.5"/><circle cx="29" cy="22" r="1.5"/><circle cx="23" cy="28" r="1.5"/><circle cx="29" cy="28" r="1.5"/><circle cx="23" cy="34" r="1.5"/><circle cx="29" cy="34" r="1.5"/></g>
+      <rect x="44" y="9" width="106" height="39" rx="19" fill="#8c3047"/>
+      <text x="66" y="34" style="font-size:17px">Stop</text><rect x="117" y="24" width="9" height="9" rx="1" fill="white"/>
+      <rect x="157" y="9" width="161" height="39" rx="19" fill="#abf2da"/>
+      <text x="182" y="34" style="font-size:17px;fill:#14281f">Ask&#160;&#160;Ctrl+Alt+A</text>
+      <text x="342" y="34" style="font-size:17px">Hide&#160;&#160;Ctrl+Alt+H</text>
+      <g fill="#c6ced7"><circle cx="506" cy="22" r="2"/><circle cx="506" cy="29" r="2"/><circle cx="506" cy="36" r="2"/></g>
+      <rect x="12" y="72" width="511" height="330" rx="23" fill="#151822" stroke="#607679"/>
+      <text x="41" y="120" style="font-size:23px;font-weight:600">Realtime</text>
+      <text x="239" y="119" class="accent">● 00:17</text>
+      <text x="449" y="119" style="font-size:16px;fill:#ffb6bd">Stop</text>
+      <g class="on"><text x="41" y="156" class="muted">Microphone + system audio</text>
+        <rect x="41" y="336" width="191" height="41" rx="10" fill="#2c303e"/><text x="57" y="362" style="font-size:16px">Mute mic&#160;&#160;Ctrl+Alt+V</text></g>
+      <g class="off"><text x="41" y="156" class="muted">Microphone muted · System audio on</text>
+        <rect x="41" y="336" width="210" height="41" rx="10" fill="#623649" stroke="#9e5469"/><text x="57" y="362" style="font-size:16px">Unmute mic&#160;&#160;Ctrl+Alt+V</text></g>
+      <path d="M41 178H494" stroke="#404454"/>
+      <g class="answer">
+        <text x="41" y="215">Кэш хранит копии данных под рукой,</text>
+        <text x="41" y="242">поэтому приложение отвечает быстрее.</text>
+      </g>
+      <g class="part">
+        <text x="41" y="282">Например, при повторном открытии карты</text>
+        <text x="41" y="309">можно не загружать её заново.</text>
+      </g>
+      <rect x="355" y="336" width="139" height="41" rx="10" fill="#2c303e"/><text x="373" y="362" style="font-size:16px">Copy answer</text>
+    </g>
+  </g>
+</svg>

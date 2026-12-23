@@ -62,7 +62,6 @@ class HeaderTransitionManager {
             } else {
                 this.mainHeader = document.createElement('main-header');
                 this.headerContainer.appendChild(this.mainHeader);
-                this.mainHeader.startSlideInAnimation?.();
             }
 
             this.currentHeaderType = type;
@@ -272,7 +271,7 @@ class HeaderTransitionManager {
     async _resizeForWelcome() {
         if (!window.api) return;
         console.log('[HeaderController] _resizeForWelcome: Resizing window to 456x370');
-        return window.api.headerController.resizeHeaderWindow({ width: 456, height: 364 })
+        return window.api.headerController.resizeHeaderWindow({ width: 456, height: 294 })
             .catch(() => {});
     }
 

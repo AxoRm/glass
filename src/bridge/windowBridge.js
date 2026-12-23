@@ -13,12 +13,13 @@ module.exports = {
     ipcMain.handle('get-content-protection-status', () => windowManager.getContentProtectionStatus());
     ipcMain.on('show-settings-window', () => windowManager.showSettingsWindow());
     ipcMain.on('hide-settings-window', () => windowManager.hideSettingsWindow());
-    ipcMain.on('cancel-hide-settings-window', () => windowManager.cancelHideSettingsWindow());
 
     ipcMain.handle('open-login-page', () => windowManager.openLoginPage());
     ipcMain.handle('open-personalize-page', () => windowManager.openLoginPage());
     ipcMain.handle('move-window-step', (event, direction) => windowManager.moveWindowStep(direction));
-    ipcMain.handle('open-external', (event, url) => shell.openExternal(url));
+    ipcMain.handle('open-external', (event, url) => {
+      if (new URL(url).protocol === 'https:') return shell.openExternal(url);
+    });
 
     // Newly moved handlers from windowManager
     ipcMain.on('header-state-changed', (event, state) => windowManager.handleHeaderStateChanged(state));

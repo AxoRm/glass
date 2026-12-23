@@ -48,8 +48,8 @@ const presetRepositoryAdapter = {
         const uid = authService.getCurrentUserId();
         return withFirebaseFallback(
             'create',
-            () => firebaseRepository.create({ uid, ...options }),
-            () => sqliteRepository.create({ uid, ...options })
+            () => firebaseRepository.create({ ...options, uid }),
+            () => sqliteRepository.create({ ...options, uid })
         );
     },
 

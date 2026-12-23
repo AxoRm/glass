@@ -17,99 +17,29 @@
 /**
  * @type {Object.<string, Provider>}
  */
-const PROVIDERS = {
-  'openai': {
-      name: 'OpenAI',
-      handler: () => require("./providers/openai"),
-      llmModels: [
-          { id: 'gpt-5.4', name: 'GPT-5.4' },
-          { id: 'gpt-5.2', name: 'GPT-5.2' },
-          { id: 'gpt-5', name: 'GPT-5' },
-          { id: 'gpt-5-mini', name: 'GPT-5 Mini' },
-          { id: 'gpt-4.1', name: 'GPT-4.1' },
-          { id: 'gpt-4.1-mini', name: 'GPT-4.1 Mini' },
-      ],
-      sttModels: [
-          { id: 'gpt-4o-transcribe', name: 'GPT-4o Transcribe' },
-          { id: 'gpt-4o-mini-transcribe', name: 'GPT-4o Mini Transcribe' }
-      ],
-  },
+const models = require('../config/models.json');
 
-  'openai-glass': {
-      name: 'OpenAI (Glass)',
-      handler: () => require("./providers/openai"),
-      llmModels: [
-          { id: 'gpt-5.4-glass', name: 'GPT-5.4 (glass)' },
-          { id: 'gpt-5.2-glass', name: 'GPT-5.2 (glass)' },
-          { id: 'gpt-5-glass', name: 'GPT-5 (glass)' },
-          { id: 'gpt-5-mini-glass', name: 'GPT-5 Mini (glass)' },
-          { id: 'gpt-4.1-glass', name: 'GPT-4.1 (glass)' },
-          { id: 'gpt-4.1-mini-glass', name: 'GPT-4.1 Mini (glass)' },
-      ],
-      sttModels: [
-          { id: 'gpt-4o-transcribe-glass', name: 'GPT-4o Transcribe (glass)' },
-          { id: 'gpt-4o-mini-transcribe-glass', name: 'GPT-4o Mini Transcribe (glass)' }
-      ],
-  },
-  'gemini': {
-      name: 'Gemini',
-      handler: () => require("./providers/gemini"),
-      llmModels: [
-          { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
-          { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
-      ],
-      sttModels: [
-          { id: 'gemini-live-2.5-flash', name: 'Gemini Live 2.5 Flash' },
-          { id: 'gemini-live-2.5-flash-preview', name: 'Gemini Live 2.5 Flash' }
-      ],
-  },
-  'anthropic': {
-      name: 'Anthropic',
-      handler: () => require("./providers/anthropic"),
-      llmModels: [
-          { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4' },
-          { id: 'claude-3-7-sonnet-20250219', name: 'Claude 3.7 Sonnet' },
-          { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet' },
-      ],
-      sttModels: [],
-  },
-  'deepgram': {
-    name: 'Deepgram',
-    handler: () => require("./providers/deepgram"),
-    llmModels: [],
-    sttModels: [
-        { id: 'nova-3', name: 'Nova-3 (General)' },
-        { id: 'nova-2', name: 'Nova-2' },
-        ],
+const PROVIDERS = {
+    openai: { name: 'OpenAI', handler: () => require('./providers/openai'), ...models.openai },
+    'openai-glass': {
+        name: 'OpenAI (Glass)',
+        handler: () => require('./providers/openai'),
+        ...Object.fromEntries(Object.entries(models.openai).filter(([type]) => type !== 'realtimeModels').map(([type, list]) => [
+            type, list.map(({ id, name }) => ({ id: id + '-glass', name: name + ' (Glass)' })),
+        ])),
     },
-  'ollama': {
-      name: 'Ollama (Local)',
-      handler: () => require("./providers/ollama"),
-      llmModels: [], // Dynamic models populated from installed Ollama models
-      sttModels: [], // Ollama doesn't support STT yet
-  },
-  'whisper': {
-      name: 'Whisper (Local)',
-      handler: () => {
-          // This needs to remain a function due to its conditional logic for renderer/main process
-          if (typeof window === 'undefined') {
-              const { WhisperProvider } = require("./providers/whisper");
-              return new WhisperProvider();
-          }
-          // Return a dummy object for the renderer process
-          return {
-              validateApiKey: async () => ({ success: true }), // Mock validate for renderer
-              createSTT: () => { throw new Error('Whisper STT is only available in main process'); },
-          };
-      },
-      llmModels: [],
-      sttModels: [
-          { id: 'whisper-tiny', name: 'Whisper Tiny (39M)' },
-          { id: 'whisper-base', name: 'Whisper Base (74M)' },
-          { id: 'whisper-small', name: 'Whisper Small (244M)' },
-          { id: 'whisper-medium', name: 'Whisper Medium (769M)' },
-      ],
-  },
+    gemini: { name: 'Gemini', handler: () => require('./providers/gemini'), ...models.gemini },
+    anthropic: { name: 'Anthropic', handler: () => require('./providers/anthropic'), ...models.anthropic },
+    deepgram: { name: 'Deepgram', handler: () => require('./providers/deepgram'), ...models.deepgram },
+    ollama: { name: 'Ollama', handler: () => require('./providers/ollama'), ...models.ollama },
+    whisper: {
+        name: 'Whisper',
+        handler: () => {
+            const { WhisperProvider } = require('./providers/whisper');
+            return new WhisperProvider();
+        },
+        ...models.whisper,
+    },
 };
 
 function sanitizeModelId(model) {

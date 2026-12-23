@@ -39,92 +39,50 @@ const VOICE_DRAFT_MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_CHAT_CONTEXT_MESSAGES = 12;
 const MAX_CHAT_CONTEXT_CHARS = 16000;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function getVisibleGlassWindowsForCapture() {
-    const windowPool = getWindowPool();
-    if (!windowPool) return [];
-
-    const namesToHide = ['header', 'listen', 'ask', 'settings', 'shortcut-settings'];
-    return namesToHide
-        .map((name) => ({ name, win: windowPool.get(name) }))
-        .filter(({ win }) => win && !win.isDestroyed() && win.isVisible());
-}
-
-async function withOwnWindowsHiddenForCapture(captureFn) {
-    const visibleWindows = getVisibleGlassWindowsForCapture();
-
-    for (const { win } of visibleWindows) {
-        win.hide();
-    }
-
-    if (visibleWindows.length > 0) {
-        await sleep(90);
-    }
-
-    try {
-        return await captureFn();
-    } finally {
-        for (const { name, win } of visibleWindows) {
-            if (!win || win.isDestroyed()) continue;
-            if (typeof win.showInactive === 'function') {
-                win.showInactive();
-            } else {
-                win.show();
-            }
-            if (name === 'settings' || name === 'shortcut-settings') {
-                win.moveTop();
-            }
-        }
-    }
-}
-
-async function captureScreenshot(options = {}) {
+async function captureScreenshot() {
     if (process.platform === 'darwin') {
         try {
-            return await withOwnWindowsHiddenForCapture(async () => {
-                const tempPath = path.join(os.tmpdir(), `screenshot-${Date.now()}.jpg`);
+            const tempPath = path.join(os.tmpdir(), `screenshot-${Date.now()}.jpg`);
 
-                await execFile('screencapture', ['-x', '-t', 'jpg', tempPath]);
+            await execFile('screencapture', ['-x', '-t', 'jpg', tempPath]);
 
-                const imageBuffer = await fs.promises.readFile(tempPath);
-                await fs.promises.unlink(tempPath);
+            const imageBuffer = await fs.promises.readFile(tempPath);
+            await fs.promises.unlink(tempPath);
 
-                if (sharp) {
-                    try {
-                        const resizedBuffer = await sharp(imageBuffer)
-                            .resize({ height: 384 })
-                            .jpeg({ quality: 80 })
-                            .toBuffer();
+            if (sharp) {
+                try {
+                    const resizedBuffer = await sharp(imageBuffer)
+                        .resize({ height: 384 })
+                        .jpeg({ quality: 80 })
+                        .toBuffer();
 
-                        const base64 = resizedBuffer.toString('base64');
-                        const metadata = await sharp(resizedBuffer).metadata();
+                    const base64 = resizedBuffer.toString('base64');
+                    const metadata = await sharp(resizedBuffer).metadata();
 
-                        lastScreenshot = {
-                            base64,
-                            width: metadata.width,
-                            height: metadata.height,
-                            timestamp: Date.now(),
-                        };
+                    lastScreenshot = {
+                        base64,
+                        width: metadata.width,
+                        height: metadata.height,
+                        timestamp: Date.now(),
+                    };
 
-                        return { success: true, base64, width: metadata.width, height: metadata.height };
-                    } catch (sharpError) {
-                        console.warn('Sharp module failed, falling back to basic image processing:', sharpError.message);
-                    }
+                    return { success: true, base64, width: metadata.width, height: metadata.height };
+                } catch (sharpError) {
+                    console.warn('Sharp module failed, falling back to basic image processing:', sharpError.message);
                 }
+            }
 
-                console.log('[AskService] Using fallback image processing (no resize/compression)');
-                const base64 = imageBuffer.toString('base64');
-            
-                lastScreenshot = {
-                    base64,
-                    width: null,
-                    height: null,
-                    timestamp: Date.now(),
-                };
+            console.log('[AskService] Using fallback image processing (no resize/compression)');
+            const base64 = imageBuffer.toString('base64');
 
-                return { success: true, base64, width: null, height: null };
-            });
+            lastScreenshot = {
+                base64,
+                width: null,
+                height: null,
+                timestamp: Date.now(),
+            };
+
+            return { success: true, base64, width: null, height: null };
         } catch (error) {
             console.error('Failed to capture screenshot:', error);
             return { success: false, error: error.message };
@@ -132,30 +90,28 @@ async function captureScreenshot(options = {}) {
     }
 
     try {
-        return await withOwnWindowsHiddenForCapture(async () => {
-            const sources = await desktopCapturer.getSources({
-                types: ['screen'],
-                thumbnailSize: {
-                    width: 1920,
-                    height: 1080,
-                },
-            });
-
-            if (sources.length === 0) {
-                throw new Error('No screen sources available');
-            }
-            const source = sources[0];
-            const buffer = source.thumbnail.toJPEG(70);
-            const base64 = buffer.toString('base64');
-            const size = source.thumbnail.getSize();
-
-            return {
-                success: true,
-                base64,
-                width: size.width,
-                height: size.height,
-            };
+        const sources = await desktopCapturer.getSources({
+            types: ['screen'],
+            thumbnailSize: {
+                width: 1920,
+                height: 1080,
+            },
         });
+
+        if (sources.length === 0) {
+            throw new Error('No screen sources available');
+        }
+        const source = sources[0];
+        const buffer = source.thumbnail.toJPEG(70);
+        const base64 = buffer.toString('base64');
+        const size = source.thumbnail.getSize();
+
+        return {
+            success: true,
+            base64,
+            width: size.width,
+            height: size.height,
+        };
     } catch (error) {
         console.error('Failed to capture screenshot using desktopCapturer:', error);
         return {
@@ -321,11 +277,7 @@ class AskService {
             ? error
             : (error?.message || 'Unknown error occurred');
 
-        return [
-            `Request failed: ${message}`,
-            '',
-            'The request was kept visible instead of closing silently. You can retry the same prompt, or lower reasoning effort if the provider is overloaded.'
-        ].join('\n');
+        return 'Request failed. ' + message;
     }
     
 
@@ -412,7 +364,8 @@ class AskService {
      * @param {string} userPrompt
      * @returns {Promise<{success: boolean, response?: string, error?: string}>}
      */
-    async sendMessage(userPrompt, conversationHistoryRaw=[]) {
+    async sendMessage(userPrompt, conversationHistoryRaw = [], includeScreen = true) {
+        if (!getWindowPool()?.get('header')?.isVisible()) return { success: false, error: 'Glass is hidden.' };
         const effectivePrompt = this._resolveEffectivePrompt(userPrompt);
         const userRequest = effectivePrompt || 'Analyze the current screen and provide the most relevant help right now.';
 
@@ -439,7 +392,6 @@ class AskService {
         let sessionId;
 
         try {
-            console.log(`[AskService] 🤖 Processing message: ${userRequest.substring(0, 80)}...`);
 
             sessionId = await sessionRepository.getOrCreateActive('ask');
             const chatContextMessages = await this._getChatContextMessages(sessionId);
@@ -454,8 +406,11 @@ class AskService {
             }
             console.log(`[AskService] Using model: ${modelInfo.model} for provider: ${modelInfo.provider}`);
 
-            const screenshotResult = await captureScreenshot({ quality: 'medium' });
-            const screenshotBase64 = screenshotResult.success ? screenshotResult.base64 : null;
+            if (signal.aborted) return { success: false };
+            const screenshot = includeScreen ? await captureScreenshot() : null;
+            if (signal.aborted) return { success: false };
+            const screenshotBase64 = screenshot?.success ? screenshot.base64 : null;
+            if (!effectivePrompt && !screenshotBase64) throw new Error('Type a question or enable screen capture.');
 
             const conversationHistory = this._formatConversationForPrompt(conversationHistoryRaw);
             const selectedPresetPrompt = await settingsService.getSelectedPresetPrompt();
@@ -655,7 +610,8 @@ class AskService {
             }
             this.state.isLoading = false;
             this.state.isStreaming = false;
-            this.state.currentResponse = fullResponse;
+            this.state.currentResponse = fullResponse || 'No answer received. Try again.';
+            this.state.showTextInput = true;
             if (streamErrorMessage) {
                 this.state.showTextInput = true;
             }

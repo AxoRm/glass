@@ -1,45 +1,108 @@
-name: Build & Verify
+name: Desktop builds
 
 on:
   push:
-    branches: [ "main" ] # Runs on every push to main branch
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
 jobs:
-  build:
-    # Currently runs on macOS only, can add windows-latest later
-    runs-on: macos-latest
-
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: win
+            arch: x64
+          - os: ubuntu-22.04
+            target: linux
+            arch: x64
+          - os: macos-15
+            target: mac
+            arch: arm64
+          - os: macos-15-intel
+            target: mac
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
     steps:
-      - name: 🚚 Checkout code
-        uses: actions/checkout@v4
-
-      - name: ⚙️ Setup Node.js environment
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: '20.x' # Node.js version compatible with project
-          cache: 'npm' # npm dependency caching for speed improvement
-
-      - name: 📦 Install root dependencies
-        run: npm install
-
-      - name: 🌐 Install and build web (Renderer) part
-        # Move to pickleglass_web directory and run commands
-        working-directory: ./pickleglass_web
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            pickleglass_web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev rpm fakeroot xvfb
+      - run: git config --global url.https://github.com/.insteadOf ssh://git@github.com/
+      - run: npm ci --no-audit --no-fund
+      - run: npm --prefix pickleglass_web ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build:${{ matrix.target }}
+      - name: Check packaged application
+        shell: bash
         run: |
-          npm install
-          npm run build
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a node scripts/check-package.js
+          else
+            node scripts/check-package.js
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glass-${{ matrix.target }}-${{ matrix.arch }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            dist/Glass-*.exe
+            dist/Glass-*.dmg
+            dist/Glass-*.AppImage
+            dist/Glass-*.deb
 
-      - name: 🖥️ Build Electron app
-        # Run Electron build script from root directory
-        run: npm run build
-
-      - name: 🚨 Send failure notification to Slack
-        if: failure()
-        uses: rtCamp/action-slack-notify@v2
+  bundles:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: glass-*
+          merge-multiple: true
+          path: bundles
+      - name: Verify the full set and generate checksums
+        working-directory: bundles
+        run: |
+          for target in Windows-x64-Setup.exe Windows-x64-Portable.exe macOS-arm64.dmg macOS-x64.dmg Linux-x64.AppImage Linux-x64.deb; do
+            test -s Glass-*-"$target"
+          done
+          sha256sum Glass-* > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: bundles/SHA256SUMS.txt
+      - if: startsWith(github.ref, 'refs/tags/v')
         env:
-          SLACK_CHANNEL: general
-          SLACK_TITLE: "🚨 Build Failed"
-          SLACK_MESSAGE: "😭 Build failed for `${{ github.repository }}` repo on main branch."
-          SLACK_COLOR: 'danger'
-          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-
+          GH_TOKEN: ${{ github.token }}
+        working-directory: bundles
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Glass ${GITHUB_REF_NAME#v}"
+          fi
+    permissions:
+      contents: write
+      actions: read

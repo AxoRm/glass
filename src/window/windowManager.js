@@ -35,7 +35,38 @@ let currentHeaderState = 'apikey';
 const windowPool = new Map();
 const shouldOpenDevTools = () => !app.isPackaged && process.env.GLASS_DEVTOOLS === '1';
 
-let settingsHideTimer = null;
+let tray;
+function setupTray() {
+    if (tray) return;
+    const { Tray, Menu, nativeImage } = require('electron');
+    const icon = nativeImage.createFromPath(path.join(__dirname, '../ui/assets/logo.png'));
+    tray = new Tray(icon.resize({ width: 20, height: 20 }));
+    const listen = require('../features/listen/listenService');
+    let active = false;
+    let hasMic = false;
+    let muted = false;
+    const update = () => {
+        tray.setToolTip(active ? 'Glass · Listening' + (muted ? ' · Mic off' : '') : 'Glass');
+        tray.setContextMenu(Menu.buildFromTemplate([
+            { label: 'Show Glass', click: () => shortcutsService.toggleAllWindowsVisibility(true) },
+            { label: 'Hide Glass', click: () => shortcutsService.toggleAllWindowsVisibility(false) },
+            { label: 'Instructions', click: openLoginPage },
+            { label: muted ? 'Unmute microphone' : 'Mute microphone', visible: active && hasMic, click: () => listen.toggleMic() },
+            { label: 'Stop listening', visible: active, click: () => listen.closeSession() },
+            { type: 'separator' },
+            { label: 'Quit Glass', click: () => app.quit() },
+        ]));
+    };
+    internalBridge.on('listen:active', (running, source) => {
+        active = running;
+        hasMic = source !== 'system';
+        muted = false;
+        update();
+    });
+    internalBridge.on('listen:mute', value => { muted = value; update(); });
+    update();
+    tray.on('click', () => shortcutsService.toggleAllWindowsVisibility());
+}
 
 
 let layoutManager = null;
@@ -62,15 +93,11 @@ function updateChildWindowLayouts(animated = true) {
 }
 
 const showSettingsWindow = () => {
-    internalBridge.emit('window:requestVisibility', { name: 'settings', visible: true });
+    internalBridge.emit('window:requestVisibility', { name: 'settings', visible: !windowPool.get('settings')?.isVisible() });
 };
 
 const hideSettingsWindow = () => {
     internalBridge.emit('window:requestVisibility', { name: 'settings', visible: false });
-};
-
-const cancelHideSettingsWindow = () => {
-    internalBridge.emit('window:requestVisibility', { name: 'settings', visible: true });
 };
 
 const moveWindowStep = (direction) => {
@@ -157,19 +184,12 @@ function setupWindowController(windowPool, layoutManager, movementManager) {
 
     internalBridge.on('window:resizeHeaderWindow', ({ width, height }) => {
         const header = windowPool.get('header');
-        if (!header || movementManager.isAnimating) return;
+        if (!header || header.isDestroyed()) return;
 
         const newHeaderBounds = layoutManager.calculateHeaderResize(header, { width, height });
         
-        const wasResizable = header.isResizable();
-        if (!wasResizable) header.setResizable(true);
-
-        movementManager.animateWindowBounds(header, newHeaderBounds, {
-            onComplete: () => {
-                if (!wasResizable) header.setResizable(false);
-                updateChildWindowLayouts(true);
-            }
-        });
+        header.setBounds(newHeaderBounds);
+        updateChildWindowLayouts(false);
     });
     internalBridge.on('window:headerAnimationFinished', (state) => {
         const header = windowPool.get('header');
@@ -199,18 +219,11 @@ function setupWindowController(windowPool, layoutManager, movementManager) {
     internalBridge.on('window:adjustWindowHeight', ({ winName, targetHeight }) => {
         console.log(`[Layout Debug] adjustWindowHeight: targetHeight=${targetHeight}`);
         const senderWindow = windowPool.get(winName);
-        if (senderWindow) {
-            const newBounds = layoutManager.calculateWindowHeightAdjustment(senderWindow, targetHeight);
-            
-            const wasResizable = senderWindow.isResizable();
-            if (!wasResizable) senderWindow.setResizable(true);
-
-            movementManager.animateWindowBounds(senderWindow, newBounds, {
-                onComplete: () => {
-                    if (!wasResizable) senderWindow.setResizable(false);
-                    updateChildWindowLayouts(true);
-                }
-            });
+        if (senderWindow && !senderWindow.isDestroyed() && Number.isFinite(targetHeight)) {
+            const bounds = layoutManager.calculateWindowHeightAdjustment(senderWindow, Math.ceil(targetHeight));
+            if (Math.abs(senderWindow.getBounds().height - bounds.height) < 3) return;
+            senderWindow.setBounds(bounds);
+            updateChildWindowLayouts(false);
         }
     });
 }
@@ -267,6 +280,8 @@ async function handleWindowVisibilityRequest(windowPool, layoutManager, movement
         return;
     }
 
+    if (shouldBeVisible && !windowPool.get('header')?.isVisible()) return;
+    if (!shouldBeVisible) lastVisibleWindows.delete(name);
     if (name !== 'settings') {
         const isCurrentlyVisible = win.isVisible();
         if (isCurrentlyVisible === shouldBeVisible) {
@@ -289,39 +304,17 @@ async function handleWindowVisibilityRequest(windowPool, layoutManager, movement
 
     if (name === 'settings') {
         if (shouldBeVisible) {
-            // Cancel any pending hide operations
-            if (settingsHideTimer) {
-                clearTimeout(settingsHideTimer);
-                settingsHideTimer = null;
-            }
             const position = layoutManager.calculateSettingsWindowPosition();
-            if (position) {
-                win.setBounds(position);
-                win.__lockedByButton = true;
-                win.show();
-                win.moveTop();
-                win.setAlwaysOnTop(true);
-            } else {
-                console.warn('[WindowManager] Could not calculate settings window position.');
-            }
+            if (position) win.setBounds(position);
+            win.setAlwaysOnTop(true);
+            win.show();
+            win.focus();
         } else {
-            // Hide after a delay
-            if (settingsHideTimer) {
-                clearTimeout(settingsHideTimer);
-            }
-            settingsHideTimer = setTimeout(() => {
-                if (win && !win.isDestroyed()) {
-                    win.setAlwaysOnTop(false);
-                    win.hide();
-                }
-                settingsHideTimer = null;
-            }, 200);
-
-            win.__lockedByButton = false;
+            win.hide();
         }
+        windowPool.get('header')?.webContents.send('settings-visibility', shouldBeVisible);
         return;
     }
-
 
     if (name === 'shortcut-settings') {
         if (shouldBeVisible) {
@@ -356,51 +349,12 @@ async function handleWindowVisibilityRequest(windowPool, layoutManager, movement
         const otherWin = windowPool.get(otherName);
         const isOtherWinVisible = otherWin && !otherWin.isDestroyed() && otherWin.isVisible();
         
-        const ANIM_OFFSET_X = 50;
-        const ANIM_OFFSET_Y = 20;
-
-        const finalVisibility = {
-            listen: (name === 'listen' && shouldBeVisible) || (otherName === 'listen' && isOtherWinVisible),
-            ask: (name === 'ask' && shouldBeVisible) || (otherName === 'ask' && isOtherWinVisible),
-        };
-        if (!shouldBeVisible) {
-            finalVisibility[name] = false;
-        }
-
-        const targetLayout = layoutManager.calculateFeatureWindowLayout(finalVisibility);
-
-        if (shouldBeVisible) {
-            if (!win) return;
-            const targetBounds = targetLayout[name];
-            if (!targetBounds) return;
-
-            const startPos = { ...targetBounds };
-            if (name === 'listen') startPos.x -= ANIM_OFFSET_X;
-            else if (name === 'ask') startPos.y -= ANIM_OFFSET_Y;
-
-            win.setOpacity(0);
-            win.setBounds(startPos);
-            win.show();
-
-            movementManager.fade(win, { to: 1 });
-            movementManager.animateLayout(targetLayout);
-
-        } else {
-            if (!win || !win.isVisible()) return;
-
-            const currentBounds = win.getBounds();
-            const targetPos = { ...currentBounds };
-            if (name === 'listen') targetPos.x -= ANIM_OFFSET_X;
-            else if (name === 'ask') targetPos.y -= ANIM_OFFSET_Y;
-
-            movementManager.fade(win, { to: 0, onComplete: () => win.hide() });
-            movementManager.animateWindowPosition(win, targetPos);
-            
-            // 다른 창들도 새 레이아웃으로 애니메이션
-            const otherWindowsLayout = { ...targetLayout };
-            delete otherWindowsLayout[name];
-            movementManager.animateLayout(otherWindowsLayout);
-        }
+        const layout = layoutManager.calculateFeatureWindowLayout({
+            [name]: shouldBeVisible, [otherName]: isOtherWinVisible,
+        });
+        if (!shouldBeVisible) win.hide();
+        movementManager.animateLayout(layout, false);
+        if (shouldBeVisible && layout[name]) win.show();
     }
 }
 
@@ -446,6 +400,7 @@ function createFeatureWindows(header, namesToCreate) {
         hiddenInMissionControl: true,
         resizable: false,
         webPreferences: {
+            backgroundThrottling: false,
             nodeIntegration: false,
             contextIsolation: true,
             preload: path.join(__dirname, '../preload.js'),
@@ -458,7 +413,7 @@ function createFeatureWindows(header, namesToCreate) {
         switch (name) {
             case 'listen': {
                 const listen = new BrowserWindow({
-                    ...commonChildOptions, width:400,minWidth:400,maxWidth:900,
+                    ...commonChildOptions, width:428, height:456, minWidth:400,maxWidth:900,
                     maxHeight:900,
                 });
                 listen.setContentProtection(isContentProtectionOn);
@@ -485,6 +440,7 @@ function createFeatureWindows(header, namesToCreate) {
                 if (shouldOpenDevTools()) {
                     listen.webContents.openDevTools({ mode: 'detach' });
                 }
+                listen.webContents.on('render-process-gone', () => require('../features/listen/listenService').closeSession());
                 windowPool.set('listen', listen);
                 shortcutsService.applyClickThroughStateToWindow(listen);
                 break;
@@ -492,7 +448,7 @@ function createFeatureWindows(header, namesToCreate) {
 
             // ask
             case 'ask': {
-                const ask = new BrowserWindow({ ...commonChildOptions, width:600 });
+                const ask = new BrowserWindow({ ...commonChildOptions, width:600, height:64 });
                 ask.setContentProtection(isContentProtectionOn);
                 ask.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
                 if (process.platform === 'darwin') {
@@ -526,7 +482,7 @@ function createFeatureWindows(header, namesToCreate) {
 
             // settings
             case 'settings': {
-                const settings = new BrowserWindow({ ...commonChildOptions, width:380, maxHeight:400, parent:undefined });
+                const settings = new BrowserWindow({ ...commonChildOptions, width:400, height:540, parent:undefined });
                 settings.setContentProtection(isContentProtectionOn);
                 settings.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
                 if (process.platform === 'darwin') {
@@ -563,7 +519,7 @@ function createFeatureWindows(header, namesToCreate) {
                 const shortcutEditor = new BrowserWindow({
                     ...commonChildOptions,
                     width: 353,
-                    height: 720,
+                    height: 640,
                     modal: false,
                     parent: undefined,
                     alwaysOnTop: true,
@@ -613,11 +569,9 @@ function createFeatureWindows(header, namesToCreate) {
 }
 
 function destroyFeatureWindows() {
+    require('../features/listen/listenService').closeSession();
     const featureWindows = ['listen','ask','settings','shortcut-settings'];
-    if (settingsHideTimer) {
-        clearTimeout(settingsHideTimer);
-        settingsHideTimer = null;
-    }
+
     featureWindows.forEach(name=>{
         const win = windowPool.get(name);
         if (win && !win.isDestroyed()) win.destroy();
@@ -642,6 +596,7 @@ function getCurrentDisplay(window) {
 
 
 function createWindows() {
+    setupTray();
     const HEADER_HEIGHT        = 47;
     const DEFAULT_WINDOW_WIDTH = 460;
 
@@ -652,6 +607,7 @@ function createWindows() {
     const initialY = workAreaY + 21;
         
     const header = new BrowserWindow({
+        show: false,
         width: DEFAULT_WINDOW_WIDTH,
         height: HEADER_HEIGHT,
         x: initialX,
@@ -671,7 +627,7 @@ function createWindows() {
             contextIsolation: true,
             preload: path.join(__dirname, '../preload.js'),
             backgroundThrottling: false,
-            webSecurity: false,
+            webSecurity: true,
             enableRemoteModule: false,
             // Ensure proper rendering and prevent pixelation
             experimentalFeatures: false,
@@ -803,6 +759,14 @@ function setupIpcHandlers(windowPool, layoutManager) {
 const handleHeaderStateChanged = (state) => {
     console.log(`[WindowManager] Header state changed to: ${state}`);
     currentHeaderState = state;
+    const header = windowPool.get('header');
+    header.currentHeaderState = state;
+    if (!header.initialized) {
+        header.initialized = true;
+        const background = state === 'main' && process.argv.includes('--background');
+        shortcutsService.allWindowVisibility = !background;
+        if (!background) header.show();
+    }
 
     if (state === 'main') {
         createFeatureWindows(windowPool.get('header'));
@@ -821,7 +785,6 @@ module.exports = {
     getContentProtectionStatus,
     showSettingsWindow,
     hideSettingsWindow,
-    cancelHideSettingsWindow,
     openLoginPage,
     moveWindowStep,
     handleHeaderStateChanged,

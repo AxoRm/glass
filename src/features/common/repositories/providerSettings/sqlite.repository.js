@@ -1,14 +1,39 @@
 const sqliteClient = require('../../services/sqliteClient');
 const encryptionService = require('../../services/encryptionService');
 
+const { safeStorage } = require('electron');
+const prefix = 'os-key:';
+
+function canSaveKey() {
+    return safeStorage.isEncryptionAvailable()
+        && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
+}
+
+function decodeKey(value) {
+    if (!value) return null;
+    if (value.startsWith(prefix)) {
+        try {
+            return safeStorage.decryptString(Buffer.from(value.slice(prefix.length), 'base64'));
+        } catch {
+            console.warn('[Models] Unlock the system keyring and reopen Glass.');
+            return null;
+        }
+    }
+    return encryptionService.looksEncrypted(value) ? encryptionService.decrypt(value) : value;
+}
+
+function encodeKey(value) {
+    if (!value || value === 'local') return value || null;
+    if (!canSaveKey()) throw new Error('Unlock your system keyring before saving.');
+    return prefix + safeStorage.encryptString(value).toString('base64');
+}
+
 function getByProvider(provider) {
     const db = sqliteClient.getDb();
     const stmt = db.prepare('SELECT * FROM provider_settings WHERE provider = ?');
     const result = stmt.get(provider) || null;
     
-    if (result && result.api_key && encryptionService.looksEncrypted(result.api_key)) {
-        result.api_key = encryptionService.decrypt(result.api_key);
-    }
+    if (result) result.api_key = decodeKey(result.api_key);
     
     return result;
 }
@@ -19,9 +44,7 @@ function getAll() {
     const results = stmt.all();
     
     return results.map(result => {
-        if (result.api_key && encryptionService.looksEncrypted(result.api_key)) {
-            result.api_key = encryptionService.decrypt(result.api_key);
-        }
+        result.api_key = decodeKey(result.api_key);
         return result;
     });
 }
@@ -49,7 +72,7 @@ function upsert(provider, settings) {
     
     const result = stmt.run(
         provider,
-        settings.api_key || null,
+        encodeKey(settings.api_key),
         settings.selected_llm_model || null,
         settings.selected_stt_model || null,
         0, // is_active_llm - always 0, use setActiveProvider to activate
@@ -88,9 +111,7 @@ function getActiveProvider(type) {
     const stmt = db.prepare(`SELECT * FROM provider_settings WHERE ${column} = 1`);
     const result = stmt.get() || null;
     
-    if (result && result.api_key && encryptionService.looksEncrypted(result.api_key)) {
-        result.api_key = encryptionService.decrypt(result.api_key);
-    }
+    if (result) result.api_key = decodeKey(result.api_key);
     
     return result;
 }
@@ -133,9 +154,7 @@ function getActiveSettings() {
     };
     
     results.forEach(result => {
-        if (result.api_key && encryptionService.looksEncrypted(result.api_key)) {
-            result.api_key = encryptionService.decrypt(result.api_key);
-        }
+        result.api_key = decodeKey(result.api_key);
         if (result.is_active_llm) {
             activeSettings.llm = result;
         }
@@ -148,6 +167,7 @@ function getActiveSettings() {
 }
 
 module.exports = {
+    canSaveKey,
     getByProvider,
     getAll,
     upsert,
@@ -157,4 +177,4 @@ module.exports = {
     getActiveProvider,
     setActiveProvider,
     getActiveSettings
-}; 
+};

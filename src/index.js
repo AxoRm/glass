@@ -48,7 +48,6 @@ const authService = require('./features/common/services/authService');
 const path = require('node:path');
 const express = require('express');
 const fetch = require('node-fetch');
-const { autoUpdater } = require('electron-updater');
 const { EventEmitter } = require('events');
 const askService = require('./features/ask/askService');
 const settingsService = require('./features/settings/settingsService');
@@ -221,7 +220,7 @@ if (!gotTheLock) {
 }
 
 // setup protocol after single instance lock
-setupProtocolHandling();
+if (!app.commandLine.hasSwitch('user-data-dir')) setupProtocolHandling();
 
 app.whenReady().then(async () => {
 
@@ -284,8 +283,6 @@ app.whenReady().then(async () => {
         );
     }
 
-    // initAutoUpdater should be called after auth is initialized
-    initAutoUpdater();
 
     // Process any pending deep link after everything is initialized
     if (pendingDeepLinkUrl) {
@@ -455,6 +452,13 @@ function setupWebDataHandlers() {
                 case 'delete-preset':
                     // Adapter injects UID
                     result = await presetRepository.delete(payload);
+                    const preferences = await settingsService.getSettings();
+                    if (preferences.audioPresetId === payload || preferences.selectedPresetId === payload) {
+                        await settingsService.saveSettings({
+                            ...(preferences.audioPresetId === payload ? { audioPresetId: '' } : {}),
+                            ...(preferences.selectedPresetId === payload ? { selectedPresetId: null } : {}),
+                        });
+                    }
                     settingsService.notifyPresetUpdate('deleted', payload);
                     break;
                 
@@ -697,29 +701,9 @@ async function startWebStack() {
   };
   
   // 쓰기 가능한 임시 폴더에 런타임 설정 파일 생성
-  const tempDir = app.getPath('temp');
-  const configPath = path.join(tempDir, 'runtime-config.json');
-  fs.writeFileSync(configPath, JSON.stringify(runtimeConfig, null, 2));
-  console.log(`📝 Runtime config created in temp location: ${configPath}`);
-
   const frontSrv = express();
-  
-  // 프론트엔드에서 /runtime-config.json을 요청하면 임시 폴더의 파일을 제공
-  frontSrv.get('/runtime-config.json', (req, res) => {
-    res.sendFile(configPath);
-  });
-
-  frontSrv.use((req, res, next) => {
-    if (req.path.indexOf('.') === -1 && req.path !== '/') {
-      const htmlPath = path.join(staticDir, req.path + '.html');
-      if (fs.existsSync(htmlPath)) {
-        return res.sendFile(htmlPath);
-      }
-    }
-    next();
-  });
-  
-  frontSrv.use(express.static(staticDir));
+  frontSrv.get('/runtime-config.json', (_req, res) => res.set('Cache-Control', 'no-store').json(runtimeConfig));
+  frontSrv.use(express.static(staticDir, { extensions: ['html'] }));
   
   const frontendServer = await new Promise((resolve, reject) => {
     const server = frontSrv.listen(frontendPort, '127.0.0.1', () => resolve(server));
@@ -745,38 +729,4 @@ async function startWebStack() {
    API:      http://localhost:${apiPort}`);
 
   return frontendPort;
-}
-
-// Auto-update initialization
-async function initAutoUpdater() {
-    if (process.env.NODE_ENV === 'development') {
-        console.log('Development environment, skipping auto-updater.');
-        return;
-    }
-
-    try {
-        await autoUpdater.checkForUpdates();
-        autoUpdater.on('update-available', () => {
-            console.log('Update available!');
-            autoUpdater.downloadUpdate();
-        });
-        autoUpdater.on('update-downloaded', (event, releaseNotes, releaseName, date, url) => {
-            console.log('Update downloaded:', releaseNotes, releaseName, date, url);
-            dialog.showMessageBox({
-                type: 'info',
-                title: 'Application Update',
-                message: `A new version of PickleGlass (${releaseName}) has been downloaded. It will be installed the next time you launch the application.`,
-                buttons: ['Restart', 'Later']
-            }).then(response => {
-                if (response.response === 0) {
-                    autoUpdater.quitAndInstall();
-                }
-            });
-        });
-        autoUpdater.on('error', (err) => {
-            console.error('Error in auto-updater:', err);
-        });
-    } catch (err) {
-        console.error('Error initializing auto-updater:', err);
-    }
 }

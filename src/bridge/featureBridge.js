@@ -85,25 +85,20 @@ module.exports = {
     ipcMain.handle('ollama:shutdown', async (event, force = false) => await ollamaService.handleShutdown(force));
 
     // Ask
-    ipcMain.handle('ask:sendQuestionFromAsk', async (event, userPrompt) => await askService.sendMessage(userPrompt));
+    ipcMain.handle('ask:sendQuestionFromAsk', async (event, userPrompt, screen) => await askService.sendMessage(userPrompt, listenService.getConversationHistory(), screen));
     ipcMain.handle('ask:sendQuestionFromSummary', async (event, userPrompt) => await askService.sendMessage(userPrompt));
     ipcMain.handle('ask:toggleAskButton', async () => await askService.toggleAskButton());
     ipcMain.handle('ask:closeAskWindow',  async () => await askService.closeAskWindow());
     ipcMain.handle('ask:resetContext', async () => await askService.resetContext());
     
     // Listen
-    ipcMain.handle('listen:sendMicAudio', async (event, { data, mimeType }) => await listenService.handleSendMicAudioContent(data, mimeType));
-    ipcMain.handle('listen:sendSystemAudio', async (event, { data, mimeType }) => {
-        const result = await listenService.sttService.sendSystemAudioContent(data, mimeType);
-        if(result.success) {
-            listenService.sendToRenderer('system-audio-data', { data });
-        }
-        return result;
-    });
-    ipcMain.handle('listen:startMacosSystemAudio', async () => await listenService.handleStartMacosAudio());
-    ipcMain.handle('listen:stopMacosSystemAudio', async () => await listenService.handleStopMacosAudio());
-    ipcMain.handle('update-google-search-setting', async (event, enabled) => await listenService.handleUpdateGoogleSearchSetting(enabled));
-    ipcMain.handle('listen:isSessionActive', async () => await listenService.isSessionActive());
+    ipcMain.handle('listen:sendMicAudio', (_, data) => listenService.receive('mic', data));
+    ipcMain.handle('listen:sendSystemAudio', (_, data) => listenService.receive('system', data));
+    ipcMain.handle('listen:options', () => listenService.getOptions());
+    ipcMain.handle('listen:start', (_, options) => listenService.start(options));
+    ipcMain.handle('listen:stop', () => listenService.closeSession());
+    ipcMain.handle('listen:mute', () => listenService.toggleMic());
+    ipcMain.on('listen:failed', (_, id, message) => listenService.captureFailed(id, message));
     ipcMain.handle('listen:changeSession', async (event, listenButtonText) => {
       console.log('[FeatureBridge] listen:changeSession from mainheader', listenButtonText);
       try {
@@ -117,7 +112,7 @@ module.exports = {
 
     // ModelStateService
     ipcMain.handle('model:validate-key', async (e, { provider, key }) => await modelStateService.handleValidateKey(provider, key));
-    ipcMain.handle('model:get-all-keys', async () => await modelStateService.getAllApiKeys());
+    ipcMain.handle('model:refresh', () => modelStateService.refreshCatalog(true));
     ipcMain.handle('model:set-api-key', async (e, { provider, key }) => await modelStateService.setApiKey(provider, key));
     ipcMain.handle('model:remove-api-key', async (e, provider) => await modelStateService.handleRemoveApiKey(provider));
     ipcMain.handle('model:get-selected-models', async () => await modelStateService.getSelectedModels());
@@ -181,7 +176,7 @@ module.exports = {
     modelStateService.on('state-updated', (state) => {
       BrowserWindow.getAllWindows().forEach(win => {
         if (win && !win.isDestroyed()) {
-          win.webContents.send('model-state:updated', state);
+          win.webContents.send('model-state:updated', state.selectedModels);
         }
       });
     });

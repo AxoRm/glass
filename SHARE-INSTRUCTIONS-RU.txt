@@ -1,21 +1,9 @@
-Glass: быстрый гайд для друга (Windows)
+Glass для Windows x64
 
-1) Установить зависимости:
-- Node.js 20.x
-- Python 3.x
-- Visual Studio Build Tools
-
-2) В папке проекта:
-- npm run setup
-
-3) Запуск:
-- обычный: npm start
-- скрытый: двойной клик Start-Glass-Hidden.vbs
-
-4) Если не стартует:
-- открыть start-glass.log
-- проверить node -v (должно быть 20.x)
-
-Подробно:
-- README.md
-- docs/HIDDEN-LAUNCH-RU.md
+1. Откройте https://github.com/AxoRm/glass/releases/latest
+2. Для установки скачайте файл с окончанием Setup.exe. Для запуска без установки выберите Portable.exe. Сборки без издательской подписи.
+3. Откройте Glass, нажмите Connect a model и подключите провайдера.
+4. Для ответов во время разговора нужен ключ OpenAI с доступом к Realtime API. Услуга платная. Получите согласие участников.
+5. Нажмите Listen, выберите Realtime, Microphone + system audio и инструкцию Live answers. Нажмите Start Realtime.
+6. Ctrl+Alt+V отключает микрофон только в Glass. Системный звук остаётся включённым. Кнопка Stop завершает сессию.
+7. Ctrl+Alt+H скрывает или возвращает окна. Вернуть панель и завершить сессию можно также через значок Glass в трее.

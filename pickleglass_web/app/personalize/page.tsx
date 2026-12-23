@@ -1,275 +1,172 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { ChevronDown, Plus, Copy } from 'lucide-react'
-import { getPresets, updatePreset, createPreset, PromptPreset } from '@/utils/api'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Copy, FileText, Mic, Plus, Search, Trash2, X } from 'lucide-react'
+import { createPreset, deletePreset, getPresets, updatePreset, type PromptPreset } from '@/utils/api'
+import styles from './library.module.css'
 
-export default function PersonalizePage() {
-  const [allPresets, setAllPresets] = useState<PromptPreset[]>([]);
-  const [selectedPreset, setSelectedPreset] = useState<PromptPreset | null>(null);
-  const [showPresets, setShowPresets] = useState(true);
-  const [editorContent, setEditorContent] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [isDirty, setIsDirty] = useState(false);
+type Entry = Pick<PromptPreset, 'id' | 'title' | 'prompt' | 'is_default'>
+const empty = { id: '', title: '', prompt: '', is_default: 0 } as const
+const order = (a: Entry, b: Entry) => a.title.localeCompare(b.title)
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const presetsData = await getPresets();
-        setAllPresets(presetsData);
-        
-        if (presetsData.length > 0) {
-          const firstUserPreset = presetsData.find(p => p.is_default === 0) || presetsData[0];
-          setSelectedPreset(firstUserPreset);
-          setEditorContent(firstUserPreset.prompt);
-        }
-      } catch (error) {
-        console.error("Failed to fetch presets:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    fetchData();
-  }, []);
+export default function Instructions() {
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [current, setCurrent] = useState<Entry>(empty)
+  const [draft, setDraft] = useState<Entry>(empty)
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<'loading' | 'ready' | 'offline' | 'saving'>('loading')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [removing, setRemoving] = useState(false)
+  const editor = useRef<HTMLDivElement>(null)
+  const title = useRef<HTMLInputElement>(null)
+  const dirty = draft.title !== current.title || draft.prompt !== current.prompt
+  const saving = status === 'saving'
+  const template = Boolean(current.is_default)
+  const valid = Boolean(draft.title.trim() && draft.prompt.trim())
+  const filtered = entries.filter(p => (p.title + ' ' + p.prompt).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
 
-  const handlePresetClick = (preset: PromptPreset) => {
-    if (isDirty && !window.confirm("You have unsaved changes. Are you sure you want to switch?")) {
-        return;
-    }
-    setSelectedPreset(preset);
-    setEditorContent(preset.prompt);
-    setIsDirty(false);
-  };
-
-  const handleEditorChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setEditorContent(e.target.value);
-    setIsDirty(true);
-  };
-
-  const handleSave = async () => {
-    if (!selectedPreset || saving || !isDirty) return;
-    
-    if (selectedPreset.is_default === 1) {
-        alert("Default presets cannot be modified.");
-        return;
-    }
-    
-    try {
-      setSaving(true);
-      await updatePreset(selectedPreset.id, { 
-        title: selectedPreset.title, 
-        prompt: editorContent 
-      });
-
-      setAllPresets(prev => 
-        prev.map(p => 
-          p.id === selectedPreset.id 
-            ? { ...p, prompt: editorContent }
-            : p
-          )
-        );
-      setIsDirty(false);
-    } catch (error) {
-      console.error("Save failed:", error);
-      alert("Failed to save preset. See console for details.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCreateNewPreset = async () => {
-    const title = prompt("Enter a title for the new preset:");
-    if (!title) return;
-    
-    try {
-      setSaving(true);
-      const { id } = await createPreset({
-        title,
-        prompt: "Enter your custom prompt here..."
-      });
-      
-      const newPreset: PromptPreset = {
-        id,
-        uid: 'current_user',
-        title,
-        prompt: "Enter your custom prompt here...",
-        is_default: 0,
-        created_at: Date.now(),
-        sync_state: 'clean'
-      };
-      
-      setAllPresets(prev => [...prev, newPreset]);
-      setSelectedPreset(newPreset);
-      setEditorContent(newPreset.prompt);
-      setIsDirty(false);
-    } catch (error) {
-      console.error("Failed to create preset:", error);
-      alert("Failed to create preset. See console for details.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDuplicatePreset = async () => {
-    if (!selectedPreset) return;
-    
-    const title = prompt("Enter a title for the duplicated preset:", `${selectedPreset.title} (Copy)`);
-    if (!title) return;
-    
-    try {
-      setSaving(true);
-      const { id } = await createPreset({
-        title,
-        prompt: editorContent
-      });
-      
-      const newPreset: PromptPreset = {
-        id,
-        uid: 'current_user',
-        title,
-        prompt: editorContent,
-        is_default: 0,
-        created_at: Date.now(),
-        sync_state: 'clean'
-      };
-      
-      setAllPresets(prev => [...prev, newPreset]);
-      setSelectedPreset(newPreset);
-      setIsDirty(false);
-    } catch (error) {
-      console.error("Failed to duplicate preset:", error);
-      alert("Failed to duplicate preset. See console for details.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-gray-500">Loading...</div>
-      </div>
-    );
+  function select(entry: Entry, copy = false, focus = true) {
+    if (saving || (dirty && !window.confirm('Discard your unsaved changes?'))) return
+    const base = copy ? empty : entry
+    setCurrent(base)
+    setDraft(copy ? { ...empty, title: (entry.title + ' copy').slice(0, 100), prompt: entry.prompt } : entry)
+    setError('')
+    setMessage('')
+    setRemoving(false)
+    if (focus) requestAnimationFrame(() => {
+      if (window.innerWidth < 850) editor.current?.scrollIntoView({ block: 'start' })
+      if (!base.is_default) title.current?.focus({ preventScroll: true })
+      else editor.current?.focus({ preventScroll: true })
+    })
   }
 
-  return (
-    <div className="flex flex-col h-full">
-      <div className="bg-white border-b border-gray-100">
-        <div className="px-8 pt-8 pb-6">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm text-gray-500 mb-2">Presets</p>
-              <h1 className="text-3xl font-bold text-gray-900">Personalize</h1>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={handleCreateNewPreset}
-                disabled={saving}
-                className="px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                New Preset
-              </button>
-              {selectedPreset && (
-                <button
-                  onClick={handleDuplicatePreset}
-                  disabled={saving}
-                  className="px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 bg-green-600 text-white hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                  <Copy className="h-4 w-4" />
-                  Duplicate
-                </button>
-              )}
-              <button
-                onClick={handleSave}
-                disabled={saving || !isDirty || selectedPreset?.is_default === 1}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
-                  !isDirty && !saving
-                    ? 'bg-gray-500 text-white cursor-default'
-                    : saving 
-                      ? 'bg-gray-400 text-white cursor-not-allowed' 
-                      : 'bg-gray-600 text-white hover:bg-gray-700'
-                }`}
-              >
-                {!isDirty && !saving ? 'Saved' : saving ? 'Saving...' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+  async function load() {
+    setStatus('loading')
+    try {
+      const data = await getPresets()
+      setEntries(data)
+      select(data.find(p => p.id === 'live-answers') || data[0] || empty, false, false)
+      setStatus('ready')
+    } catch { setStatus('offline') }
+  }
 
-      <div className={`transition-colors duration-300 ${showPresets ? 'bg-gray-50' : 'bg-white'}`}>
-        <div className="px-8 py-6">
-          <div className="mb-6">
-            <button
-              onClick={() => setShowPresets(!showPresets)}
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-800 text-sm font-medium transition-colors"
-            >
-              <ChevronDown 
-                className={`h-4 w-4 transition-transform duration-200 ${showPresets ? 'rotate-180' : ''}`}
-              />
-              {showPresets ? 'Hide Presets' : 'Show Presets'}
-            </button>
-          </div>
-          
-          {showPresets && (
-            <div className="grid grid-cols-5 gap-4 mb-6">
-              {allPresets.map((preset) => (
-                <div
-                  key={preset.id}
-                  onClick={() => handlePresetClick(preset)}
-                  className={`
-                    p-4 rounded-lg cursor-pointer transition-all duration-200 bg-white
-                    h-48 flex flex-col shadow-sm hover:shadow-md relative
-                    ${selectedPreset?.id === preset.id
-                      ? 'border-2 border-blue-500 shadow-md'
-                      : 'border border-gray-200 hover:border-gray-300'
-                    }
-                  `}
-                >
-                  {preset.is_default === 1 && (
-                    <div className="absolute top-2 right-2 bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">
-                      Default
-                    </div>
-                  )}
-                  <h3 className="font-semibold text-gray-900 mb-3 text-center text-sm">
-                    {preset.title}
-                  </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed flex-1 overflow-hidden">
-                    {preset.prompt.substring(0, 100) + (preset.prompt.length > 100 ? '...' : '')}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    if (!dirty) return
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
-      <div className="flex-1 bg-white">
-        <div className="h-full px-8 py-6 flex flex-col">
-          {selectedPreset?.is_default === 1 && (
-            <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-yellow-400 rounded-full"></div>
-                <p className="text-sm text-yellow-800">
-                  <strong>This is a default preset and cannot be edited.</strong> 
-                  Use the "Duplicate" button above to create an editable copy, or create a new preset.
-                </p>
-              </div>
-            </div>
-          )}
-          <textarea
-            value={editorContent}
-            onChange={handleEditorChange}
-            className="w-full flex-1 text-sm text-gray-900 border-0 resize-none focus:outline-none bg-transparent font-mono leading-relaxed"
-            placeholder="Select a preset or type directly..."
-            readOnly={selectedPreset?.is_default === 1}
-          />
+  async function save() {
+    if (!valid || template || saving || !dirty) return
+    setStatus('saving')
+    setError('')
+    const data = { title: draft.title.trim(), prompt: draft.prompt.trim() }
+    try {
+      let id = current.id
+      if (id) await updatePreset(id, data)
+      else id = (await createPreset(data)).id
+      const entry = { ...empty, ...data, id }
+      setEntries(prev => [...prev.filter(p => p.id !== id), entry])
+      setCurrent(entry)
+      setDraft(entry)
+      setQuery('')
+      setMessage('Saved')
+    } catch { setError('Could not save. Keep Glass open and try again. Your draft is still here.') }
+    finally { setStatus('ready') }
+  }
+
+  async function remove() {
+    if (saving || template || !current.id) return
+    setStatus('saving')
+    try {
+      await deletePreset(current.id)
+      const other = entries.filter(p => p.id !== current.id)
+      setEntries(other)
+      const next = other.find(p => !p.is_default) || other[0] || empty
+      setCurrent(next)
+      setDraft(next)
+      setRemoving(false)
+      setMessage('Deleted')
+      setQuery('')
+      setError('')
+    } catch { setError('Could not delete this instruction. Reopen Glass and try again.') }
+    finally { setStatus('ready') }
+  }
+
+  function group(label: string, defaults: boolean) {
+    const list = filtered.filter(p => Boolean(p.is_default) === defaults).sort(order)
+    if (!list.length) return null
+    return <section aria-label={label}>
+      <h2>{label}<span>{list.length}</span></h2>
+      {list.map(p => <button key={p.id} className={styles.item} aria-pressed={p.id === current.id}
+        disabled={saving} onClick={() => select(p)} title={p.title}>
+        {p.id === 'live-answers' ? <Mic size={17}/> : <FileText size={17}/>}
+        <span>{p.title}</span>
+        {current.id === p.id && <Check size={16}/>}
+      </button>)}
+    </section>
+  }
+
+  return <div className={styles.library}>
+    <header>
+      <div><h1>Instructions</h1><p>Choose an instruction in Ask settings or before you start Listen.</p></div>
+      <button className={styles.primary} onClick={() => select(empty)} disabled={status !== 'ready'}>
+        <Plus size={18}/> New instruction
+      </button>
+    </header>
+    {status === 'loading' ? <p role="status">Loading instructions…</p>
+      : status === 'offline' ? <div role="alert">Cannot reach your library. Keep Glass open while you edit.
+        <button onClick={load}>Try again</button></div>
+      : <div className={styles.workspace}>
+        <div className={styles.list}>
+          <div className={styles.search}>
+            <Search size={18}/>
+            <input aria-label="Search instructions" placeholder="Search instructions" value={query} onChange={e => setQuery(e.target.value)}/>
+            {query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={16}/></button>}
+          </div>
+          {group('Your instructions', false)}
+          {group('Templates', true)}
+          {!filtered.length && <p>{query ? 'No matching instructions.' : 'Create your first instruction.'}</p>}
         </div>
-      </div>
-    </div>
-  );
-} 
+        <div ref={editor} className={styles.editor} tabIndex={-1}
+          onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); void save() } }}>
+          <div className={styles.bar}>
+            <strong>{template ? 'Template' : current.id ? 'Your instruction' : 'New instruction'}</strong>
+            <span role="status">{saving ? 'Saving…' : dirty ? 'Unsaved changes' : message}</span>
+            {current.id && <button onClick={() => select(draft, true)} disabled={saving || dirty}>
+              <Copy size={16}/> {template ? 'Use a copy' : 'Duplicate'}
+            </button>}
+          </div>
+          {template ? <><h3>{current.title}</h3><div className={styles.prompt} tabIndex={0}>{current.prompt}</div></>
+            : <fieldset disabled={saving || removing}>
+              <label>Name<input ref={title} value={draft.title} placeholder="Example: Short answers" maxLength={100}
+                onChange={e => setDraft({ ...draft, title: e.target.value })}/></label>
+              <label>Instruction<textarea value={draft.prompt} rows={10} maxLength={20000}
+                placeholder="When you hear a question, answer it in two sentences. Finish even if I start speaking."
+                onChange={e => setDraft({ ...draft, prompt: e.target.value })}/></label>
+            </fieldset>}
+          {error && <p role="alert">{error}</p>}
+          {template ? <footer>Use a copy to edit this template.</footer>
+            : removing ? <footer>
+              <span>Delete this instruction?</span>
+              <button onClick={() => setRemoving(false)} disabled={saving}>Keep</button>
+              <button className={styles.danger} onClick={remove} disabled={saving}>Confirm delete</button>
+            </footer> : <footer>
+              {current.id && <button className={styles.danger} onClick={() => setRemoving(true)} disabled={saving}><Trash2 size={16}/> Delete</button>}
+              <span/>
+              <button disabled={saving || (!dirty && !!current.id)} onClick={() => {
+                const reset = current.id ? current : entries[0] || empty
+                setCurrent(reset); setDraft(reset); setError(''); setMessage('')
+              }}>Cancel</button>
+              <button className={styles.primary} disabled={!valid || saving || !dirty} onClick={save}>Save</button>
+            </footer>}
+        </div>
+      </div>}
+  </div>
+}

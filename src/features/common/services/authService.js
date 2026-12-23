@@ -82,7 +82,7 @@ class AuthService {
                         const idToken = await user.getIdToken(true);
                         const virtualKey = await getVirtualKeyByEmail(user.email, idToken);
 
-                        if (global.modelStateService) {
+                        if (global.modelStateService && process.env.PORTKEY_API_KEY) {
                             // The model state service now writes directly to the DB, no in-memory state.
                             await global.modelStateService.setFirebaseVirtualKey(virtualKey);
                         }
@@ -208,4 +208,4 @@ class AuthService {
 }
 
 const authService = new AuthService();
-module.exports = authService; 
+module.exports = authService;

@@ -25,13 +25,13 @@ export default function ClientLayout({
   }, [])
 
   return (
-    <div className="flex h-screen">
+    <div className="flex h-screen flex-col md:flex-row">
       <Sidebar 
         isCollapsed={isSidebarCollapsed} 
         onToggle={setIsSidebarCollapsed}
         onSearchClick={() => setIsSearchOpen(true)}
       />
-      <main className="flex-1 overflow-auto bg-white">
+      <main className="min-w-0 flex-1 overflow-auto bg-white">
         {children}
       </main>
       
@@ -41,4 +41,4 @@ export default function ClientLayout({
       />
     </div>
   )
-} 
+}

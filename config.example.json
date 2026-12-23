@@ -1,0 +1,11 @@
+{
+    "modelCatalog": {
+        "refreshHours": 24,
+        "providers": {
+            "openai": { "realtimeModels": [], "llmModels": [], "sttModels": [] },
+            "anthropic": { "llmModels": [] },
+            "gemini": { "llmModels": [], "sttModels": [] },
+            "deepgram": { "sttModels": [] }
+        }
+    }
+}

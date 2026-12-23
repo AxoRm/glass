@@ -1,42 +1,33 @@
-# electron-builder.yml
-
-# The unique application ID
 appId: com.pickle.glass
-
-# The user-facing application name
 productName: Glass
-
-# Publish configuration for GitHub releases
+afterPack: scripts/sign-mac.js
 publish:
     provider: github
-    owner: pickle-com
+    owner: AxoRm
     repo: glass
     releaseType: draft
 
-# Protocols configuration for deep linking
 protocols:
     name: PickleGlass Protocol
-    schemes: 
-        - pickleglass
+    schemes: [pickleglass]
 
-# List of files to be included in the app package
 files:
     - src/**/*
+    - '!src/data/**'
     - package.json
     - pickleglass_web/backend_node/**/*
+    - public/build/*.js
     - '!**/node_modules/electron/**'
-    - public/build/**/*
 
-# Additional resources to be copied into the app's resources directory
 extraResources:
     - from: pickleglass_web/out
       to: out
 
 asarUnpack:
-    - "src/ui/assets/SystemAudioDump"
-    - "**/node_modules/sharp/**/*"
+    - src/ui/assets/SystemAudioDump
+    - node_modules/sharp/**/*
+    - node_modules/@img/**/*
 
-# Windows configuration
 win:
     icon: src/ui/assets/logo.ico
     target:
@@ -45,35 +36,38 @@ win:
         - target: portable
           arch: x64
     requestedExecutionLevel: asInvoker
-    signAndEditExecutable: true
-    cscLink: build\certs\glass-dev.pfx
-    cscKeyPassword: "${env.CSC_KEY_PASSWORD}"
-    signtoolOptions:
-      certificateSubjectName: "Glass Dev Code Signing"
 
-# NSIS installer configuration for Windows
 nsis:
+    artifactName: Glass-${version}-Windows-${arch}-Setup.exe
     oneClick: false
     perMachine: false
     allowToChangeInstallationDirectory: true
-    deleteAppDataOnUninstall: true
+    deleteAppDataOnUninstall: false
     createDesktopShortcut: always
     createStartMenuShortcut: true
     shortcutName: Glass
 
-# macOS specific configuration
+portable:
+    artifactName: Glass-${version}-Windows-${arch}-Portable.exe
+
 mac:
-    # The application category type
+    artifactName: Glass-${version}-macOS-${arch}.${ext}
     category: public.app-category.utilities
-    # Path to the .icns icon file
     icon: src/ui/assets/logo.icns
-    # Minimum macOS version (supports both Intel and Apple Silicon)
     minimumSystemVersion: '11.0'
-    hardenedRuntime: true
+    identity: null
+    hardenedRuntime: false
     entitlements: entitlements.plist
     entitlementsInherit: entitlements.plist
-    target:
-      - target: dmg
-        arch: universal
-      - target: zip
-        arch: universal
+    extendInfo:
+        NSMicrophoneUsageDescription: Glass uses your microphone to transcribe speech when you start Listen.
+        NSAudioCaptureUsageDescription: Glass uses system audio for meeting transcripts when you start Listen.
+    target: dmg
+
+linux:
+    artifactName: Glass-${version}-Linux-${arch}.${ext}
+    icon: src/ui/assets/logo.png
+    category: Utility
+    executableName: pickle-glass
+    maintainer: AxoRm <AxoRm@users.noreply.github.com>
+    target: [AppImage, deb]

@@ -765,6 +765,20 @@ export class AskView extends LitElement {
         .header-clear-btn:hover .icon-box {
             background-color: rgba(255,255,255,0.18);
         }
+        :host { height:100vh; font-family:'Segoe UI',system-ui,sans-serif; }
+        .response-header,.text-input-container {flex-shrink:0}
+        .text-input-container input::placeholder {color:#b4bdce}
+        .ask-container { background:rgba(21,24,34,.97); border-radius:16px; }
+        .close-button,.reset-button { width:26px;height:26px; }
+        .response-container { flex:0 1 auto; max-height: 460px; overflow-wrap:anywhere; }
+        .header-right { min-width:0; }
+        button:focus-visible, input:focus-visible { outline:2px solid #abf2da; outline-offset:1px; }
+        .screen { display:flex; gap:4px; align-items:center; padding:4px; font:12px system-ui; color:#d5d9e6; }
+        .screen input { accent-color:#abf2da; width:15px; height:15px; margin:0; }
+        .text-input-container.hidden {display:none}
+        .submit-btn {background:#abf2da;color:#14251e; min-height:32px;}
+        .submit-btn .btn-label,.submit-btn .btn-icon {color:inherit}
+        @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
     `;
 
     constructor() {
@@ -772,6 +786,7 @@ export class AskView extends LitElement {
         this.currentResponse = '';
         this.currentQuestion = '';
         this.voiceDraft = '';
+        this.includeScreen = true;
         this.isLoading = false;
         this.copyState = 'idle';
         this.isHovering = false;
@@ -817,19 +832,6 @@ export class AskView extends LitElement {
 
         document.addEventListener('keydown', this.handleEscKey);
 
-        this.resizeObserver = new ResizeObserver(entries => {
-            for (const entry of entries) {
-                const needed = entry.contentRect.height;
-                const current = window.innerHeight;
-
-                if (needed > current - 4) {
-                    this.requestWindowResize(Math.ceil(needed));
-                }
-            }
-        });
-
-        const container = this.shadowRoot?.querySelector('.ask-container');
-        if (container) this.resizeObserver.observe(container);
 
         this.handleQuestionFromAssistant = (event, question) => {
             console.log('AskView: Received question from ListenView:', question);
@@ -871,11 +873,7 @@ export class AskView extends LitElement {
                 const error = payload.error || 'Unknown streaming error';
                 this.isLoading = false;
                 this.isStreaming = false;
-                this.currentResponse = [
-                    `Request failed: ${error}`,
-                    '',
-                    'The answer window stayed open so you can retry.'
-                ].join('\n');
+                this.currentResponse = 'Request failed. ' + error;
                 this.showTextInput = true;
                 this.requestUpdate();
             };
@@ -892,7 +890,6 @@ export class AskView extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
-        this.resizeObserver?.disconnect();
 
         console.log('📱 AskView disconnectedCallback - IPC 이벤트 리스너 제거');
 
@@ -1007,7 +1004,7 @@ export class AskView extends LitElement {
     handleEscKey(e) {
         if (e.key === 'Escape') {
             e.preventDefault();
-            this.handleCloseIfNoContent();
+            this.handleCloseAskWindow();
         }
     }
 
@@ -1094,7 +1091,7 @@ export class AskView extends LitElement {
         if (!responseContainer) return;
     
         // Check loading state
-        if (this.isLoading) {
+        if (this.isLoading || (this.isStreaming && !this.currentResponse)) {
             responseContainer.innerHTML = `
               <div class="loading-dots">
                 <div class="loading-dot"></div>
@@ -1219,12 +1216,6 @@ export class AskView extends LitElement {
         }
     }
 
-
-    requestWindowResize(targetHeight) {
-        if (window.api) {
-            window.api.askView.adjustWindowHeight(targetHeight);
-        }
-    }
 
     animateHeaderText(text) {
         this.headerAnimating = true;
@@ -1376,7 +1367,7 @@ export class AskView extends LitElement {
         textInput.value = '';
 
         if (window.api) {
-            window.api.askView.sendMessage(text).catch(error => {
+            window.api.askView.sendMessage(text, this.includeScreen).catch(error => {
                 console.error('Error sending text:', error);
             });
         }
@@ -1401,7 +1392,7 @@ export class AskView extends LitElement {
         super.updated(changedProperties);
     
         // ✨ isLoading 또는 currentResponse가 변경될 때마다 뷰를 다시 그립니다.
-        if (changedProperties.has('isLoading') || changedProperties.has('currentResponse')) {
+        if (changedProperties.has('isLoading') || changedProperties.has('isStreaming') || changedProperties.has('currentResponse')) {
             this.renderContent();
         }
     
@@ -1447,7 +1438,7 @@ export class AskView extends LitElement {
                     <div class="header-right">
                         <span class="question-text">${this.getTruncatedQuestion(this.currentQuestion)}</span>
                         <div class="header-controls">
-                            <button class="copy-button ${this.copyState === 'copied' ? 'copied' : ''}" @click=${this.handleCopy}>
+                            <button aria-label="Copy answer" class="copy-button ${this.copyState === 'copied' ? 'copied' : ''}" @click=${this.handleCopy}>
                                 <svg class="copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                                     <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
@@ -1470,7 +1461,7 @@ export class AskView extends LitElement {
                                     <path d="M21 3v6h-6" />
                                 </svg>
                             </button>
-                            <button class="close-button" @click=${this.handleCloseAskWindow}>
+                            <button aria-label="Close answer" class="close-button" @click=${this.handleCloseAskWindow}>
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <line x1="18" y1="6" x2="6" y2="18" />
                                     <line x1="6" y1="6" x2="18" y2="18" />
@@ -1491,10 +1482,14 @@ export class AskView extends LitElement {
                     <input
                         type="text"
                         id="textInput"
-                        placeholder="Ask about your screen or audio"
+                        aria-label="Question" placeholder="Ask a question"
                         @keydown=${this.handleTextKeydown}
                         @focus=${this.handleInputFocus}
                     />
+                    <label class="screen" title="Include a screenshot with this question">
+                        <input type="checkbox" .checked=${this.includeScreen} @change=${e => { this.includeScreen = e.target.checked; }}>
+                        Screen
+                    </label>
                     <button
                         class="submit-btn"
                         @click=${this.handleSendText}
@@ -1521,12 +1516,12 @@ export class AskView extends LitElement {
             if (!headerEl || !responseEl) return;
 
             const headerHeight = headerEl.classList.contains('hidden') ? 0 : headerEl.offsetHeight;
-            const responseHeight = responseEl.scrollHeight;
+            const responseHeight = responseEl.classList.contains('hidden') ? 0 : Math.min(responseEl.scrollHeight, 460);
             const inputHeight = (inputEl && !inputEl.classList.contains('hidden')) ? inputEl.offsetHeight : 0;
 
             const idealHeight = headerHeight + responseHeight + inputHeight;
 
-            const targetHeight = Math.min(700, idealHeight);
+            const targetHeight = Math.max(54, Math.min(580, idealHeight + 1));
 
             window.api.askView.adjustWindowHeight("ask", targetHeight);
 

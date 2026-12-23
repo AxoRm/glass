@@ -2,8 +2,8 @@ import './globals.css'
 import ClientLayout from '@/components/ClientLayout'
 
 export const metadata = {
-  title: 'pickleglass - AI Assistant',
-  description: 'Personalized AI Assistant for various contexts',
+  title: 'Glass · Library',
+  description: 'Manage instructions and conversations in Glass.',
 }
 
 export default function RootLayout({
@@ -20,4 +20,4 @@ export default function RootLayout({
       </body>
     </html>
   )
-} 
+}

@@ -77,20 +77,19 @@ class WindowLayoutManager {
         }
 
         const headerBounds = header.getBounds();
-        const settingsBounds = settings.getBounds();
         const display = getCurrentDisplay(header);
         const { x: workAreaX, y: workAreaY, width: screenWidth, height: screenHeight } = display.workArea;
 
-        const PAD = 5;
-        const buttonPadding = 170;
-
-        const x = headerBounds.x + headerBounds.width - settingsBounds.width + buttonPadding;
-        const y = headerBounds.y + headerBounds.height + PAD;
-
-        const clampedX = Math.max(workAreaX + 10, Math.min(workAreaX + screenWidth - settingsBounds.width - 10, x));
-        const clampedY = Math.max(workAreaY + 10, Math.min(workAreaY + screenHeight - settingsBounds.height - 10, y));
-
-        return { x: Math.round(clampedX), y: Math.round(clampedY) };
+        const width = Math.min(400, screenWidth - 20);
+        const height = Math.min(540, screenHeight - 20);
+        const x = headerBounds.x + headerBounds.width - width;
+        const below = headerBounds.y + headerBounds.height + 8;
+        const y = below + height <= workAreaY + screenHeight ? below : headerBounds.y - height - 8;
+        return {
+            x: Math.max(workAreaX + 10, Math.min(workAreaX + screenWidth - width - 10, x)),
+            y: Math.max(workAreaY + 10, Math.min(workAreaY + screenHeight - height - 10, y)),
+            width, height,
+        };
     }
 
 
@@ -118,14 +117,10 @@ class WindowLayoutManager {
     calculateWindowHeightAdjustment(senderWindow, targetHeight) {
         if (!senderWindow) return null;
         const currentBounds = senderWindow.getBounds();
-        const minHeight = senderWindow.getMinimumSize()[1];
-        const maxHeight = senderWindow.getMaximumSize()[1];
-        let adjustedHeight = Math.max(minHeight, targetHeight);
-        if (maxHeight > 0) {
-            adjustedHeight = Math.min(maxHeight, adjustedHeight);
-        }
-        console.log(`[Layout Debug] calculateWindowHeightAdjustment: targetHeight=${targetHeight}`);
-        return { ...currentBounds, height: adjustedHeight };
+        const { workArea } = getCurrentDisplay(senderWindow);
+        const height = Math.min(Math.max(54, targetHeight), workArea.height - 16);
+        const y = Math.max(workArea.y, Math.min(currentBounds.y, workArea.y + workArea.height - height));
+        return { ...currentBounds, y, height };
     }
     
     // 기존 getTargetBoundsForFeatureWindows를 이 함수로 대체합니다.
@@ -216,6 +211,12 @@ class WindowLayoutManager {
             
             layout[winName] = { x: Math.round(xRel + workAreaX), y: Math.round(yPos + workAreaY), width: winB.width, height: winB.height };
         }
+        for (const rect of Object.values(layout)) {
+            rect.width = Math.min(rect.width, screenWidth - 2 * PAD);
+            rect.height = Math.min(rect.height, screenHeight - 2 * PAD);
+            rect.x = Math.max(workAreaX + PAD, Math.min(rect.x, workAreaX + screenWidth - rect.width - PAD));
+            rect.y = Math.max(workAreaY + PAD, Math.min(rect.y, workAreaY + screenHeight - rect.height - PAD));
+        }
         return layout;
     }
     
@@ -225,8 +226,8 @@ class WindowLayoutManager {
         if (!header || !shortcutSettings) return null;
     
         const headerBounds = header.getBounds();
-        const shortcutBounds = shortcutSettings.getBounds();
         const { workArea } = getCurrentDisplay(header);
+        const shortcutBounds = { width: Math.min(390, workArea.width - 16), height: Math.min(640, workArea.height - 16) };
     
         let newX = Math.round(headerBounds.x + (headerBounds.width / 2) - (shortcutBounds.width / 2));
         let newY = Math.round(headerBounds.y);
