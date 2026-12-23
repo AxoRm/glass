@@ -46,7 +46,7 @@ async function check() {
             url: process.env.pickleglass_WEB_URL,
             version: app.getVersion(),
         }));
-        assert.equal(path.resolve(state.profile), profile);
+        assert.equal(fs.realpathSync(state.profile), fs.realpathSync(profile));
         assert.equal(state.version, require('../package.json').version);
         const config = await (await fetch(state.url + '/runtime-config.json')).json();
         assert.equal(config.WEB_URL, state.url);
