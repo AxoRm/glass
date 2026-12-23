@@ -1,7 +1,7 @@
 {
     "name": "pickle-glass",
     "productName": "Glass",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Desktop assistant for screen questions, voice notes and reusable instructions",
     "homepage": "https://github.com/AxoRm/glass",
     "main": "src/index.js",

@@ -1,5 +1,6 @@
 import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
 import { connectOllama } from '../app/connectOllama.js';
+import { labels, textLevels, resolveEffort } from '../../features/common/ai/reasoning.js';
 
 const api = window.api.settingsView;
 const panels = ['Models', 'Providers', 'Controls'];
@@ -34,6 +35,11 @@ export class SettingsView extends LitElement {
         main {min-height:0; flex:1; overflow:auto; padding:3px; scrollbar-width:thin}
         label {display:grid; gap:6px; margin:0 0 15px; font-weight:550}
         label input,label select {font-weight:400}
+        .models label {gap:4px; margin-bottom:10px; grid-template-columns:minmax(0,1fr)}
+        .models .row {flex-wrap:wrap}
+        .models select {padding-block:6px}
+        .models p {margin-bottom:0}
+        .models select:disabled {opacity:1;color:#bdc4d2}
         p {color:#c1cada; margin:8px 0 12px; line-height:1.55}
         .muted {font-size:12px; color:#c1cada}
         footer {border-top:1px solid #343946; padding-top:12px}
@@ -124,9 +130,18 @@ export class SettingsView extends LitElement {
     }
 
     models() {
-        const { availableLlm, availableStt, preset, presets } = this.data;
+        const { availableLlm, availableStt, selectedModels, preset, presets, effort } = this.data;
+        const levels = textLevels(selectedModels.llm);
+        const selectedEffort = resolveEffort(levels, effort);
         return html`
             ${this.model('Answers and summaries', 'llm', availableLlm)}
+            <label>Reasoning effort
+                <select id="effort" ?disabled=${!!this.busy || levels.length < 2}
+                    @change=${e => this.run(() => api.setReasoningEffort(e.target.value), 'Reasoning level saved.')}>
+                    ${levels.length ? levels.map(value => html`<option value=${value} .selected=${value === selectedEffort}>${labels[value]}</option>`)
+                        : html`<option value="">${selectedModels.llm ? 'Not available for this model' : 'Select a model first'}</option>`}
+                </select>
+            </label>
             ${this.model('Speech to text', 'stt', availableStt)}
             <label>Instruction for Ask
                 <select ?disabled=${!!this.busy} @change=${e => this.run(() => api.setSelectedPresetId(e.target.value))}>
@@ -194,21 +209,17 @@ export class SettingsView extends LitElement {
     }
 
     controls() {
-        const { keys, effort, proxy, protect, user } = this.data;
+        const { keys, proxy, protect, user } = this.data;
         return html`
             <div class="keys">
                 <div class="row">Show or hide Glass <kbd>${keys.toggleVisibility || 'Off'}</kbd></div>
                 <div class="row">Mute or unmute mic <kbd>${keys.toggleMicrophone || 'Off'}</kbd></div>
+                <div class="row">Mute or unmute system audio <kbd>${keys.toggleSystemAudio || 'Off'}</kbd></div>
                 <button @click=${() => api.openShortcutSettingsWindow()}>Edit shortcuts</button>
             </div>
             <label class="check"><input type="checkbox" .checked=${protect} ?disabled=${!!this.busy}
                 @change=${() => this.run(() => api.toggleContentProtection().then(() => undefined))}>
                 Hide Glass from supported screen captures</label>
-            <label>Reasoning effort for GPT-5
-                <select @change=${e => this.run(() => api.setReasoningEffort(e.target.value))} ?disabled=${!!this.busy}>
-                    ${['none','low','medium','high','xhigh'].map(v => html`<option ?selected=${v === effort} value=${v}>${v}</option>`)}
-                </select>
-            </label>
             <form @submit=${e => {
                 e.preventDefault();
                 this.run(() => api.setAiProxyUrl(e.target.elements.proxy.value), 'Proxy settings saved.');
@@ -232,7 +243,7 @@ export class SettingsView extends LitElement {
                     this.shadowRoot.querySelector('main').scrollTop = 0;
                 }}>${tab}</button>`)}
             </nav>
-            <main>${!this.data ? html`<button @click=${this.reload}>Reload settings</button>`
+            <main class=${this.tab === 'Models' ? 'models' : ''}>${!this.data ? html`<button @click=${this.reload}>Reload settings</button>`
                 : this.tab === 'Models' ? this.models() : this.tab === 'Providers' ? this.providers() : this.controls()}</main>
             ${this.error ? html`<aside role="alert">${this.error}</aside>` : this.busy || this.notice
                 ? html`<aside role="status">${this.busy ? this.busy + ' ' + this.progress : this.notice}</aside>` : ''}

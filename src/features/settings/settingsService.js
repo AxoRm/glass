@@ -2,6 +2,7 @@ const { ipcMain, BrowserWindow } = require('electron');
 const Store = require('electron-store');
 const authService = require('../common/services/authService');
 const settingsRepository = require('./repositories');
+const { normalizeEffort } = require('../common/ai/reasoning');
 const getWindowPool = () => require('../../window/windowManager').windowPool;
 
 // New imports for common services
@@ -205,15 +206,7 @@ const DEFAULT_KEYBINDS = {
 
 // Service state
 let currentSettings = null;
-const REASONING_EFFORT_VALUES = ['none', 'low', 'medium', 'high', 'xhigh'];
 const DEFAULT_AI_PROXY_URL = '';
-
-function normalizeReasoningEffort(value) {
-    const candidate = (typeof value === 'string' ? value.trim().toLowerCase() : '');
-    if (candidate === 'minimal') return 'none';
-    if (candidate === 'x-high' || candidate === 'x_high' || candidate === 'x high') return 'xhigh';
-    return REASONING_EFFORT_VALUES.includes(candidate) ? candidate : 'medium';
-}
 
 function normalizeAiProxyUrl(value) {
     const candidate = typeof value === 'string' ? value.trim() : '';
@@ -495,7 +488,7 @@ async function setAutoUpdateSetting(isEnabled) {
 async function getReasoningEffort() {
     try {
         const settings = await getSettings();
-        return normalizeReasoningEffort(settings?.reasoningEffort);
+        return normalizeEffort(settings?.reasoningEffort);
     } catch (error) {
         console.error('[SettingsService] Error getting reasoning effort:', error);
         return 'medium';
@@ -504,7 +497,7 @@ async function getReasoningEffort() {
 
 async function setReasoningEffort(value) {
     try {
-        const reasoningEffort = normalizeReasoningEffort(value);
+        const reasoningEffort = normalizeEffort(value);
         return await saveSettings({ reasoningEffort });
     } catch (error) {
         console.error('[SettingsService] Error setting reasoning effort:', error);

@@ -3,9 +3,12 @@ let current;
 
 capture.onMute(muted => {
     if (!current) return;
+    for (const [channel, input] of Object.entries(current.inputs)) {
+        if (current.muted[channel] === muted[channel]) continue;
+        input.track.enabled = !muted[channel];
+        input.clear();
+    }
     current.muted = muted;
-    if (current.mic) current.mic.enabled = !muted;
-    current.clearMic?.();
 });
 
 function stopCapture() {
@@ -39,10 +42,8 @@ async function startInput(run, mic) {
     run.tracks.push(...stream.getTracks());
     const [track] = stream.getAudioTracks();
     if (!track) throw new Error('No audio track');
-    if (mic) {
-        run.mic = track;
-        track.enabled = !run.muted;
-    }
+    const channel = mic ? 'mic' : 'system';
+    track.enabled = !run.muted[channel];
     track.onended = () => fail(run, mic ? 'Microphone disconnected.' : 'System audio stopped.');
     stream.getVideoTracks().forEach(video => {
         video.enabled = false;
@@ -52,15 +53,17 @@ async function startInput(run, mic) {
     run.processors.push(processor);
     const pcm = new Int16Array(2400);
     let offset = 0;
-    if (mic)
-        run.clearMic = () => {
+    run.inputs[channel] = {
+        track,
+        clear() {
             pcm.fill(0);
             offset = 0;
-        };
+        },
+    };
     processor.onaudioprocess = event => {
         if (current !== run) return;
         for (const sample of event.inputBuffer.getChannelData(0)) {
-            pcm[offset++] = mic && run.muted ? 0 : Math.round(Math.max(-1, Math.min(1, sample)) * 32767);
+            pcm[offset++] = run.muted[channel] ? 0 : Math.round(Math.max(-1, Math.min(1, sample)) * 32767);
             if (offset === pcm.length) {
                 const data = btoa(String.fromCharCode(...new Uint8Array(pcm.buffer)));
                 const send = mic ? capture.sendMicAudioContent : capture.sendSystemAudioContent;
@@ -75,7 +78,7 @@ async function startInput(run, mic) {
 
 async function startCapture(source, id, muted) {
     stopCapture();
-    const run = { tracks: [], processors: [], id, muted };
+    const run = { tracks: [], processors: [], inputs: {}, id, muted };
     current = run;
     let message = 'Cannot open the microphone. Check microphone permissions.';
     try {

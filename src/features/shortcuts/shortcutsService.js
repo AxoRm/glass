@@ -16,7 +16,7 @@ class ShortcutsService {
     initialize(windowPool) {
         this.windowPool = windowPool;
         internalBridge.on('listen:active', (active, source) => {
-            this.micShortcutEnabled = active && source !== 'system';
+            this.activeAudioSource = active ? source : null;
             this.registerShortcuts();
         });
         internalBridge.on('reregister-shortcuts', () => {
@@ -72,6 +72,7 @@ class ShortcutsService {
             toggleClickThrough: isMac ? 'Cmd+Alt+C' : 'Ctrl+Alt+C',
             nextStep: isMac ? 'Cmd+Alt+A' : 'Ctrl+Alt+A',
             toggleMicrophone: isMac ? 'Cmd+Alt+V' : 'Ctrl+Alt+V',
+            toggleSystemAudio: isMac ? 'Cmd+Alt+N' : 'Ctrl+Alt+N',
             toggleListen: isMac ? 'Cmd+Alt+L' : 'Ctrl+Alt+L',
             toggleSettings: isMac ? 'Cmd+Alt+S' : 'Ctrl+Alt+S',
             closeExtraWindows: isMac ? 'Cmd+Alt+M' : 'Ctrl+Alt+M',
@@ -121,7 +122,7 @@ class ShortcutsService {
         let needsUpdate = false;
         for (const action in defaults) {
             if (!Object.hasOwn(keybinds, action)) {
-                keybinds[action] = defaults[action];
+                keybinds[action] = Object.values(keybinds).includes(defaults[action]) ? '' : defaults[action];
                 needsUpdate = true;
                 continue;
             }
@@ -309,9 +310,10 @@ class ShortcutsService {
             }
         };
 
-        if (this.micShortcutEnabled && keybinds.toggleMicrophone) {
-            const ok = this._registerShortcutSafe(this._normalizeAccelerator(keybinds.toggleMicrophone), () => listenService.toggleMic(), 'toggleMicrophone');
-            if (!ok) sendToRenderer('listen:notice', 'Microphone shortcut unavailable. Choose a different shortcut in Settings.');
+        for (const [action, channel, name] of [['toggleMicrophone', 'mic', 'Microphone'], ['toggleSystemAudio', 'system', 'System audio']]) {
+            if (!keybinds[action] || (this.activeAudioSource !== 'both' && this.activeAudioSource !== channel)) continue;
+            const ok = this._registerShortcutSafe(this._normalizeAccelerator(keybinds[action]), () => listenService.toggleInput(channel), action);
+            if (!ok) sendToRenderer('listen:notice', name + ' shortcut unavailable. Choose a different shortcut in Settings.');
         }
         if (registerOnlyToggleVisibility || !this.allWindowVisibility) {
             registerToggleVisibilityWithAliases();
@@ -353,7 +355,7 @@ class ShortcutsService {
         registerToggleVisibilityWithAliases();
 
         for (const action in keybinds) {
-            if (action === 'toggleVisibility' || action === 'toggleMicrophone') continue;
+            if (action === 'toggleVisibility' || action === 'toggleMicrophone' || action === 'toggleSystemAudio') continue;
             const accelerator = this._normalizeAccelerator(keybinds[action]);
             if (!accelerator) continue;
 

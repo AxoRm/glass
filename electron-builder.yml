@@ -60,8 +60,8 @@ mac:
     entitlements: entitlements.plist
     entitlementsInherit: entitlements.plist
     extendInfo:
-        NSMicrophoneUsageDescription: Glass uses your microphone to transcribe speech when you start Listen.
-        NSAudioCaptureUsageDescription: Glass uses system audio for meeting transcripts when you start Listen.
+        NSMicrophoneUsageDescription: Glass sends your microphone audio to the selected model for live answers or transcription when you start Listen.
+        NSAudioCaptureUsageDescription: Glass sends system audio to the selected model for live answers or transcription when you start Listen.
     target: dmg
 
 linux:

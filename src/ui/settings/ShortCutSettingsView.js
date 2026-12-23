@@ -8,6 +8,7 @@ const commonSystemShortcuts = new Set([
 
 const displayNameMap = {
     toggleMicrophone: 'Mute or unmute mic',
+    toggleSystemAudio: 'Mute or unmute system audio',
     nextStep: 'Ask Anything',
     toggleListen: 'Open Listen or stop audio',
     toggleSettings: 'Toggle Settings',

@@ -1,8 +1,9 @@
 const WebSocket = require('ws');
 const nodeFetch = require('node-fetch');
 const { HttpsProxyAgent } = require('https-proxy-agent');
+const { textLevels, normalizeEffort, resolveEffort } = require('../reasoning');
 
-const BACKGROUND_REASONING_EFFORTS = new Set(['high', 'xhigh']);
+const BACKGROUND_REASONING_EFFORTS = new Set(['high', 'xhigh', 'max']);
 const OPENAI_BACKGROUND_POLL_INTERVAL_MS = 2500;
 const OPENAI_BACKGROUND_MAX_WAIT_MS = 30 * 60 * 1000;
 const proxyAgentCache = new Map();
@@ -191,22 +192,10 @@ function buildTokenPayload(model, maxTokens, options = {}) {
     : { max_tokens: maxTokens };
 }
 
-function normalizeReasoningEffort(reasoningEffort) {
-  const candidate = typeof reasoningEffort === 'string' ? reasoningEffort.trim().toLowerCase() : '';
-  if (candidate === 'minimal') return 'none';
-  if (candidate === 'x-high' || candidate === 'x_high' || candidate === 'x high') return 'xhigh';
-  if (['none', 'low', 'medium', 'high', 'xhigh'].includes(candidate)) return candidate;
-  return null;
-}
-
 function buildReasoningPayload(model, reasoningEffort) {
-  if (!isGpt5Model(model)) return {};
-  const effort = normalizeReasoningEffort(reasoningEffort);
+  if (!reasoningEffort) return {};
+  const effort = resolveEffort(textLevels(model), normalizeEffort(reasoningEffort));
   return effort ? { reasoning: { effort } } : {};
-}
-
-function shouldUseBackgroundResponses(model, reasoningEffort) {
-  return isGpt5Model(model) && BACKGROUND_REASONING_EFFORTS.has(normalizeReasoningEffort(reasoningEffort));
 }
 
 function buildResponsesTokenPayload(maxTokens) {
@@ -217,7 +206,7 @@ function buildResponsesTokenPayload(maxTokens) {
 function buildTemperaturePayload(model, temperature) {
   if (typeof temperature !== 'number') return {};
   // GPT-5 family currently rejects custom sampling controls.
-  if (isGpt5Model(model)) return {};
+  if (isGpt5Model(model) || textLevels(model).length) return {};
   return { temperature };
 }
 
@@ -676,7 +665,7 @@ function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2
         ...reasoningPayload
       };
 
-      if (config.background !== false && shouldUseBackgroundResponses(model, reasoningEffort)) {
+      if (config.background !== false && BACKGROUND_REASONING_EFFORTS.has(reasoningPayload.reasoning?.effort)) {
         const result = await createBackgroundResponse({
           apiKey,
           payload,
@@ -807,7 +796,7 @@ function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxT
           ...reasoningPayload,
         };
 
-        if (config.background !== false && shouldUseBackgroundResponses(model, reasoningEffort)) {
+        if (config.background !== false && BACKGROUND_REASONING_EFFORTS.has(reasoningPayload.reasoning?.effort)) {
           console.log(`[OpenAIProvider] Using background response mode for ${model} (${reasoningEffort}).`);
           const result = await createBackgroundResponse({
             apiKey,

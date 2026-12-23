@@ -48,6 +48,70 @@ test('waits for acknowledgment, appends PCM and preserves answers when speech re
     assert.equal(socket.frames.length, 2);
 });
 
+test('changing the filter in a live session waits for confirmation and survives a rejected update', async () => {
+    const ready = connect({ model: 'gpt-realtime-2', apiKey: 'test' }, Socket);
+    const socket = Socket.client;
+    socket.emit('open');
+    socket.receive({ type: 'session.updated' });
+    const connection = await ready;
+    const disabled = connection.setNoiseFilter('off');
+    assert.deepEqual(socket.frames.at(-1).session, { type: 'realtime', audio: { input: { noise_reduction: null } } });
+    assert.equal(await connection.setNoiseFilter('far_field'), false);
+    socket.receive({ type: 'session.updated', session: socket.frames.at(-1).session });
+    assert.equal(await disabled, true);
+    const rejected = connection.setNoiseFilter('near_field');
+    socket.receive({ type: 'error', error: { event_id: socket.frames.at(-1).event_id } });
+    assert.equal(await rejected, false);
+    const retry = connection.setNoiseFilter('far_field');
+    socket.receive({ type: 'session.updated', session: socket.frames.at(-1).session });
+    assert.equal(await retry, true);
+    const cancelled = connection.setNoiseFilter('off');
+    connection.close();
+    assert.equal(await cancelled, false);
+});
+
+test('Realtime config separates reasoning, noise filtering and speech transcription', () => {
+    for (const model of ['gpt-realtime-2', 'gpt-realtime-2.1', 'gpt-realtime-2-2026-05-07']) {
+        for (const effort of ['minimal', 'low', 'medium', 'high', 'xhigh']) {
+            const config = sessionConfig({ model, reasoningEffort: effort, noiseReduction: 'far_field' });
+            assert.deepEqual(config.reasoning, { effort });
+            assert.deepEqual(config.audio.input.noise_reduction, { type: 'far_field' });
+            assert.equal(config.audio.input.turn_detection.interrupt_response, false);
+        }
+    }
+    const defaults = sessionConfig({ model: 'gpt-realtime-2' });
+    assert.deepEqual(defaults.reasoning, { effort: 'low' });
+    assert.deepEqual(defaults.audio.input.noise_reduction, { type: 'near_field' });
+    const legacy = sessionConfig({ model: 'gpt-realtime', reasoningEffort: 'high', noiseReduction: 'off' });
+    assert.equal(legacy.reasoning, undefined);
+    assert.equal(legacy.audio.input.noise_reduction, null);
+    const stt = sessionConfig({ model: 'gpt-4o-transcribe', transcribe: true, reasoningEffort: 'high', noiseReduction: 'far_field' });
+    assert.equal(stt.reasoning, undefined);
+    assert.equal(stt.audio.input.noise_reduction, undefined);
+});
+
+test('clearing either input drops queued audio, finishes the speech turn and stops sending silence', () => {
+    const session = new RealtimeSession();
+    const sent = [];
+    session.connection = { sendRealtimeInput: data => sent.push(data), close() {} };
+    const mic = Buffer.alloc(4800, 5).toString('base64');
+    const system = Buffer.alloc(4800, 9).toString('base64');
+    for (const muted of ['mic', 'system']) {
+        session.push('mic', mic);
+        session.push('system', system);
+        session.clearInput(muted);
+        session.tick();
+        assert.equal(sent.at(-1), muted === 'mic' ? system : mic);
+    }
+    for (let i = 0; i < 50; i++) session.tick();
+    assert.equal(sent.length, 9);
+    assert.ok(sent.slice(2).every(data => data === Buffer.alloc(4800).toString('base64')));
+    session.push('system', system);
+    session.tick();
+    assert.equal(sent.at(-1), system);
+    session.close();
+});
+
 test('supports transcription separately, connection failures and cancellation', async () => {
     const config = sessionConfig({ transcribe: true, model: 'gpt-4o-transcribe', language: 'ru' });
     assert.equal(config.type, 'transcription');

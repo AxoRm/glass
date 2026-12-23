@@ -1,19 +1,33 @@
 const { HttpsProxyAgent } = require('https-proxy-agent');
+const { realtimeLevels, resolveEffort } = require('../reasoning');
+const silenceDurationMs = 600;
 
-function sessionConfig({ model, instructions, language, transcribe }) {
+function noiseFilter(value) {
+    return ['off', 'near_field', 'far_field'].includes(value) ? value : 'near_field';
+}
+
+function noiseConfig(value) {
+    const filter = noiseFilter(value);
+    return filter === 'off' ? null : { type: filter };
+}
+
+function sessionConfig({ model, instructions, language, transcribe, reasoningEffort, noiseReduction }) {
     const input = {
         format: { type: 'audio/pcm', rate: 24000 },
-        turn_detection: { type: 'server_vad', threshold: 0.45, prefix_padding_ms: 300, silence_duration_ms: 600 },
+        turn_detection: { type: 'server_vad', threshold: 0.45, prefix_padding_ms: 300, silence_duration_ms: silenceDurationMs },
     };
     if (transcribe) {
         input.transcription = { model, ...(language && language !== 'auto' ? { language } : {}) };
         return { type: 'transcription', audio: { input } };
     }
+    input.noise_reduction = noiseConfig(noiseReduction);
+    const effort = resolveEffort(realtimeLevels(model), reasoningEffort, 'low');
     input.turn_detection.create_response = true;
     input.turn_detection.interrupt_response = false;
     return {
         type: 'realtime',
         output_modalities: ['text'],
+        ...(effort ? { reasoning: { effort } } : {}),
         audio: { input },
         instructions: [
             'You are Glass, a live conversation assistant. Listen to the microphone and system audio.',
@@ -40,10 +54,18 @@ function connect(options, Socket = require('ws')) {
         });
         let ready = false;
         let closed = false;
+        let pendingFilter;
+        const finishFilter = success => {
+            if (!pendingFilter) return;
+            clearTimeout(pendingFilter.timer);
+            pendingFilter.resolve(success);
+            pendingFilter = null;
+        };
         const timer = setTimeout(() => fail('The audio model did not confirm the session.'), 16000);
         const close = () => {
             if (closed) return;
             closed = true;
+            finishFilter(false);
             clearTimeout(timer);
             signal?.removeEventListener('abort', close);
             if (!ready) reject(new Error('Connection cancelled.'));
@@ -62,6 +84,18 @@ function connect(options, Socket = require('ws')) {
             if (ws.bufferedAmount > 256000) return fail('Audio connection is too slow. Reconnect to continue.');
             ws.send(JSON.stringify(event));
         };
+        const setNoiseFilter = value => {
+            if (!ready || closed || transcribe || pendingFilter || noiseFilter(value) !== value) return Promise.resolve(false);
+            return new Promise(resolve => {
+                const id = require('node:crypto').randomUUID();
+                pendingFilter = { id, value, resolve, timer: setTimeout(() => finishFilter(false), 6000) };
+                send({
+                    event_id: id,
+                    type: 'session.update',
+                    session: { type: 'realtime', audio: { input: { noise_reduction: noiseConfig(value) } } },
+                });
+            });
+        };
         signal?.addEventListener('abort', close, { once: true });
         ws.on('open', () => send({ type: 'session.update', session: sessionConfig(options) }));
         ws.on('error', () => fail('Cannot connect to OpenAI. Check your API key, network and proxy.'));
@@ -75,13 +109,19 @@ function connect(options, Socket = require('ws')) {
                 return;
             }
             if (event.type === 'error') {
+                if (pendingFilter && event.error?.event_id === pendingFilter.id) return finishFilter(false);
                 return fail('OpenAI could not process audio (' + (event.error?.code || 'session error') + '). Check the model and API access.');
+            }
+            if (event.type === 'session.updated' && pendingFilter) {
+                const applied = event.session?.audio?.input?.noise_reduction;
+                if ((applied === null ? 'off' : applied?.type) === pendingFilter.value) finishFilter(true);
             }
             if (event.type === 'session.updated' && !ready) {
                 ready = true;
                 clearTimeout(timer);
                 resolve({
                     sendRealtimeInput: audio => send({ type: 'input_audio_buffer.append', audio }),
+                    setNoiseFilter,
                     keepAlive: () => {
                         if (!closed && ws.readyState === Socket.OPEN) ws.ping();
                     },
@@ -93,4 +133,4 @@ function connect(options, Socket = require('ws')) {
     });
 }
 
-module.exports = { connect, sessionConfig };
+module.exports = { connect, sessionConfig, noiseFilter, silenceDurationMs };

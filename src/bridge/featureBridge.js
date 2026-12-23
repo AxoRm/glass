@@ -97,7 +97,8 @@ module.exports = {
     ipcMain.handle('listen:options', () => listenService.getOptions());
     ipcMain.handle('listen:start', (_, options) => listenService.start(options));
     ipcMain.handle('listen:stop', () => listenService.closeSession());
-    ipcMain.handle('listen:mute', () => listenService.toggleMic());
+    ipcMain.handle('listen:mute', (_, channel = 'mic') => listenService.toggleInput(channel));
+    ipcMain.handle('listen:noiseFilter', (_, value) => listenService.setNoiseFilter(value));
     ipcMain.on('listen:failed', (_, id, message) => listenService.captureFailed(id, message));
     ipcMain.handle('listen:changeSession', async (event, listenButtonText) => {
       console.log('[FeatureBridge] listen:changeSession from mainheader', listenButtonText);

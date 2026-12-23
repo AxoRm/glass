@@ -4,25 +4,27 @@
 
 ![Демонстрация Realtime. После отключения микрофона Glass продолжает выводить ответ на вопрос о кэше.](docs/preview.svg)
 
-[Скачать Glass 0.3.0](https://github.com/AxoRm/glass/releases/tag/v0.3.0)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
+[Скачать Glass 0.3.1](https://github.com/AxoRm/glass/releases/tag/v0.3.1)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
 
 ## Скачать
 
 | Система | Установка | Другой вариант |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Windows-x64-Portable.exe) |
-| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-macOS-x64.dmg) |
-| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.0/Glass-0.3.0-Linux-x64.AppImage) |
+| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Windows-x64-Portable.exe) |
+| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-macOS-x64.dmg) |
+| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Linux-x64.AppImage) |
 
-У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.0/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
+У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.1/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
 
 ## Как получить ответ во время разговора
 
 1. Нажмите **Connect a model**, выберите **OpenAI** и введите свой ключ API. Если Glass уже настроен, ключ можно добавить в **Settings → Providers**.
-2. Откройте **Listen → Realtime**. Выберите доступную модель, например **GPT Realtime** или **GPT Realtime Mini**.
+2. Откройте **Listen → Realtime** и выберите модель. Для **GPT Realtime 2** и **2.1** в поле **Reasoning effort** можно задать уровень рассуждения. Начните с **Low**. Более высокий уровень может увеличить время ответа.
 3. В **Audio source** укажите **Microphone + system audio**, чтобы слышать обе стороны. Если нужны только вопросы собеседника, выберите **System audio**.
 4. В **Instruction** выберите **Live answers** и нажмите **Start Realtime**. После паузы в речи Glass начнёт печатать ответ. Если вы заговорите, уже начатый ответ продолжит выводиться.
-5. Нажмите **Mute mic**, чтобы временно убрать микрофон из потока Glass. **Stop** завершает сессию. Ответ можно скопировать кнопкой **Copy answer**.
+5. Во время разговора **Mute mic** отключает микрофон в Glass, а **Mute system audio** убирает из потока весь звук компьютера, включая голос собеседника. Оба источника можно включить обратно. **Stop** завершает сессию.
+
+Чтобы приглушить фоновый шум и оставить речь, используйте **Noise filter**. Для гарнитуры выберите **Headset or close mic**, для встроенного микрофона ноутбука — **Laptop or room mic**. **Off** отключает фильтр OpenAI. Фильтр работает на стороне провайдера с общим аудиопотоком. Его можно менять во время разговора.
 
 > Аудио передаётся выбранному провайдеру только после запуска сессии. В режиме Realtime это OpenAI. Нужен доступ к Realtime API, за использование может взиматься плата. Получите согласие участников. Отключение микрофона в Glass не меняет настройки приложения для звонков. **Hide** скрывает окна, при этом запущенная сессия продолжается.
 
@@ -36,6 +38,7 @@
 | Отправить только текст | Снимите флажок **Screen** перед отправкой. |
 | Записать разговор и получить конспект | В **Listen → Transcript** выберите язык и источник. Расшифровка сохраняется, для конспекта используется модель из **Settings → Models**. |
 | Выбрать модель | В **Settings → Providers** подключите провайдера. В **Models** выберите отдельные модели для ответов и расшифровки. |
+| Изменить уровень рассуждения | В **Settings → Models → Reasoning effort** выберите уровень для Ask и конспектов. Список зависит от выбранной модели OpenAI. В Realtime уровень задаётся отдельно. |
 
 ## Свои инструкции
 
@@ -50,12 +53,13 @@
 | Действие | Windows и Linux | Mac |
 | --- | --- | --- |
 | Выключить или включить микрофон в Glass | `Ctrl+Alt+V` | `⌘⌥V` |
+| Выключить или включить звук компьютера в Glass | `Ctrl+Alt+N` | `⌘⌥N` |
 | Скрыть или вернуть окна | `Ctrl+Alt+H` | `⌘⌥H` |
 | Открыть Listen или остановить сессию | `Ctrl+Alt+L` | `⌘⌥L` |
 | Быстрый запрос со снимком экрана | `Ctrl+Alt+A` | `⌘⌥A` |
 | Открыть настройки | `Ctrl+Alt+S` | `⌘⌥S` |
 
-Комбинации меняются в **Settings → Controls → Edit shortcuts**. Нажмите **Edit**, введите сочетание и сохраните. Клавиша микрофона работает и при скрытой панели, если выбран источник с микрофоном. Значок Glass в трее позволяет вернуть панель, отключить микрофон или остановить прослушивание. [Запуск в трее](docs/HIDDEN-LAUNCH-RU.md).
+Комбинации меняются в **Settings → Controls → Edit shortcuts**. Нажмите **Edit**, введите сочетание и сохраните. Во время сессии клавиши выбранных источников работают и при скрытой панели. В трее можно вернуть панель, отключить любой источник или остановить прослушивание. [Запуск в трее](docs/HIDDEN-LAUNCH-RU.md).
 
 ## Как обновляются модели
 

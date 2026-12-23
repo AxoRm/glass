@@ -43,24 +43,26 @@ function setupTray() {
     tray = new Tray(icon.resize({ width: 20, height: 20 }));
     const listen = require('../features/listen/listenService');
     let active = false;
-    let hasMic = false;
-    let muted = false;
+    let source;
+    let muted = {};
     const update = () => {
-        tray.setToolTip(active ? 'Glass · Listening' + (muted ? ' · Mic off' : '') : 'Glass');
+        const status = [muted.mic && 'Mic off', muted.system && 'System audio off'].filter(Boolean);
+        tray.setToolTip(active ? ['Glass', 'Listen', ...status].join(' · ') : 'Glass');
         tray.setContextMenu(Menu.buildFromTemplate([
             { label: 'Show Glass', click: () => shortcutsService.toggleAllWindowsVisibility(true) },
             { label: 'Hide Glass', click: () => shortcutsService.toggleAllWindowsVisibility(false) },
             { label: 'Instructions', click: openLoginPage },
-            { label: muted ? 'Unmute microphone' : 'Mute microphone', visible: active && hasMic, click: () => listen.toggleMic() },
+            { label: muted.mic ? 'Unmute microphone' : 'Mute microphone', visible: active && source !== 'system', click: () => listen.toggleInput('mic') },
+            { label: muted.system ? 'Unmute system audio' : 'Mute system audio', visible: active && source !== 'mic', click: () => listen.toggleInput('system') },
             { label: 'Stop listening', visible: active, click: () => listen.closeSession() },
             { type: 'separator' },
             { label: 'Quit Glass', click: () => app.quit() },
         ]));
     };
-    internalBridge.on('listen:active', (running, source) => {
+    internalBridge.on('listen:active', (running, selected) => {
         active = running;
-        hasMic = source !== 'system';
-        muted = false;
+        source = selected;
+        muted = {};
         update();
     });
     internalBridge.on('listen:mute', value => { muted = value; update(); });

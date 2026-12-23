@@ -44,7 +44,7 @@ function startSystemAudio(send, onError) {
             send(frame.toString('base64'));
         }
     });
-    return stop;
+    return { stop, clearPending: () => pending.fill(0) };
 }
 
 module.exports = { startSystemAudio };

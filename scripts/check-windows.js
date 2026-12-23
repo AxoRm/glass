@@ -19,6 +19,7 @@ async function run() {
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     await new Promise(resolve => server.once('listening', resolve));
     let config, socket;
+    let rejectFilter = false;
     const frames = [];
     let count = 0;
     const send = msg => socket.send(JSON.stringify(msg));
@@ -27,8 +28,13 @@ async function run() {
         ws.on('message', raw => {
             const msg = JSON.parse(raw.toString());
             if (msg.type === 'session.update') {
+                if (msg.event_id && rejectFilter) {
+                    rejectFilter = false;
+                    ws.send(JSON.stringify({ type: 'error', error: { event_id: msg.event_id } }));
+                    return;
+                }
                 config = msg.session;
-                ws.send(JSON.stringify({ type: 'session.updated' }));
+                setTimeout(() => ws.send(JSON.stringify({ type: 'session.updated', session: config })), 120);
             }
             if (msg.type === 'input_audio_buffer.append') {
                 frames.push(Buffer.from(msg.audio, 'base64'));
@@ -97,13 +103,23 @@ async function run() {
                     ? {
                           ok: true,
                           json: async () => ({
-                              data: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-realtime', 'gpt-realtime-mini', 'gpt-4o-transcribe', 'gpt-9.2'].map(id => ({
+                              data: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-5.4', 'gpt-5', 'gpt-6.3-astra', 'gpt-realtime', 'gpt-realtime-mini',
+                                  'gpt-realtime-2', 'gpt-realtime-2.1', 'gpt-4o-transcribe', 'gpt-9.2'].map(id => ({
                                   id,
                               })),
                           }),
                       }
                     : fetch(u, ...args);
             const register = globalShortcut.register.bind(globalShortcut);
+            const listen = req('./src/features/listen/listenService');
+            const receive = listen.receive.bind(listen);
+            global.qaFrames = { mic: [], system: [] };
+            listen.receive = (channel, packet) => {
+                const frames = global.qaFrames[channel];
+                frames.push(packet.data);
+                if (frames.length > 40) frames.shift();
+                return receive(channel, packet);
+            };
             global.qaCallbacks = {};
             globalShortcut.register = (key, cb) => {
                 global.qaCallbacks[key] = cb;
@@ -138,12 +154,36 @@ async function run() {
         await shot(settings, 'models');
         await button(settings, 'Refresh models').click();
         await settings.getByText('Model list updated.').waitFor();
-        await settings.locator('select').first().selectOption('gpt-4.1-mini');
-        await settings.getByText('Model saved.').waitFor();
+        const answerModel = settings.getByLabel('Answers and summaries');
+        const answerEffort = settings.getByLabel('Reasoning effort');
+        const selectModel = async id => {
+            await answerModel.selectOption(id);
+            await settings.getByText('Model saved.').waitFor();
+            await settings.waitForFunction(id => window.api.settingsView.getSelectedModels().then(m => m.llm === id), id);
+        };
+        await selectModel('gpt-4.1-mini');
+        assert.ok(await answerEffort.isDisabled());
+        await shot(settings, 'reasoning-unavailable');
+        for (const [model, levels] of [
+            ['gpt-5', ['minimal', 'low', 'medium', 'high']],
+            ['gpt-6.3-astra', ['low', 'medium', 'high', 'xhigh', 'max']],
+            ['gpt-5.4', ['none', 'low', 'high', 'xhigh', 'medium']],
+        ]) {
+            await selectModel(model);
+            for (const value of levels) {
+                await answerEffort.selectOption(value);
+                await settings.waitForFunction(value => window.api.settingsView.getReasoningEffort().then(v => v === value), value);
+                await settings.getByText('Reasoning level saved.').waitFor();
+                assert.equal(await answerEffort.inputValue(), value);
+                if (model === 'gpt-5.4' || value === 'max' || value === 'minimal') await shot(settings, 'effort-' + value);
+            }
+        }
+        log('text reasoning levels OK');
         await button(settings, 'Providers').click();
         await settings.locator('summary').first().click();
         await shot(settings, 'providers');
         await button(settings, 'Controls').click();
+        await settings.getByText('Ctrl+Alt+N', { exact: true }).waitFor();
         await shot(settings, 'controls');
         await button(settings, 'Edit shortcuts').click();
         await wait(300);
@@ -162,6 +202,33 @@ async function run() {
         log(JSON.stringify(await vis()));
         await shot(listen, 'listen');
         await button(listen, 'Realtime').click();
+        const realtimeModel = listen.getByRole('combobox', { name: 'Model', exact: true });
+        const realtimeEffort = listen.getByLabel('Reasoning effort');
+        const filter = listen.getByLabel('Noise filter');
+        for (const id of ['gpt-realtime', 'gpt-realtime-mini', 'gpt-realtime-2', 'gpt-realtime-2.1']) {
+            await realtimeModel.selectOption(id);
+            assert.equal(await realtimeEffort.isEnabled(), id.startsWith('gpt-realtime-2'));
+        }
+        for (const effort of ['minimal', 'low', 'medium', 'xhigh', 'high']) {
+            await realtimeEffort.selectOption(effort);
+            assert.equal(await realtimeEffort.inputValue(), effort);
+            await shot(listen, 'rt-' + effort);
+        }
+        for (const value of ['off', 'near_field', 'far_field']) {
+            await filter.selectOption(value);
+            await shot(listen, 'filter-' + value);
+        }
+        for (const id of ['mic', 'system', 'both']) {
+            await listen.locator('#source').selectOption(id);
+            await shot(listen, 'source-' + id);
+        }
+        await button(listen, 'Transcript').click();
+        assert.equal(await filter.count(), 0);
+        await button(listen, 'Realtime').click();
+        assert.equal(await realtimeModel.inputValue(), 'gpt-realtime-2.1');
+        assert.equal(await realtimeEffort.inputValue(), 'high');
+        assert.equal(await filter.inputValue(), 'far_field');
+        log('Realtime reasoning and noise controls OK');
         if (web) {
             await web.locator('textarea').fill('Continue speaking text over interruptions. QA');
             await web.getByLabel('Name', { exact: true }).fill('My audio prompt 2');
@@ -192,6 +259,8 @@ async function run() {
         await listen.getByText(/^● /).waitFor();
         await wait(950);
         assert.equal(config.audio.input.turn_detection.interrupt_response, false);
+        assert.deepEqual(config.reasoning, { effort: 'high' });
+        assert.deepEqual(config.audio.input.noise_reduction, { type: 'far_field' });
         assert.match(config.instructions, web ? /over interruptions. QA/ : /допиши/);
         assert.ok(frames.length > 4, frames.length + ' frames');
         log('audio started', count);
@@ -212,21 +281,59 @@ async function run() {
         send({ type: 'response.created', response: { id: 'r1' } });
         send({ type: 'response.output_text.delta', response_id: 'r1', delta: 'Кэш хранит копию данных рядом с приложением.' });
         await listen.getByText('Кэш хранит копию данных рядом с приложением.').waitFor();
+        rejectFilter = true;
+        await filter.selectOption('off');
+        await listen.getByText('Filter change not confirmed. Try again.').waitFor();
+        assert.equal(await filter.inputValue(), 'far_field');
+        await shot(listen, 'filter-error');
+        await filter.selectOption('off');
+        await listen.getByText('Applying…').waitFor();
+        await listen.locator('#noise:enabled').waitFor();
+        assert.equal(config.audio.input.noise_reduction, null);
+        assert.equal(await filter.inputValue(), 'off');
+        await filter.selectOption('near_field');
+        await listen.locator('#noise:enabled').waitFor();
+        assert.deepEqual(config.audio.input.noise_reduction, { type: 'near_field' });
+        await listen.getByText('Кэш хранит копию данных рядом с приложением.').waitFor();
+        log('live filter rejection, retry and change OK');
         send({ type: 'input_audio_buffer.speech_started' });
-        const toggle = async () =>
-            app.evaluate(({ globalShortcut }) => {
-                const key = 'Ctrl+Alt+B';
+        const toggle = async (shortcut = 'Ctrl+Alt+B') =>
+            app.evaluate(({ globalShortcut }, key) => {
                 const ok = globalShortcut.isRegistered(key);
                 global.qaCallbacks[key]?.();
                 return { ok, keys: Object.keys(global.qaCallbacks) };
-            });
+            }, shortcut);
+        const verifySolo = async channel => {
+            const start = frames.length;
+            await wait(1150);
+            const raw = await app.evaluate((_, channel) => global.qaFrames[channel], channel);
+            const packets = frames.slice(start + 2).filter(buf => buf.some(sample => sample !== 0));
+            assert.ok(packets.length >= 4, 'Expected single-source audio packets');
+            assert.ok(packets.every(buf => raw.includes(buf.toString('base64'))), 'Unexpected audio mixed into ' + channel);
+            assert.ok(level()[channel === 'mic' ? 0 : 1] > 500);
+            log('single source', channel, packets.length, 'byte-identical packets', level());
+        };
         const r = await toggle();
         log('hotkey', JSON.stringify(r));
         assert.ok(r.ok);
         await listen.getByText(/Microphone muted/).waitFor();
-        await wait(1000);
-        log('muted levels', level());
-        assert.ok(level()[0] < 100 && level()[1] > 500);
+        await verifySolo('system');
+        const muteSystem = button(listen, 'Mute system audio');
+        await muteSystem.click({ position: { x: 5, y: 12 } });
+        await listen.getByText('Microphone muted · System audio muted').waitFor();
+        await shot(listen, 'both-muted');
+        assert.deepEqual(await listen.evaluate(() => window.qaTracks.map(t => t.enabled)), [false, false]);
+        const mutedAt = frames.length;
+        await wait(1100);
+        assert.ok(frames.slice(mutedAt).every(frame => frame.every(byte => byte === 0)));
+        const endOfTurn = frames.length;
+        await wait(300);
+        assert.equal(frames.length, endOfTurn);
+        await button(listen, 'Unmute mic').focus();
+        await listen.keyboard.press('Space');
+        await listen.getByText('Microphone on · System audio muted').waitFor();
+        await verifySolo('mic');
+        assert.deepEqual(await listen.evaluate(() => window.qaTracks.map(t => t.enabled)), [true, false]);
         send({
             type: 'response.output_text.delta',
             response_id: 'r1',
@@ -238,7 +345,7 @@ async function run() {
         await header.locator('.hide').click();
         await wait(450);
         assert.ok((await vis()).every(([, v]) => !v));
-        assert.ok((await toggle()).ok);
+        assert.ok((await toggle('Ctrl+Alt+N')).ok);
         await wait(800);
         assert.ok(level().every(n => n > 500));
         await app.evaluate(() => global.qaReq('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
@@ -248,6 +355,7 @@ async function run() {
         await wait(250);
         assert.ok(await listen.evaluate(() => window.qaTracks.length === 2 && window.qaTracks.every(t => t.readyState === 'ended')));
         assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+B')), false);
+        assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+N')), false);
         await button(listen, 'Done').click();
         log('audio stop OK', count);
 
@@ -262,6 +370,7 @@ async function run() {
             const orig = global.fetch;
             global.fetch = async (url, options) => {
                 if (!String(url).startsWith('https://api.openai.com/')) return orig(url, options);
+                global.qaReasoning = JSON.parse(options.body).reasoning;
                 global.qaCalls++;
                 const answer = global.qaCalls === 1 ? 'Hidden response' : 'Visible response';
                 await new Promise(resolve => setTimeout(resolve, 950));
@@ -285,6 +394,7 @@ async function run() {
         log('during hide', JSON.stringify(await app.evaluate(() => [global.qaCalls, global.qaShots, global.qaShows])));
         assert.ok((await vis()).every(([, v]) => !v));
         assert.equal(await app.evaluate(() => global.qaShots), 1);
+        assert.deepEqual(await app.evaluate(() => global.qaReasoning), { effort: 'medium' });
         await app.evaluate(() => global.qaReq('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
         await wait(350);
         await wait(850);
@@ -318,12 +428,35 @@ async function run() {
         await button(ask, 'Close answer').click();
         log('ask visibility OK');
         await button(header, 'Listen').click();
+        await realtimeModel.waitFor();
+        assert.equal(await realtimeEffort.inputValue(), 'high');
+        assert.equal(await filter.inputValue(), 'near_field');
+        await realtimeModel.selectOption('gpt-realtime');
+        await filter.selectOption('off');
+        await listen.locator('#source').selectOption('system');
+        await button(listen, 'Start Realtime').click();
+        await listen.getByText(/^● /).waitFor();
+        assert.equal(config.reasoning, undefined);
+        assert.equal(config.audio.input.noise_reduction, null);
+        assert.equal(await button(listen, 'Mute mic').count(), 0);
+        assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+B')), false);
+        await button(listen, 'Mute system audio').click();
+        await listen.getByText('System audio muted').waitFor();
+        await button(listen, 'Unmute system audio').click();
+        await listen.getByText('System audio on').waitFor();
+        await button(listen, 'Stop').click();
+        await button(listen, 'Done').click();
+        await button(header, 'Listen').click();
         await button(listen, 'Transcript').click();
         await listen.locator('#source').selectOption('mic');
         await listen.locator('#language').selectOption('ru');
         await button(listen, 'Start transcript').click();
         await listen.getByText(/^● /).waitFor();
         assert.equal(config.type, 'transcription');
+        assert.equal(await button(listen, 'Mute system audio').count(), 0);
+        assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+N')), false);
+        assert.equal(config.reasoning, undefined);
+        assert.equal(config.audio.input.noise_reduction, undefined);
         assert.equal(config.audio.input.transcription.language, 'ru');
         send({ type: 'conversation.item.input_audio_transcription.completed', transcript: 'Проба записи' });
         await listen

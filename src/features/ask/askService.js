@@ -1,5 +1,6 @@
 const { BrowserWindow } = require('electron');
 const { createStreamingLLM } = require('../common/ai/factory');
+const { textLevels, resolveEffort } = require('../common/ai/reasoning');
 // Lazy require helper to avoid circular dependency issues
 const getWindowManager = () => require('../../window/windowManager');
 const internalBridge = require('../../bridge/internalBridge');
@@ -419,9 +420,8 @@ class AskService {
             const appSettings = await settingsService.getSettings();
             const configuredMaxTokens = Number(appSettings?.maxTokens);
 
-            const isGpt5Model = typeof modelInfo.model === 'string' && modelInfo.model.toLowerCase().startsWith('gpt-5');
-            const reasoningIsHigh = reasoningEffort === 'high' || reasoningEffort === 'xhigh';
-            const defaultMinTokens = (isGpt5Model && reasoningIsHigh) ? 8192 : 4096;
+            const effort = resolveEffort(textLevels(modelInfo.model), reasoningEffort);
+            const defaultMinTokens = ['high', 'xhigh', 'max'].includes(effort) ? 8192 : 4096;
             const effectiveMaxTokens = Number.isFinite(configuredMaxTokens) && configuredMaxTokens > 0
                 ? Math.max(configuredMaxTokens, defaultMinTokens)
                 : defaultMinTokens;

@@ -181,7 +181,8 @@ contextBridge.exposeInMainWorld('api', {
     options: () => ipcRenderer.invoke('listen:options'),
     start: options => ipcRenderer.invoke('listen:start', options),
     stop: () => ipcRenderer.invoke('listen:stop'),
-    toggleMic: () => ipcRenderer.invoke('listen:mute'),
+    toggleInput: channel => ipcRenderer.invoke('listen:mute', channel),
+    setNoiseFilter: value => ipcRenderer.invoke('listen:noiseFilter', value),
     close: () => ipcRenderer.invoke('listen:changeSession', 'Done'),
     subscribe: callback => {
       const channels = ['listen:state', 'listen:answer', 'listen:notice', 'listen:muted', 'shortcuts-updated'];

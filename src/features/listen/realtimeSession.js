@@ -1,6 +1,8 @@
-const { connect } = require('../common/ai/providers/realtime');
+const { connect, silenceDurationMs } = require('../common/ai/providers/realtime');
 
 const bytesPerChunk = 4800;
+const chunkDurationMs = 100;
+const silence = Buffer.alloc(bytesPerChunk).toString('base64');
 
 function mix(mic, system) {
     if (!mic || !system) return mic || system;
@@ -20,6 +22,7 @@ class RealtimeSession {
         this.controller = new AbortController();
         this.text = '';
         this.responseId = null;
+        this.silenceTicks = 0;
     }
 
     async start(options) {
@@ -29,7 +32,7 @@ class RealtimeSession {
             callbacks: { onmessage: event => this.handle(event), onerror: this.fail },
         });
         if (this.controller.signal.aborted) return this.connection.close();
-        this.timer = setInterval(() => this.tick(), 100);
+        this.timer = setInterval(() => this.tick(), chunkDurationMs);
         this.heartbeat = setInterval(() => this.connection.keepAlive(), 20000);
     }
 
@@ -42,9 +45,23 @@ class RealtimeSession {
         queue.push(frame);
     }
 
+    clearInput(channel) {
+        this.queues[channel].length = 0;
+    }
+
+    setNoiseFilter(value) {
+        return this.connection?.setNoiseFilter(value);
+    }
+
     tick() {
         const audio = mix(this.queues.mic.shift(), this.queues.system.shift());
-        if (audio) this.connection.sendRealtimeInput(audio.toString('base64'));
+        if (audio) {
+            this.silenceTicks = Math.ceil(silenceDurationMs / chunkDurationMs) + 1;
+            this.connection.sendRealtimeInput(audio.toString('base64'));
+        } else if (this.silenceTicks > 0) {
+            this.silenceTicks--;
+            this.connection.sendRealtimeInput(silence);
+        }
     }
 
     handle(event) {

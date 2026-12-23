@@ -1,6 +1,8 @@
 const SttService = require('./stt/sttService');
 const SummaryService = require('./summary/summaryService');
 const { RealtimeSession } = require('./realtimeSession');
+const { noiseFilter } = require('../common/ai/providers/realtime');
+const { realtimeLevels, resolveEffort } = require('../common/ai/reasoning');
 const { startSystemAudio } = require('./systemAudio');
 const sessionRepository = require('../common/repositories/session');
 const sttRepository = require('./stt/repositories');
@@ -11,6 +13,7 @@ const internalBridge = require('../../bridge/internalBridge');
 const askService = require('../ask/askService');
 
 const pool = () => require('../../window/windowManager').windowPool;
+const silence = Buffer.alloc(4800).toString('base64');
 
 class ListenService {
     constructor() {
@@ -61,15 +64,17 @@ class ListenService {
             presets: presets.map(({ id, title }) => ({ id, title })),
             presetId: preferences.audioPresetId ?? '',
             model: preferences.realtimeModel,
+            reasoningEffort: preferences.realtimeEffort || 'low',
+            noiseReduction: noiseFilter(preferences.realtimeNoiseReduction),
             mode: preferences.listenMode || (realtime.length ? 'realtime' : 'transcript'),
             source: preferences.audioSource || 'both',
             language: preferences.audioLanguage || 'en',
         };
     }
 
-    async start({ mode, model, presetId, source, language }) {
+    async start({ mode, model, presetId, source, language, reasoningEffort, noiseReduction }) {
         if (this.active || this.closing) return;
-        const run = { mode, source, id: require('node:crypto').randomUUID(), seen: new Set() };
+        const run = { mode, source, id: require('node:crypto').randomUUID(), seen: new Set(), muted: { mic: false, system: false } };
         this.active = run;
         this.completed = false;
         this.sendToRenderer('listen:state', { phase: 'connecting' });
@@ -94,7 +99,9 @@ class ListenService {
                 run.realtime = new RealtimeSession(answer => {
                     if (this.active === run) this.sendToRenderer('listen:answer', answer);
                 }, fail);
-                await run.realtime.start({ model, apiKey: key.api_key, instructions, proxy });
+                reasoningEffort = resolveEffort(realtimeLevels(model), reasoningEffort ?? options.reasoningEffort, 'low');
+                noiseReduction = noiseFilter(noiseReduction ?? options.noiseReduction);
+                await run.realtime.start({ model, apiKey: key.api_key, instructions, proxy, reasoningEffort, noiseReduction });
             } else if (mode === 'transcript' && options.stt) {
                 run.sessionId = await sessionRepository.getOrCreateActive('listen');
                 if (this.active !== run) {
@@ -113,26 +120,37 @@ class ListenService {
                 audioPresetId: presetId,
                 audioSource: source,
                 audioLanguage: language,
-                ...(mode === 'realtime' ? { realtimeModel: model } : {}),
+                ...(mode === 'realtime' ? { realtimeModel: model, realtimeNoiseReduction: noiseReduction } : {}),
+                ...(mode === 'realtime' && reasoningEffort ? { realtimeEffort: reasoningEffort } : {}),
             });
             if (this.active !== run) return;
             if (source !== 'mic' && process.platform !== 'win32') {
-                run.stopMonitor = startSystemAudio(data => {
+                run.monitor = startSystemAudio(data => {
                     this.receive('system', { data, id: run.id });
                 }, fail);
             }
             run.timeout = setTimeout(() => fail(new Error('Audio did not start. Check the selected devices and permissions.')), 15000);
-            this.sendToRenderer('change-listen-capture-state', { status: 'start', source, id: run.id, muted: Boolean(run.muted) });
+            this.sendToRenderer('change-listen-capture-state', { status: 'start', source, id: run.id, muted: run.muted });
         } catch (error) {
             fail(error);
         }
     }
 
-    toggleMic() {
+    async setNoiseFilter(value) {
         const run = this.active;
-        if (!run || run.source === 'system') return;
-        run.muted = !run.muted;
-        if (run.muted && run.realtime) run.realtime.queues.mic.length = 0;
+        if (!run?.realtime || !(await run.realtime.setNoiseFilter(value)) || this.active !== run) {
+            return { success: false };
+        }
+        const saved = await settings.saveSettings({ realtimeNoiseReduction: value });
+        return { success: true, saved: saved.success };
+    }
+
+    toggleInput(channel) {
+        const run = this.active;
+        if (!run || !Object.hasOwn(run.muted, channel) || (run.source !== 'both' && run.source !== channel)) return;
+        run.muted[channel] = !run.muted[channel];
+        run.realtime?.clearInput(channel);
+        if (channel === 'system') run.monitor?.clearPending();
         this.sendToRenderer('listen:muted', run.muted);
         internalBridge.emit('listen:mute', run.muted);
     }
@@ -142,10 +160,9 @@ class ListenService {
         if (!run || run.id !== id || (run.source !== 'both' && run.source !== channel)) return;
         if (typeof data !== 'string' || data.length !== 6400) return;
         try {
-            if (channel === 'mic' && run.muted) data = Buffer.alloc(4800).toString('base64');
             if (run.realtime) {
-                if (channel !== 'mic' || !run.muted || run.source === 'mic') run.realtime.push(channel, data);
-            } else await this.sttService.send(channel, data);
+                if (!run.muted[channel]) run.realtime.push(channel, data);
+            } else await this.sttService.send(channel, run.muted[channel] ? silence : data);
             if (run !== this.active || run.seen.has(channel)) return;
             run.seen.add(channel);
             if (run.seen.size === (run.source === 'both' ? 2 : 1)) {
@@ -188,7 +205,7 @@ class ListenService {
         this.active = null;
         clearTimeout(run.timeout);
         run.realtime?.close();
-        run.stopMonitor?.();
+        run.monitor?.stop();
         this.sendToRenderer('change-listen-capture-state', { status: 'stop', id: run.id });
         this.closing = this.finish(run, error).finally(() => {
             this.closing = null;
