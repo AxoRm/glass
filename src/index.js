@@ -355,7 +355,7 @@ app.on('before-quit', async (event) => {
     } finally {
         // Actually quit the app now
         console.log('[Shutdown] Exiting application...');
-        app.exit(0); // Use app.exit() instead of app.quit() to force quit
+        app.quit();
     }
 });
 

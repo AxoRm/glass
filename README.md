@@ -4,17 +4,17 @@
 
 ![Демонстрация Realtime. После отключения микрофона Glass продолжает выводить ответ на вопрос о кэше.](docs/preview.svg)
 
-[Скачать Glass 0.3.1](https://github.com/AxoRm/glass/releases/tag/v0.3.1)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
+[Скачать Glass 0.3.2](https://github.com/AxoRm/glass/releases/tag/v0.3.2)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
 
 ## Скачать
 
 | Система | Установка | Другой вариант |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Windows-x64-Portable.exe) |
-| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-macOS-x64.dmg) |
-| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.1/Glass-0.3.1-Linux-x64.AppImage) |
+| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Windows-x64-Portable.exe) |
+| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-macOS-x64.dmg) |
+| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Linux-x64.AppImage) |
 
-У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.1/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
+У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.2/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
 
 ## Как получить ответ во время разговора
 
@@ -58,6 +58,8 @@
 | Открыть Listen или остановить сессию | `Ctrl+Alt+L` | `⌘⌥L` |
 | Быстрый запрос со снимком экрана | `Ctrl+Alt+A` | `⌘⌥A` |
 | Открыть настройки | `Ctrl+Alt+S` | `⌘⌥S` |
+
+В **Settings → Controls → Tray icon** можно задать своё название и выбрать значок трея. Название видно при наведении и в меню значка. Поддерживаются PNG и JPG до 5 МБ, в Windows — также ICO и набор стандартных значков из **Windows icons**. Glass сохраняет копию изображения, поэтому исходный файл можно переместить. Изменения применяются сразу и сохраняются после перезапуска. **Reset tray** возвращает название Glass и исходный значок.
 
 Комбинации меняются в **Settings → Controls → Edit shortcuts**. Нажмите **Edit**, введите сочетание и сохраните. Во время сессии клавиши выбранных источников работают и при скрытой панели. В трее можно вернуть панель, отключить любой источник или остановить прослушивание. [Запуск в трее](docs/HIDDEN-LAUNCH-RU.md).
 

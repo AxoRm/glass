@@ -39,16 +39,20 @@ let tray;
 function setupTray() {
     if (tray) return;
     const { Tray, Menu, nativeImage } = require('electron');
-    const icon = nativeImage.createFromPath(path.join(__dirname, '../ui/assets/logo.png'));
+    const appearance = require('../features/settings/traySettings');
+    const icon = nativeImage.createFromDataURL(appearance.getSettings().iconDataUrl);
     tray = new Tray(icon.resize({ width: 20, height: 20 }));
     const listen = require('../features/listen/listenService');
     let active = false;
     let source;
     let muted = {};
     const update = () => {
+        const { name } = appearance.getSettings();
         const status = [muted.mic && 'Mic off', muted.system && 'System audio off'].filter(Boolean);
-        tray.setToolTip(active ? ['Glass', 'Listen', ...status].join(' · ') : 'Glass');
+        tray.setToolTip(active ? [name, 'Listen', ...status].join(' · ') : name);
         tray.setContextMenu(Menu.buildFromTemplate([
+            { label: process.platform === 'darwin' ? name : name.replace(/&/g, '&&'), enabled: false },
+            { type: 'separator' },
             { label: 'Show Glass', click: () => shortcutsService.toggleAllWindowsVisibility(true) },
             { label: 'Hide Glass', click: () => shortcutsService.toggleAllWindowsVisibility(false) },
             { label: 'Instructions', click: openLoginPage },
@@ -66,6 +70,11 @@ function setupTray() {
         update();
     });
     internalBridge.on('listen:mute', value => { muted = value; update(); });
+    internalBridge.on('tray:appearance-changed', () => {
+        const image = nativeImage.createFromDataURL(appearance.getSettings().iconDataUrl);
+        tray.setImage(image.resize({ width: 20, height: 20 }));
+        update();
+    });
     update();
     tray.on('click', () => shortcutsService.toggleAllWindowsVisibility());
 }
@@ -396,6 +405,8 @@ function createFeatureWindows(header, namesToCreate) {
         show: false,
         frame: false,
         transparent: true,
+        backgroundColor: '#00000000',
+        thickFrame: false,
         vibrancy: false,
         hasShadow: false,
         skipTaskbar: true,
@@ -616,6 +627,8 @@ function createWindows() {
         y: initialY,
         frame: false,
         transparent: true,
+        backgroundColor: '#00000000',
+        thickFrame: false,
         vibrancy: false,
         hasShadow: false,
         alwaysOnTop: true,

@@ -36,8 +36,21 @@ async function launch(dev = false, reuseProfile) {
     return { app, profile, errors, output };
 }
 
+async function close(app) {
+    const pid = await app.evaluate(() => process.pid);
+    await app.evaluate(({ app }) => { setImmediate(() => app.quit()); });
+    for (let attempt = 0; attempt < 150; attempt++) {
+        try { process.kill(pid, 0); } catch (error) {
+            if (error.code === 'ESRCH') return;
+            throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('The native application did not exit after closing.');
+}
+
 async function check() {
-    const { app, profile, errors, output } = await launch(process.argv.includes('--dev'));
+    let { app, profile, errors, output } = await launch(process.argv.includes('--dev'));
     try {
         const header = await app.firstWindow({ timeout: 30000 });
         await header.getByRole('button', { name: 'Connect a model' }).waitFor({ timeout: 15000 });
@@ -72,18 +85,74 @@ async function check() {
         assert.ok(!(await request('GET')).some(p => p.id === id));
         await header.getByRole('button', { name: 'Connect a model' }).click();
         await header.getByLabel('API key').waitFor();
+        const tray = await app.evaluate(async ({ app, dialog, nativeImage }) => {
+            const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+            const settings = req('./src/features/settings/traySettings');
+            const fs = req('node:fs');
+            const path = req('node:path');
+            const original = dialog.showOpenDialog;
+            const file = path.join(app.getPath('userData'), 'tray-fixture.png');
+            try {
+                const initial = settings.getSettings();
+                settings.setName('My notes & questions');
+                const name = settings.getSettings().name;
+                dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+                const canceled = await settings.chooseIcon();
+                const unchanged = settings.getSettings().iconDataUrl === initial.iconDataUrl;
+                fs.writeFileSync(file, nativeImage.createFromPath(path.join(app.getAppPath(), 'src/ui/assets/logo.png')).toPNG());
+                dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+                const chosen = await settings.chooseIcon();
+                const saved = settings.getSettings();
+                fs.unlinkSync(file);
+                const retained = settings.getSettings().iconDataUrl === saved.iconDataUrl;
+                const size = nativeImage.createFromDataURL(saved.iconDataUrl).getSize();
+                if (process.platform === 'win32') {
+                    const system = await settings.getSystemIcons();
+                    if (!system.success || system.icons.length !== 8) throw new Error('Windows icons did not load');
+                    const selected = await settings.setSystemIcon('3');
+                    const current = settings.getSettings();
+                    if (!selected.success || current.systemIconId !== '3' || current.name !== name || !current.customIcon) {
+                        throw new Error('Windows icon was not saved');
+                    }
+                }
+                settings.reset();
+                return { name, canceled: canceled.canceled, unchanged, chosen: chosen.success, retained, size,
+                    reset: settings.getSettings().name === 'Glass' && !settings.getSettings().customIcon };
+            } finally {
+                dialog.showOpenDialog = original;
+                settings.reset();
+            }
+        });
+        assert.deepEqual(tray, { name: 'My notes & questions', canceled: true, unchanged: true, chosen: true,
+            retained: true, size: { width: 64, height: 64 }, reset: true });
         assert.deepEqual(errors, []);
-        console.log('Passed launch, setup, website, instruction lifecycle on', process.platform, process.arch);
+        if (process.platform === 'win32') {
+            await app.evaluate(({ app, safeStorage }) => {
+                const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+                req('node:fs').writeFileSync(req('node:path').join(app.getPath('userData'), 'storage-check.bin'), safeStorage.encryptString('package-check'));
+            });
+            await close(app);
+            ({ app, errors, output } = await launch(process.argv.includes('--dev'), profile));
+            const restartedHeader = await app.firstWindow();
+            await restartedHeader.getByRole('button', { name: 'Connect a model', exact: false }).waitFor();
+            const restored = await app.evaluate(({ app, safeStorage }) => {
+                const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+                return safeStorage.decryptString(req('node:fs').readFileSync(req('node:path').join(app.getPath('userData'), 'storage-check.bin')));
+            });
+            assert.equal(restored, 'package-check');
+            assert.deepEqual(errors, []);
+        }
+        console.log('Passed launch, setup, website, instructions and tray settings on', process.platform, process.arch);
     } catch (e) {
         console.error(errors, output.slice(-16).join('').slice(-2400));
         throw e;
     } finally {
-        await app.close();
+        await close(app);
         fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     }
 }
 
-module.exports = { launch };
+module.exports = { launch, close };
 if (require.main === module)
     check().catch(error => {
         console.error(error);

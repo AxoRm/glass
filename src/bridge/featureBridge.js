@@ -12,6 +12,7 @@ const askService = require('../features/ask/askService');
 const listenService = require('../features/listen/listenService');
 const permissionService = require('../features/common/services/permissionService');
 const encryptionService = require('../features/common/services/encryptionService');
+const traySettings = require('../features/settings/traySettings');
 
 module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
@@ -27,6 +28,12 @@ module.exports = {
     ipcMain.handle('settings:get-ai-proxy-url', async () => await settingsService.getAiProxyUrl());
     ipcMain.handle('settings:set-ai-proxy-url', async (event, value) => await settingsService.setAiProxyUrl(value));
     ipcMain.handle('settings:get-model-settings', async () => await settingsService.getModelSettings());
+    ipcMain.handle('settings:get-tray', () => traySettings.getSettings());
+    ipcMain.handle('settings:set-tray-name', (_, name) => traySettings.setName(name));
+    ipcMain.handle('settings:choose-tray-icon', event => traySettings.chooseIcon(BrowserWindow.fromWebContents(event.sender)));
+    ipcMain.handle('settings:reset-tray', () => traySettings.reset());
+    ipcMain.handle('settings:get-system-tray-icons', () => traySettings.getSystemIcons());
+    ipcMain.handle('settings:set-system-tray-icon', (_, id) => traySettings.setSystemIcon(id));
     ipcMain.handle('settings:clear-api-key', async (e, { provider }) => await settingsService.clearApiKey(provider));
     ipcMain.handle('settings:set-selected-model', async (e, { type, modelId }) => await settingsService.setSelectedModel(type, modelId));    
 
