@@ -1,6 +1,7 @@
 import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
 import { connectOllama } from '../app/connectOllama.js';
 import { labels, textLevels, resolveEffort } from '../../features/common/ai/reasoning.js';
+import '../GlassSelect.js';
 
 const api = window.api.settingsView;
 const panels = ['Models', 'Local', 'Providers', 'Controls'];
@@ -8,7 +9,7 @@ const panels = ['Models', 'Local', 'Providers', 'Controls'];
 export class SettingsView extends LitElement {
     static properties = {
         tab: {}, data: {}, busy: {}, notice: {}, error: {}, progress: {}, removing: {}, voice: {},
-        systemIcons: {}, systemIconsLoading: {}, systemIconsError: {},
+        systemIcons: {}, systemIconsLoading: {}, systemIconsError: {}, whisper: { state:true },
     };
 
     static styles = css`
@@ -18,23 +19,23 @@ export class SettingsView extends LitElement {
             background:#151822; border:1px solid #444854; border-radius:17px}
         header,nav,footer,.row {display:flex; align-items:center; justify-content:space-between; gap:8px}
         header {font-size:18px;font-weight:600; padding-left:3px}
-        button,select,input {font:inherit; border:1px solid #404657; background:#282d3b; color:inherit;
+        button,input {font:inherit; border:1px solid #404657; background:#282d3b; color:inherit;
             padding:7px 10px; min-height:34px; min-width:0; border-radius:9px}
-        button,select {cursor:pointer}
-        button {font-weight:550; flex-shrink:0}
+        button {cursor:pointer; font-weight:550; flex-shrink:0}
         input::placeholder {color:#b4bdce}
-        .row select,.row input:not([type=checkbox]) {flex:1; width:0}
+        .row glass-select,.row input:not([type=checkbox]) {flex:1; width:0}
         button:hover {background:#3a4050}
         button.close {padding:0 10px; font-size:19px; line-height:1; border:none; background:#292d39}
         :focus-visible {outline:2px solid #abf2da; outline-offset:1px}
         :disabled {opacity:.55;cursor:default}
-        select,input,.full {width:100%}
+        input,.full {width:100%}
         nav {padding:4px; background:#0f1119; border-radius:12px;gap:3px;flex-wrap:wrap}
         nav button {flex:1 1 max-content; border:none; color:#bdc4d2; background:none; padding-inline:5px}
         .local .row {flex-wrap:wrap; margin-bottom:10px}
         .local .check {margin:0; font-size:15px}
         .local button {max-width:100%; overflow-wrap:anywhere}
         .local label {grid-template-columns:minmax(0,1fr);margin-bottom:10px}
+        .local glass-select,.models glass-select {margin-bottom:10px; --label-weight:550}
         .local .links {display:flex;gap:6px;flex-wrap:wrap}
         .local .links button {flex:auto}
         .local .ready {color:#abf2da}
@@ -45,15 +46,13 @@ export class SettingsView extends LitElement {
         nav button[aria-pressed=true]:hover,.primary:hover {background:#c9faea}
         main {min-height:0; flex:1; overflow:auto; padding:3px; scrollbar-width:thin}
         label {display:grid; gap:6px; margin:0 0 15px; font-weight:550}
-        label input,label select {font-weight:400}
-        .models label {gap:4px; margin-bottom:10px; grid-template-columns:minmax(0,1fr)}
+        label input {font-weight:400}
+        .models glass-select {--field-gap:4px}
         .models .row {flex-wrap:wrap}
-        .models select {padding-block:6px}
         .models p {margin-bottom:0}
         .empty-models {padding-bottom:18px; border-bottom:1px solid #343946; margin-bottom:16px}
         .empty-models h2 {margin-bottom:4px}
         .empty-models p {margin:0 0 12px}
-        .models select:disabled {opacity:1;color:#bdc4d2}
         p {color:#c1cada; margin:8px 0 12px; line-height:1.55}
         .muted {font-size:12px; color:#c1cada}
         footer {border-top:1px solid #343946; padding-top:12px;flex-wrap:wrap}
@@ -169,9 +168,10 @@ export class SettingsView extends LitElement {
 
     model(label, type, models) {
         const selected = this.data.selectedModels[type];
-        return html`<label>${label}
-            <select ?disabled=${!!this.busy || !models.length} @change=${e => {
-                const modelId = e.target.value;
+        return html`<glass-select label=${label} .options=${models} .value=${selected}
+            placeholder=${models.length ? 'Select a model' : 'Add a provider first'}
+            ?disabled=${!!this.busy} @pick=${e => {
+                const modelId = e.detail;
                 this.run(async () => {
                     if (type === 'stt' && modelId.startsWith('whisper-')) {
                         const result = await api.downloadWhisperModel(modelId);
@@ -179,11 +179,7 @@ export class SettingsView extends LitElement {
                     }
                     return api.setSelectedModel({ type, modelId });
                 }, 'Model saved.');
-            }}>
-                ${!models.length || !selected ? html`<option value="" disabled selected>${models.length ? 'Select a model' : 'Add a provider first'}</option>` : ''}
-                ${models.map(m => html`<option value=${m.id} ?selected=${m.id === selected}>${m.name}</option>`)}
-            </select>
-        </label>`;
+            }}></glass-select>`;
     }
 
     get hasModels() {
@@ -211,13 +207,10 @@ export class SettingsView extends LitElement {
         const selectedEffort = resolveEffort(levels, effort);
         return html`
             ${this.model('Answers and summaries', 'llm', availableLlm)}
-            <label>Reasoning effort
-                <select id="effort" ?disabled=${!!this.busy || levels.length < 2}
-                    @change=${e => this.run(() => api.setReasoningEffort(e.target.value), 'Reasoning level saved.')}>
-                    ${levels.length ? levels.map(value => html`<option value=${value} .selected=${value === selectedEffort}>${labels[value]}</option>`)
-                        : html`<option value="">${selectedModels.llm ? 'Not available for this model' : 'Select a model first'}</option>`}
-                </select>
-            </label>
+            <glass-select label="Reasoning effort" id="effort" ?disabled=${!!this.busy || levels.length < 2}
+                .options=${levels.map(id => ({ id, name:labels[id] }))} .value=${selectedEffort}
+                placeholder=${selectedModels.llm ? 'Not available for this model' : 'Select a model first'}
+                @pick=${e => this.run(() => api.setReasoningEffort(e.detail), 'Reasoning level saved.')}></glass-select>
             ${this.model('Speech to text', 'stt', availableStt)}
         `;
     }
@@ -226,12 +219,9 @@ export class SettingsView extends LitElement {
         const { preset, presets } = this.data;
         return html`
             ${this.modelChoices()}
-            <label>Instruction for Ask
-                <select ?disabled=${!!this.busy} @change=${e => this.run(() => api.setSelectedPresetId(e.target.value))}>
-                    <option value="" ?selected=${!preset}>Default</option>
-                    ${presets.map(p => html`<option value=${p.id} ?selected=${preset === p.id}>${p.title}</option>`)}
-                </select>
-            </label>
+            <glass-select label="Instruction for Ask" .value=${preset || ''} ?disabled=${!!this.busy}
+                .options=${[{ id:'', name:'Default' }, ...presets.map(p => ({ id:p.id, name:p.title }))]}
+                @pick=${e => this.run(() => api.setSelectedPresetId(e.detail))}></glass-select>
             <div class="row"><button @click=${() => api.openPersonalizePage()}>Edit instructions ↗</button>
                 ${this.hasModels && !this.data.device?.enabled ? html`<button ?disabled=${!!this.busy} @click=${() => this.run(async () => {
                     const { updated, failed } = await api.refreshModels();
@@ -268,13 +258,10 @@ export class SettingsView extends LitElement {
             ${scanned ? html`<p class="muted">LM Studio · <span class=${d.lmstudio ? 'ready' : ''}>${d.lmstudio ? 'Running' : 'Offline'}</span>
                 &nbsp; / &nbsp; Ollama · <span class=${d.ollama ? 'ready' : ''}>${d.ollama ? 'Running' : 'Offline'}</span></p>` : ''}
             ${d.models.length ? html`
-                <label>Answers and summaries
-                    <select id="device-model" ?disabled=${blocked} title=${chosen?.name || ''}
-                        @change=${e => this.run(() => api.configureDevice({ llm:e.target.value }))}>
-                        ${!chosen ? html`<option value="" disabled selected>Choose a model</option>` : ''}
-                        ${d.models.map(m => html`<option value=${m.id} .selected=${m.id === d.llm}>${m.vision ? 'Vision' : 'Text'} · ${m.name}</option>`)}
-                    </select>
-                </label>
+                <glass-select id="device-model" label="Answers and summaries" placeholder="Choose a model"
+                    ?disabled=${blocked} .value=${d.llm}
+                    .options=${d.models.map(m => ({ id:m.id, name:(m.vision ? 'Vision' : 'Text') + ' · ' + m.name }))}
+                    @pick=${e => this.run(() => api.configureDevice({ llm:e.detail }))}></glass-select>
                 <p class="muted">${chosen?.vision ? 'Vision models can read screenshots.' : 'Choose a vision model for screenshots.'} Pick the voice answer model in Listen.</p>`
                 : scanned ? html`<h2>No local models found</h2><p>Open LM Studio or Ollama, download a model and scan again.</p>
                 <div class="links"><button @click=${() => window.api.common.openExternal('https://lmstudio.ai/download')}>LM Studio ↗</button>
@@ -282,11 +269,9 @@ export class SettingsView extends LitElement {
             ${needsCli ? html`<p>Install whisper-cli for voice input. ${window.api.platform.isMacOS
                 ? html`Run <code>brew install whisper.cpp</code> and scan again.` : html`Add it to PATH and reopen Glass.`}</p>
                 <button @click=${() => window.api.common.openExternal('https://github.com/ggml-org/whisper.cpp#quick-start')}>Whisper setup ↗</button>` : ''}
-            ${voice ? html`<label class="divider">Speech to text
-                <select id="device-speech" ?disabled=${blocked} @change=${e => this.voice = e.target.value}>
-                    ${d.speech.map(m => html`<option value=${m.id} .selected=${m.id === voice.id}>${m.name} · ${m.installed ? 'Installed' : m.size}</option>`)}
-                </select>
-            </label>
+            ${voice ? html`<glass-select class="divider" id="device-speech" label="Speech to text"
+                ?disabled=${blocked} .value=${voice.id} @pick=${e => this.voice = e.detail}
+                .options=${d.speech.map(m => ({ id:m.id, name:m.name + ' · ' + (m.installed ? 'Installed' : m.size) }))}></glass-select>
             ${voice.id === d.stt && voice.installed && d.cli ? html`<p class="ready">Ready for Listen</p>`
                 : html`<button class="full primary" ?disabled=${blocked || needsCli}
                     @click=${() => this.run(() => api.downloadDevice(voice.id), 'Whisper is ready.', 'Setting up Whisper…')}>
@@ -314,13 +299,15 @@ export class SettingsView extends LitElement {
             ${Object.entries(config).filter(([id]) => id !== 'openai-glass').map(([id, provider]) => {
                 const saved = connected.includes(id);
                 const local = id === 'ollama' || id === 'whisper';
+                const whisper = id === 'whisper' && (provider.sttModels.find(m => m.id === this.whisper) || provider.sttModels[0]);
                 return html`<details><summary>${provider.name}<span>${saved ? 'Connected' : local ? 'Local' : 'Add key'}</span></summary>
                     ${id === 'openai' ? html`<p>Use your API key for Ask, Realtime and transcription.</p>` : ''}
                     ${id === 'ollama' ? html`<p>Start Ollama first. Glass downloads missing models.</p>` : ''}
                     <form class="row" @submit=${e => {
                         e.preventDefault();
                         const input = e.target.elements.credential;
-                        const value = input.value.trim();
+                        const value = id === 'whisper' ? whisper?.id : input.value.trim();
+                        if (!value) return;
                         this.run(async () => {
                             if (id === 'ollama') await connectOllama(value, text => this.busy = text);
                             else {
@@ -335,12 +322,12 @@ export class SettingsView extends LitElement {
                             input.value = '';
                         }, provider.name + ' connected.', local ? 'Loading model…' : 'Checking key…');
                     }}>
-                        ${id === 'whisper' ? html`<select name="credential" aria-label="Whisper model">
-                            ${provider.sttModels.map(m => html`<option value=${m.id}>${m.name}</option>`)}
-                        </select>` : html`<input name="credential" required type=${local ? 'text' : 'password'}
+                        ${id === 'whisper' ? html`<glass-select aria-label="Whisper model" .options=${provider.sttModels}
+                            .value=${whisper?.id} ?disabled=${!!this.busy} @pick=${e => this.whisper = e.detail}></glass-select>`
+                            : html`<input name="credential" required type=${local ? 'text' : 'password'}
                             autocomplete="off" spellcheck="false" aria-label=${provider.name + (local ? ' model' : ' API key')}
                             placeholder=${local ? 'e.g. llama3.2:3b' : saved ? 'New API key' : 'API key'}>`}
-                        <button class="primary" ?disabled=${!!this.busy}>${local ? 'Load' : saved ? 'Replace' : 'Connect'}</button>
+                        <button class="primary" ?disabled=${!!this.busy || (id === 'whisper' && !whisper)}>${local ? 'Load' : saved ? 'Replace' : 'Connect'}</button>
                     </form>
                     ${saved ? html`<div class="row">
                         <button class="danger" ?disabled=${!!this.busy} @click=${() => {

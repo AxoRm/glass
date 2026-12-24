@@ -7,6 +7,7 @@ export class AskView extends LitElement {
         currentQuestion: { type: String },
         needsModel: { state: true },
         voiceDraft: { type: String },
+        screenShortcut: { state: true },
         isLoading: { type: Boolean },
         copyState: { type: String },
         isHovering: { type: Boolean },
@@ -177,7 +178,7 @@ export class AskView extends LitElement {
         .ask-container {
             display: flex;
             flex-direction: column;
-            height: 100%;
+            height: 100vh;
             width: 100%;
             background: rgba(0, 0, 0, 0.6);
             border-radius: 12px;
@@ -186,7 +187,7 @@ export class AskView extends LitElement {
             backdrop-filter: blur(1px);
             box-sizing: border-box;
             position: relative;
-            overflow: hidden;
+            overflow: clip;
         }
 
         .ask-container::before {
@@ -394,15 +395,17 @@ export class AskView extends LitElement {
         }
 
         .response-container {
-            flex: 1;
+            box-sizing: border-box;
+            flex: 0 1 auto;
             padding: 16px;
             padding-left: 48px;
             overflow-y: auto;
+            overscroll-behavior: contain;
+            overflow-wrap: anywhere;
             font-size: 14px;
             line-height: 1.6;
             background: transparent;
             min-height: 0;
-            max-height: 400px;
             position: relative;
         }
 
@@ -520,6 +523,7 @@ export class AskView extends LitElement {
 
         .text-input-container {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: 8px;
             padding: 12px 16px;
@@ -544,23 +548,26 @@ export class AskView extends LitElement {
         }
 
         .voice-draft {
-            max-width: 220px;
-            min-width: 90px;
+            flex: 1 0 100%;
+            min-width: 0;
+            max-height: 5em;
+            box-sizing: border-box;
             padding: 6px 10px;
-            border-radius: 999px;
+            border-radius: 10px;
             background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 255, 255, 0.12);
             color: rgba(255, 255, 255, 0.8);
             font-size: 11px;
             line-height: 1.2;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            flex-shrink: 0;
+            overflow: auto;
+            overflow-wrap: anywhere;
+            scrollbar-width: thin;
+            scrollbar-color: #687085 transparent;
         }
 
         #textInput {
-            flex: 1;
+            flex: 1 1 280px;
+            min-width: 0;
             padding: 10px 14px;
             background: rgba(0, 0, 0, 0.2);
             border-radius: 20px;
@@ -572,9 +579,7 @@ export class AskView extends LitElement {
             font-weight: 400;
         }
 
-        #textInput::placeholder {
-            color: rgba(255, 255, 255, 0.5);
-        }
+        #textInput::placeholder { color: #b4bdce; }
 
         #textInput:focus {
             outline: none;
@@ -768,10 +773,8 @@ export class AskView extends LitElement {
         }
         :host { height:100vh; font-family:'Segoe UI',system-ui,sans-serif; }
         .response-header,.text-input-container {flex-shrink:0}
-        .text-input-container input::placeholder {color:#b4bdce}
         .ask-container { background:rgba(21,24,34,.97); border-radius:16px; }
         .close-button,.reset-button { width:26px;height:26px; }
-        .response-container { flex:0 1 auto; max-height: 460px; overflow-wrap:anywhere; }
         .header-right { min-width:0; }
         button:focus-visible, input:focus-visible { outline:2px solid #abf2da; outline-offset:1px; }
         .screen { display:flex; gap:4px; align-items:center; padding:4px; font:12px system-ui; color:#d5d9e6; }
@@ -779,6 +782,7 @@ export class AskView extends LitElement {
         .text-input-container.hidden {display:none}
         .submit-btn {background:#abf2da;color:#14251e; min-height:32px;}
         .submit-btn .btn-label,.submit-btn .btn-icon {color:inherit}
+        .submit-btn .btn-icon {background:#15292114}
         @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
     `;
 
@@ -840,6 +844,12 @@ export class AskView extends LitElement {
         };
 
         if (window.api) {
+            const updateShortcut = (_event, keys) => { this.screenShortcut = keys.nextStep || ''; };
+            this.handleShortcuts = updateShortcut;
+            window.api.settingsView.onShortcutsUpdated(updateShortcut);
+            window.api.settingsView.getCurrentShortcuts().then(keys => {
+                if (this.handleShortcuts === updateShortcut && this.screenShortcut === undefined) updateShortcut(null, keys);
+            }).catch(() => {});
             this.handleShowTextInput = () => {
                 console.log('Show text input signal received');
                 if (!this.showTextInput) {
@@ -912,6 +922,9 @@ export class AskView extends LitElement {
         Object.values(this.lineCopyTimeouts || {}).forEach(timeout => clearTimeout(timeout));
 
         if (window.api) {
+            window.api.settingsView.removeOnShortcutsUpdated(this.handleShortcuts);
+            this.handleShortcuts = undefined;
+            this.screenShortcut = undefined;
             if (this.handleAskStateUpdate) window.api.askView.removeOnAskStateUpdate(this.handleAskStateUpdate);
             if (this.handleShowTextInput) window.api.askView.removeOnShowTextInput(this.handleShowTextInput);
             if (this.handleScrollUp) window.api.askView.removeOnScrollResponseUp(this.handleScrollUp);
@@ -1031,7 +1044,7 @@ export class AskView extends LitElement {
         requestAnimationFrame(() => {
             const textInput = this.shadowRoot?.getElementById('textInput');
             if (textInput) {
-                textInput.focus();
+                    textInput.focus({ preventScroll: true });
             }
         });
     }
@@ -1113,6 +1126,7 @@ export class AskView extends LitElement {
         
         // Set streaming markdown parser
         this.renderStreamingMarkdown(responseContainer);
+        if (this.followResponse) responseContainer.scrollTop = responseContainer.scrollHeight;
 
         // After updating content, recalculate window height
         this.adjustWindowHeightThrottled();
@@ -1162,9 +1176,6 @@ export class AskView extends LitElement {
                 });
             }
 
-            // 스크롤을 맨 아래로
-            responseContainer.scrollTop = responseContainer.scrollHeight;
-            
         } catch (error) {
             console.error('Error rendering streaming markdown:', error);
             // 에러 발생 시 기본 텍스트 렌더링으로 폴백
@@ -1187,7 +1198,7 @@ export class AskView extends LitElement {
                         'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'a', 'img', 'table', 'thead',
                         'tbody', 'tr', 'th', 'td', 'hr', 'sup', 'sub', 'del', 'ins',
                     ],
-                    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'class', 'id', 'target', 'rel'],
+                    ALLOWED_ATTR: ['href', 'src', 'alt', 'class', 'id', 'target', 'rel'],
                 });
 
                 responseContainer.innerHTML = cleanHtml;
@@ -1392,6 +1403,11 @@ export class AskView extends LitElement {
         }
     }
 
+    willUpdate() {
+        const box = this.smdContainer;
+        this.followResponse = !box || box.scrollHeight - box.clientHeight - box.scrollTop <= 2;
+    }
+
     updated(changedProperties) {
         super.updated(changedProperties);
     
@@ -1400,7 +1416,7 @@ export class AskView extends LitElement {
             this.renderContent();
         }
     
-        if (changedProperties.has('showTextInput') || changedProperties.has('isLoading') || changedProperties.has('currentResponse')) {
+        if (changedProperties.has('showTextInput') || changedProperties.has('isLoading') || changedProperties.has('currentResponse') || changedProperties.has('voiceDraft')) {
             this.adjustWindowHeightThrottled();
         }
     
@@ -1459,7 +1475,7 @@ export class AskView extends LitElement {
                                     <path d="M20 6L9 17l-5-5" />
                                 </svg>
                             </button>
-                            <button class="reset-button" title="Reset context" @click=${this.handleResetContext}>
+                            <button class="reset-button" aria-label="Reset context" @click=${this.handleResetContext}>
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                                     <path d="M21 3v6h-6" />
@@ -1482,16 +1498,18 @@ export class AskView extends LitElement {
 
                 <!-- Text Input Container -->
                 <div class="text-input-container ${!hasResponse ? 'no-response' : ''} ${!this.showTextInput ? 'hidden' : ''}">
-                    ${this.voiceDraft ? html`<div class="voice-draft" title=${this.voiceDraft}>Voice: ${this.voiceDraft}</div>` : ''}
+                    ${this.voiceDraft ? html`<div class="voice-draft" tabindex="0">Voice: ${this.voiceDraft}</div>` : ''}
                     <input
                         type="text"
                         id="textInput"
-                        aria-label="Question" placeholder="Ask a question"
+                        aria-label="Question"
+                        placeholder=${this.screenShortcut ? `Ask a question (${this.screenShortcut} to read the screen)` : 'Ask a question'}
                         @keydown=${this.handleTextKeydown}
                         @focus=${this.handleInputFocus}
                     />
-                    <label class="screen" title="Include a screenshot with this question">
-                        <input type="checkbox" .checked=${this.includeScreen} @change=${e => { this.includeScreen = e.target.checked; }}>
+                    <label class="screen">
+                        <input type="checkbox" aria-description="Include a screenshot with this question"
+                            .checked=${this.includeScreen} @change=${e => { this.includeScreen = e.target.checked; }}>
                         Screen
                     </label>
                     <button

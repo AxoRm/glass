@@ -162,6 +162,36 @@ test('Whisper receives 16 kHz PCM and ends a phrase after 600 ms of silence', ()
     return session.close();
 });
 
+test('Whisper groups speech across short pauses and long recordings until 1.2 seconds of silence', async () => {
+    const session = new WhisperSTTSession('whisper-tiny', {}, { silenceDurationMs: 1200, joinLongTurns: true });
+    const quiet = Buffer.alloc(4800);
+    const voice = Buffer.alloc(4800, 3);
+    const starts = [], results = [], chunks = ['What is the difference', 'between a join and a union?'];
+    session.on('speech', id => starts.push(id));
+    session.on('transcription', value => results.push(value));
+    session.transcribe = async () => chunks.shift();
+    session.sendRealtimeInput(voice);
+    for (let i = 0; i < 11; i++) session.sendRealtimeInput(quiet);
+    assert.equal(session.pending, 0);
+    for (let i = 0; i < 236; i++) session.sendRealtimeInput(voice);
+    for (let i = 0; i < 11; i++) session.sendRealtimeInput(quiet);
+    await session.work;
+    assert.equal(chunks.length, 1);
+    assert.deepEqual(results, []);
+    session.sendRealtimeInput(quiet);
+    await session.work;
+    assert.equal(starts.length, 1);
+    assert.deepEqual(results, [{ id: starts[0], text: 'What is the difference between a join and a union?' }]);
+    chunks.push('One full question?', 'Unexpected transcription of silence');
+    for (let i = 0; i < 240; i++) session.sendRealtimeInput(voice);
+    for (let i = 0; i < 12; i++) session.sendRealtimeInput(quiet);
+    await session.work;
+    assert.equal(starts.length, 2);
+    assert.deepEqual(results[1], { id: starts[1], text: 'One full question?' });
+    assert.equal(chunks.length, 1);
+    await session.close();
+});
+
 test('on-device routing refuses remote LM Link models and external providers', async () => {
     const base = { type: 'llm', modelKey: 'example', vision: true };
     const models = localStudioModels([{ ...base, deviceIdentifier: 'remote' }, base,

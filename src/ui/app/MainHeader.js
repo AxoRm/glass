@@ -226,7 +226,7 @@ export class MainHeader extends LitElement {
 
         return html`
             <div class="header">
-                <span class="grip" title="Drag to move" @mousedown=${this.handleMouseDown}></span>
+                <span class="grip" role="img" aria-label="Drag to move" @mousedown=${this.handleMouseDown}></span>
                 <button 
                     class="listen-button ${Object.keys(buttonClasses).filter(k => buttonClasses[k]).join(' ')}"
                     @click=${this._handleListenClick}
@@ -266,7 +266,7 @@ export class MainHeader extends LitElement {
                 <button class="hide" @click=${this._handleToggleAllWindowsVisibility}>
                     Hide <kbd>${this.shortcuts.toggleVisibility}</kbd>
                 </button>
-                <button class="settings-button" aria-label="Settings" title="Settings"
+                <button class="settings-button" aria-label="Settings"
                     aria-expanded=${String(this.settingsOpen)} @click=${this.showSettingsWindow}>
                     <div class="settings-icon">
                         <svg width="16" height="17" viewBox="0 0 16 17" fill="none" xmlns="http://www.w3.org/2000/svg">

@@ -49,6 +49,38 @@ async function close(app) {
     throw new Error('The native application did not exit after closing.');
 }
 
+async function checkAsk(app, header) {
+    const shortcut = await header.evaluate(async () => (await window.api.settingsView.getCurrentShortcuts()).nextStep);
+    await header.locator('.ask-action').click();
+    const ask = app.windows().find(page => page.url().includes('view=ask'));
+    await ask.getByPlaceholder('Ask a question (' + shortcut).waitFor();
+    const view = ask.locator('ask-view');
+    await view.evaluate(el => {
+        el.showTextInput = false;
+        el.isStreaming = true;
+        el.currentResponse = 'A paragraph with **text** and `code`.\n\n'.repeat(60);
+    });
+    await ask.waitForFunction(() => innerHeight > 350);
+    await view.evaluate(el => {
+        el.shadowRoot.getElementById('responseContainer').scrollTop = 90;
+        el.currentResponse += 'Last paragraph.\n';
+        el.isStreaming = false;
+        el.showTextInput = true;
+    });
+    await ask.getByLabel('Question', { exact:true }).waitFor();
+    await view.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const bounds = await view.evaluate(el => {
+        const root = el.shadowRoot;
+        return {
+            top: root.querySelector('.response-header').getBoundingClientRect().top,
+            bottom: innerHeight - root.querySelector('.submit-btn').getBoundingClientRect().bottom,
+            position: root.getElementById('responseContainer').scrollTop,
+        };
+    });
+    assert.ok(bounds.top >= -1 && bounds.bottom >= -1 && Math.abs(bounds.position - 90) < 2, JSON.stringify(bounds));
+    await ask.getByRole('button', { name: 'Close answer' }).click();
+}
+
 async function check() {
     let { app, profile, errors, output } = await launch(process.argv.includes('--dev'));
     try {
@@ -86,6 +118,22 @@ async function check() {
         await header.getByRole('button', { name: 'Skip for now' }).waitFor();
         await header.getByRole('button', { name: 'Connect a model' }).click();
         await header.getByLabel('API key').fill('unsaved-example');
+        const provider = header.getByRole('combobox', { name: 'Provider' });
+        const options = header.getByRole('listbox', { name: 'Provider' });
+        await provider.click();
+        await options.waitFor();
+        assert.ok(await options.evaluate(list => list.matches(':popover-open') && list.getRootNode().host.localName === 'glass-select'));
+        await header.keyboard.press('Escape');
+        await options.waitFor({ state: 'hidden' });
+        assert.equal(await header.getByLabel('API key').inputValue(), 'unsaved-example');
+        await provider.click();
+        await options.getByRole('option', { name: 'Ollama', exact: true }).click();
+        assert.equal(await header.getByLabel('Ollama model').inputValue(), '');
+        await provider.press('Enter');
+        await options.waitFor();
+        await header.keyboard.press('Home');
+        await header.keyboard.press('Enter');
+        await header.getByLabel('API key').fill('unsaved-example');
         await header.getByRole('button', { name: 'Skip for now' }).click();
         await header.getByRole('button', { name: 'Settings', expanded: true }).waitFor({ timeout: 15000 });
         const settingsOpen = await app.evaluate(({ BrowserWindow }) =>
@@ -95,6 +143,7 @@ async function check() {
         const modelState = await header.evaluate(() => window.api.settingsView.getModelSettings());
         assert.deepEqual(modelState.data.connected, []);
         assert.deepEqual(modelState.data.selectedModels, { llm: null, stt: null });
+        await checkAsk(app, header);
         const tray = await app.evaluate(async ({ app, dialog, nativeImage }) => {
             const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
             const settings = req('./src/features/settings/traySettings');

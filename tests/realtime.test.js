@@ -90,6 +90,58 @@ test('Realtime config separates reasoning, noise filtering and speech transcript
     assert.equal(stt.audio.input.noise_reduction, undefined);
 });
 
+test('only question presets use low-eagerness semantic detection and require an answer marker', () => {
+    for (const options of [{}, { instructions: 'Live answers', questionsOnly: true }]) {
+        const config = sessionConfig({ model: 'gpt-realtime', manualResponses: true, ...options });
+        assert.deepEqual(config.audio.input.turn_detection, {
+            type: 'semantic_vad', eagerness: 'low', interrupt_response: false, create_response: false,
+        });
+        assert.match(config.instructions, /\[ANSWER\]/);
+        assert.doesNotMatch(config.instructions, /immediately/);
+    }
+    for (const options of [{ instructions: 'Comment on statements' }, { transcribe: true }]) {
+        const config = sessionConfig({ model: 'gpt-realtime', ...options });
+        assert.equal(config.audio.input.turn_detection.type, 'server_vad');
+        assert.equal(config.audio.input.turn_detection.silence_duration_ms, 600);
+        assert.doesNotMatch(config.instructions || '', /\[ANSWER\]/);
+    }
+});
+
+test('question mode hides chatter and markers, then finishes a streamed answer as speech resumes', async t => {
+    const updates = [], working = [];
+    const session = new RealtimeSession(x => updates.push(x), assert.fail, assert.fail, x => working.push(x));
+    t.after(() => session.close());
+    const ready = session.start({ model: 'gpt-realtime' }, Socket);
+    const socket = Socket.client;
+    socket.emit('open');
+    socket.receive({ type: 'session.updated' });
+    await ready;
+    for (const [id, pieces] of [
+        ['a', ['  [Sk', 'ip]', ' not a question']],
+        ['b', ['Hello!']],
+        ['c', ['[AN', 'SWER]', ' First', ' answer.']],
+    ]) {
+        socket.receive({ type: 'input_audio_buffer.speech_started', item_id: id });
+        socket.receive({ type: 'input_audio_buffer.committed', item_id: id });
+        socket.receive({ type: 'response.created', response: { id } });
+        for (const delta of pieces) {
+            socket.receive({ type: 'response.output_text.delta', response_id: id, delta });
+            if (delta === ' First') socket.receive({ type: 'input_audio_buffer.speech_started', item_id: 'd' });
+        }
+        socket.receive({ type: 'response.done', response: { id, status: 'completed' } });
+        await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.deepEqual(updates.map(x => x.text), ['First', 'First answer.', 'First answer.']);
+    assert.deepEqual(updates.at(-1), { id: 'c', done: true, text: 'First answer.' });
+    assert.deepEqual(working.filter(Boolean), []);
+    for (let i = 0; i < 13; i++) session.tick();
+    assert.equal(socket.frames.filter(x => x.type === 'input_audio_buffer.append').length, 13);
+    socket.receive({ type: 'input_audio_buffer.speech_stopped', item_id: 'd' });
+    const count = socket.frames.length;
+    session.tick();
+    assert.equal(socket.frames.length, count);
+});
+
 test('clearing either input drops queued audio, finishes the speech turn and stops sending silence', () => {
     const session = new RealtimeSession();
     const sent = [];
@@ -146,6 +198,7 @@ test('suppresses unneeded comments and completes an answer over subsequent speec
     const session = new RealtimeSession(answer => updates.push(answer), assert.fail);
     for (const [id, parts] of [
         ['a', ['[S', 'KIP]']],
+        ['skip', [' [sk', 'ip]', '.']],
         ['b', ['Yes', ', it works.']],
     ]) {
         session.handle({ type: 'response.created', response: { id } });

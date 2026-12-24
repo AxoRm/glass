@@ -4,6 +4,18 @@ const { QuestionQueue } = require('./questionQueue');
 const bytesPerChunk = 4800;
 const chunkDurationMs = 100;
 const silence = Buffer.alloc(bytesPerChunk).toString('base64');
+const questionPauseMs = 1200;
+const semanticTimeoutMs = 8000;
+
+function visibleText(text, questionsOnly) {
+    if (questionsOnly) {
+        const answer = text.match(/^\s*\[ANSWER\]\s*/i);
+        if (!answer) return '';
+        text = text.slice(answer[0].length);
+    }
+    const value = text.trim().toUpperCase();
+    return '[SKIP]'.startsWith(value) || value.startsWith('[SKIP]') ? '' : text;
+}
 
 function mix(mic, system) {
     if (!mic || !system) return mic || system;
@@ -26,19 +38,23 @@ class RealtimeSession {
         this.text = '';
         this.responseId = null;
         this.silenceTicks = 0;
+        this.pauseMs = silenceDurationMs;
     }
 
     async start(options, Socket) {
         this.local = options.local;
+        this.questionsOnly = options.questionsOnly ?? !options.instructions;
+        if (this.local && this.questionsOnly) this.pauseMs = questionPauseMs;
         this.vision = options.local ? !!options.vision : supportsScreen(options.model);
         if (this.local || this.vision) {
             this.questions = new QuestionQueue(async (turn, image) => {
-                this.working(image ? 'Reading screenshot…' : 'Preparing answer…');
+                const showProgress = image || !this.questionsOnly;
+                if (showProgress) this.working(image ? 'Reading screenshot…' : 'Preparing answer…');
                 try {
                     if (this.local) await this.answerLocal(turn, image, options);
                     else await this.answerCloud(turn, image);
                 } finally {
-                    this.working('');
+                    if (showProgress) this.working('');
                 }
             }, this.notice);
         }
@@ -47,6 +63,8 @@ class RealtimeSession {
             this.connection = await new WhisperProvider().createSTT({
                 model: options.speechModel,
                 language: options.language,
+                silenceDurationMs: this.pauseMs,
+                joinLongTurns: this.questionsOnly,
                 callbacks: {
                     onspeech: id => this.questions.begin(id),
                     onmessage: ({ id, text }) => this.questions.commit(id, text),
@@ -85,7 +103,8 @@ class RealtimeSession {
 
     async answerLocal(turn, image, options) {
         const { answer } = require('../common/ai/providers/device');
-        const content = [{ type: 'text', text: turn.text || 'Explain the screenshot.' }];
+        const question = turn.text || 'Explain the screenshot.';
+        const content = [{ type: 'text', text: this.questionsOnly ? 'Transcript: ' + question : question }];
         if (image) content.push({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } });
         const messages = [
             { role: 'system', content: sessionConfig(options).instructions },
@@ -102,13 +121,14 @@ class RealtimeSession {
         signal.throwIfAborted();
         if (!text.trim()) throw new Error('No text returned. Try a faster model or a shorter instruction.');
         this.publish(text.trim(), true);
-        if (!image && text.trim() && text.trim() !== '[SKIP]') {
-            this.history = [{ role: 'user', content: turn.text.slice(-800) }, { role: 'assistant', content: text.slice(0, 1200) }];
+        if (!image && visibleText(text, this.questionsOnly)) {
+            this.history = [{ role: 'user', content: content[0].text.slice(-800) }, { role: 'assistant', content: text.slice(0, 1200) }];
         }
     }
 
     publish(text, done) {
-        if (!text.trim() || '[SKIP]'.startsWith(text.trim())) return;
+        text = visibleText(text, this.questionsOnly);
+        if (!text) return;
         const turn = this.questions?.current;
         if (!done && turn?.refining) return;
         if (turn && !turn.writing) {
@@ -138,7 +158,7 @@ class RealtimeSession {
     tick() {
         const audio = mix(this.queues.mic.shift(), this.queues.system.shift());
         if (audio) {
-            this.silenceTicks = Math.ceil(silenceDurationMs / chunkDurationMs) + 1;
+            this.silenceTicks = Math.ceil(this.pauseMs / chunkDurationMs) + 1;
             this.connection.sendRealtimeInput(audio.toString('base64'));
         } else if (this.silenceTicks > 0) {
             this.silenceTicks--;
@@ -148,8 +168,19 @@ class RealtimeSession {
 
     handle(event) {
         if (this.controller.signal.aborted) return;
-        if (event.type === 'input_audio_buffer.speech_started') return this.questions?.begin(event.item_id);
-        if (event.type === 'input_audio_buffer.committed') return this.questions?.commit(event.item_id);
+        if (event.type === 'input_audio_buffer.speech_started') {
+            if (this.questionsOnly) {
+                this.pauseMs = semanticTimeoutMs;
+                this.silenceTicks = Math.ceil(this.pauseMs / chunkDurationMs) + 1;
+            }
+            return this.questions?.begin(event.item_id);
+        }
+        if (event.type === 'input_audio_buffer.committed' || event.type === 'input_audio_buffer.speech_stopped') {
+            this.pauseMs = silenceDurationMs;
+            this.silenceTicks = 0;
+            if (event.type === 'input_audio_buffer.committed') this.questions?.commit(event.item_id);
+            return;
+        }
         if (event.type === 'response.rejected') return this.finishCloud(new Error('OpenAI could not answer this question. Try again.'));
         if (event.type === 'response.created') {
             this.responseId = event.response.id;

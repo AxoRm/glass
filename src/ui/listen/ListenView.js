@@ -2,6 +2,7 @@ import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
 import './stt/SttView.js';
 import './summary/SummaryView.js';
 import { labels, realtimeLevels, resolveEffort } from '../../features/common/ai/reasoning.js';
+import { choices } from '../GlassSelect.js';
 
 const api = window.api.listenView;
 const sources = { both: 'Microphone + system audio', mic: 'Microphone', system: 'System audio' };
@@ -22,21 +23,20 @@ export class ListenView extends LitElement {
         * {box-sizing:border-box}
         section {height:100vh; display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:18px;
             background:rgba(21,24,34,.97); border:1px solid #444854; overflow:auto; scrollbar-width:thin}
+        section {container-type:inline-size}
         section.setup {gap:8px}
         section.setup > * {flex-shrink:0}
         header,footer,.row {display:flex; align-items:center; justify-content:space-between; gap:10px;}
         header {font-size:17px;font-weight:600;flex-wrap:wrap}
-        button,select {font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; background:#2c303e;
+        button {font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; background:#2c303e;
             color:inherit; border:1px solid #484e60; cursor:pointer;}
-        select {width:100%; min-width:0;}
         button:hover {background:#3a4150}
         button[aria-pressed=true],.start {background:#abf2da;color:#152921;border-color:#abf2da;font-weight:600}
-        button:focus-visible,select:focus-visible {outline:2px solid #a2dcff;outline-offset:2px}
+        button:focus-visible {outline:2px solid #a2dcff;outline-offset:2px}
         button:disabled {opacity:.55;cursor:default}
         .modes {display:grid;grid-template-columns:1fr 1fr;gap:6px}
         .fields {display:grid;gap:6px}
-        label {display:grid;grid-template-columns:116px minmax(0,1fr);align-items:center;font-size:13px;color:#d9dce6}
-        select:disabled {color:#c0c6d6;cursor:default;opacity:1}
+        glass-select {--field-columns:110px minmax(0,1fr);color:#d9dce6}
         .inputs {display:flex;flex-wrap:wrap;gap:7px;align-items:stretch}
         .inputs button {flex:1 1 98px;padding:7px 6px}
         .inputs .system {flex-basis:145px}
@@ -45,7 +45,7 @@ export class ListenView extends LitElement {
         .inputs .muted kbd {color:#ffd9e1}
         .actions {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
         .actions p {font-size:12px;overflow-wrap:anywhere}
-        @media (max-width:380px) {label {grid-template-columns:1fr;gap:3px}}
+        @container (max-width:350px) {glass-select {--field-columns:minmax(0,1fr);--field-gap:3px}}
         .error,.stop {color:#ffb6ba}
         .muted {background:#613648;color:white;border-color:#9c4e6a}
         p {margin:0;color:#c0c6d6;font-size:13px}
@@ -183,9 +183,7 @@ export class ListenView extends LitElement {
         } catch { this.error = 'Cannot copy to clipboard.'; }
     }
 
-    async changeFilter(event) {
-        const select = event.target;
-        const value = select.value;
+    async changeFilter({ detail:value }) {
         if (this.phase === 'setup') {
             this.noiseReduction = value;
             return;
@@ -200,7 +198,6 @@ export class ListenView extends LitElement {
             if (!result.saved) this.filterError = 'Filter applied for this session only.';
         } catch {
             if (this.updatingFilter !== request) return;
-            select.value = this.noiseReduction;
             this.filterError = 'Filter change not confirmed. Try again.';
         } finally {
             if (this.updatingFilter === request) this.updatingFilter = null;
@@ -208,11 +205,10 @@ export class ListenView extends LitElement {
     }
 
     renderFilter() {
-        return html`<label>${this.updatingFilter ? 'Applying…' : 'Noise filter'}
-            <select id="noise" aria-label="Noise filter" ?disabled=${!!this.updatingFilter} @change=${this.changeFilter}>
-                ${Object.entries(filters).map(([id,name]) => html`<option value=${id} .selected=${id === this.noiseReduction}>${name}</option>`)}
-            </select>
-        </label>${this.filterError ? html`<p class="error" role="alert">${this.filterError}</p>` : ''}`;
+        return html`<glass-select id="noise" label=${this.updatingFilter ? 'Applying…' : 'Noise filter'}
+            .options=${choices(filters)} .value=${this.noiseReduction} ?disabled=${!!this.updatingFilter}
+            @pick=${this.changeFilter}></glass-select>
+            ${this.filterError ? html`<p class="error" role="alert">${this.filterError}</p>` : ''}`;
     }
 
     renderSetup() {
@@ -230,30 +226,26 @@ export class ListenView extends LitElement {
                 <button aria-pressed=${String(!live)} @click=${() => this.mode = 'transcript'}>Transcript</button>
             </div>
             <div class="fields">
-                ${live ? html`<label>${local ? 'Local model' : 'Model'}<select id="model" ?disabled=${!realtime.length} @change=${e => this.model = e.target.value}>
-                    ${!realtime.length ? html`<option value="">${local ? 'No local models' : this.options.connected ? 'No Realtime models' : 'Add an OpenAI key'}</option>` : ''}
-                    ${realtime.map(m => html`<option value=${m.id} .selected=${m.id === this.model}>${m.name}</option>`)}
-                </select></label>` : ''}
+                ${live ? html`<glass-select id="model" label=${local ? 'Local model' : 'Model'}
+                    .options=${realtime} .value=${this.model} @pick=${e => this.model = e.detail}
+                    placeholder=${local ? 'No local models' : this.options.connected ? 'No Realtime models' : 'Add an OpenAI key'}></glass-select>` : ''}
                 ${live && !local ? html`
-                <label>Reasoning effort<select id="effort" ?disabled=${!levels.length} @change=${e => this.effort = e.target.value}>
-                    ${levels.length ? levels.map(value => html`<option value=${value} .selected=${value === selectedEffort}>${labels[value]}</option>`)
-                        : html`<option value="">${available ? 'Requires Realtime 2' : 'Select a model first'}</option>`}
-                </select></label>` : html`<p>Speech model · ${stt || 'None'}</p>
-                    <label>Language<select id="language" @change=${e => this.language = e.target.value}>${Object.entries(local ? {auto:'Detect language', ...languages} : languages).map(([id,name]) =>
-                        html`<option value=${id} .selected=${id === this.language}>${name}</option>`)}</select></label>`}
-                <label>Audio source<select id="source" @change=${e => this.source = e.target.value}>
-                    ${Object.entries(sources).map(([id,name]) => html`<option value=${id} ?selected=${id === this.source}>${name}</option>`)}
-                </select></label>
+                <glass-select label="Reasoning effort" id="effort" .value=${selectedEffort}
+                    .options=${levels.map(id => ({ id, name:labels[id] }))}
+                    placeholder=${available ? 'Requires Realtime 2' : 'Select a model first'}
+                    @pick=${e => this.effort = e.detail}></glass-select>` : html`<p>Speech model · ${stt || 'None'}</p>
+                    <glass-select label="Language" id="language" .value=${this.language}
+                        .options=${choices(local ? {auto:'Detect language', ...languages} : languages)}
+                        @pick=${e => this.language = e.detail}></glass-select>`}
+                <glass-select label="Audio source" id="source" .options=${choices(sources)}
+                    .value=${this.source} @pick=${e => this.source = e.detail}></glass-select>
                 ${live && !local ? this.renderFilter() : ''}
-                ${vision && displays.length > 1 ? html`<label>Screenshot<select id="display" @change=${e => this.displayId = e.target.value}>
-                    <option value="" .selected=${!this.displayId}>Primary display</option>
-                    ${displays.map(d => html`<option value=${d.id} .selected=${d.id === this.displayId}>${d.name}</option>`)}
-                </select></label>` : ''}
-                <label>Instruction<select id="preset" title=${presets.find(p => p.id === this.presetId)?.title || ''}
-                    @change=${e => this.presetId = e.target.value}>
-                    <option value="" .selected=${!this.presetId}>${live ? 'Answer questions' : 'Meeting notes'}</option>
-                    ${presets.map(p => html`<option value=${p.id} .selected=${p.id === this.presetId}>${p.title}</option>`)}
-                </select></label>
+                ${vision && displays.length > 1 ? html`<glass-select label="Screenshot" id="display"
+                    .options=${[{ id:'', name:'Primary display' }, ...displays]} .value=${this.displayId || ''}
+                    @pick=${e => this.displayId = e.detail}></glass-select>` : ''}
+                <glass-select label="Instruction" id="preset" .value=${this.presetId || ''}
+                    .options=${[{ id:'', name:live ? 'Answer questions' : 'Meeting notes' }, ...presets.map(p => ({ id:p.id, name:p.title }))]}
+                    @pick=${e => this.presetId = e.detail}></glass-select>
             </div>
             <div class="actions"><button @click=${() => window.api.settingsView.openPersonalizePage()}>Edit instructions ↗</button>
                 ${this.source !== 'system' && this.keys.toggleMicrophone ? html`<p>Mic · ${this.keys.toggleMicrophone}</p>` : ''}

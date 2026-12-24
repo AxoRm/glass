@@ -34,6 +34,8 @@ class WhisperSTTSession extends EventEmitter {
         this.work = Promise.resolve();
         this.pending = 0;
         this.mutedTicks = 0;
+        this.silenceTicks = Math.ceil((config.silenceDurationMs || 600) / 100);
+        this.joinLongTurns = !!config.joinLongTurns;
     }
 
     async initialize() {
@@ -47,12 +49,12 @@ class WhisperSTTSession extends EventEmitter {
         const frame = Buffer.isBuffer(input) ? input : Buffer.from(input, 'base64');
         if (frame.length !== 4800) return;
         const voiced = speech(frame);
-        if (!voiced && !this.frames.length) {
+        if (!voiced && !this.frames.length && !this.continuation) {
             this.preRoll.push(frame);
             if (this.preRoll.length > 2) this.preRoll.shift();
             return;
         }
-        if (!this.frames.length) {
+        if (!this.frames.length && !this.continuation) {
             this.turn = randomUUID();
             this.emit('speech', this.turn);
             this.frames = this.preRoll;
@@ -60,15 +62,27 @@ class WhisperSTTSession extends EventEmitter {
         }
         this.frames.push(frame);
         this.mutedTicks = voiced ? 0 : this.mutedTicks + 1;
-        if (this.mutedTicks >= 6 || this.frames.length >= 240) this.flush();
+        if (this.mutedTicks >= this.silenceTicks) this.flush();
+        else if (this.frames.length >= 240) this.flush(this.joinLongTurns);
     }
 
-    flush() {
+    async transcribe(pcm, id) {
+        const file = await this.service.saveAudioToTemp(pcm, id);
+        try {
+            const { stdout } = await promisify(execFile)(this.exec, [
+                '-m', this.weights, '-f', file, '-nt', '-np', '-l', this.language, '-t', '4',
+            ], { windowsHide: true, signal: this.controller.signal, timeout: 90000 });
+            return stdout.trim().replace(/^\s*[[\(](BLANK_AUDIO|INAUDIBLE|MUSIC|SOUND|NOISE)[\]\)]\s*$/i, '');
+        } finally { await this.service.cleanupTempFile(file); }
+    }
+
+    flush(continuation = false) {
         if (!this.frames.length || this.controller.signal.aborted) return this.work;
         const id = this.turn;
-        const pcm = to16k(Buffer.concat(this.frames));
+        const pcm = this.mutedTicks >= this.frames.length ? null : to16k(Buffer.concat(this.frames));
         this.frames = [];
-        this.mutedTicks = 0;
+        this.continuation = continuation;
+        if (!continuation) this.mutedTicks = 0;
         if (this.pending >= 3) {
             this.emit('error', new Error('Whisper is falling behind. Select a smaller speech model.'));
             return this.work;
@@ -76,14 +90,11 @@ class WhisperSTTSession extends EventEmitter {
         this.pending++;
         this.work = this.work.then(async () => {
             if (this.controller.signal.aborted) return;
-            const file = await this.service.saveAudioToTemp(pcm, id);
-            try {
-                const { stdout } = await promisify(execFile)(this.exec, [
-                    '-m', this.weights, '-f', file, '-nt', '-np', '-l', this.language, '-t', '4',
-                ], { windowsHide: true, signal: this.controller.signal, timeout: 90000 });
-                const text = stdout.trim().replace(/^\s*[[\(](BLANK_AUDIO|INAUDIBLE|MUSIC|SOUND|NOISE)[\]\)]\s*$/i, '');
-                if (!this.controller.signal.aborted) this.emit('transcription', { id, text });
-            } finally { await this.service.cleanupTempFile(file); }
+            const text = pcm ? await this.transcribe(pcm, id) : '';
+            if (this.controller.signal.aborted) return;
+            const phrase = [this.partial?.id === id && this.partial.text, text].filter(Boolean).join(' ');
+            this.partial = continuation ? { id, text: phrase.slice(-4000) } : null;
+            if (!continuation) this.emit('transcription', { id, text: phrase });
         }).catch(error => {
             if (!this.controller.signal.aborted) this.emit('error', error);
         }).finally(() => { this.pending--; });

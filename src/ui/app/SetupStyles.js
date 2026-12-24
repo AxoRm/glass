@@ -19,11 +19,11 @@ export const setupStyles = css`
     h1 { font-size:23px; letter-spacing:-.7px; line-height:1.2; margin:0; font-weight:600 }
     p { margin:0; color:#c1c8d6 }
     label {display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font-size:13px}
-    button,input,select { -webkit-app-region:no-drag; min-height:38px; padding:6px 12px; font:inherit;
+    glass-select { --field-height:38px }
+    button,input { -webkit-app-region:no-drag; min-height:38px; padding:6px 12px; font:inherit;
         color:inherit; border:1px solid #454c5e; background:#252936; border-radius:10px; min-width:0 }
     input::placeholder {color:#bac2ce}
-    button,select { cursor:pointer }
-    button { font-weight:600; overflow-wrap:anywhere }
+    button { cursor:pointer; font-weight:600; overflow-wrap:anywhere }
     footer button {flex:1 1 max-content; max-width:100%; text-wrap:balance}
     button:hover { background:#394052 }
     button.primary { flex-grow:3; background:#abf2da; color:#152921; border-color:transparent }

@@ -9,7 +9,7 @@ const commonSystemShortcuts = new Set([
 const displayNameMap = {
     toggleMicrophone: 'Mute or unmute mic',
     toggleSystemAudio: 'Mute or unmute system audio',
-    nextStep: 'Ask Anything',
+    nextStep: 'Ask about the screen',
     manualScreenshot: 'Attach screen in Realtime',
     toggleListen: 'Open Listen or stop audio',
     toggleSettings: 'Toggle Settings',
@@ -226,7 +226,7 @@ export class ShortcutSettingsView extends LitElement {
         }
         return html`
           <div class="container">
-            <button class="close-button" @click=${this.handleClose} title="Close">&times;</button>
+            <button class="close-button" @click=${this.handleClose} aria-label="Close">&times;</button>
             <h1 class="title">Edit Shortcuts</h1>
     
             <div class="scroll-area">

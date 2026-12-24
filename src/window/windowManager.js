@@ -33,6 +33,13 @@ let lastVisibleWindows = new Set(['header']);
 
 let currentHeaderState = 'apikey';
 const windowPool = new Map();
+
+function registerWindow(name, win) {
+    windowPool.set(name, win);
+    win.on('hide', () => {
+        if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send('window:hidden');
+    });
+}
 const shouldOpenDevTools = () => !app.isPackaged && process.env.GLASS_DEVTOOLS === '1';
 
 let tray;
@@ -458,7 +465,7 @@ function createFeatureWindows(header, namesToCreate) {
                     listen.webContents.openDevTools({ mode: 'detach' });
                 }
                 listen.webContents.on('render-process-gone', () => require('../features/listen/listenService').closeSession());
-                windowPool.set('listen', listen);
+                registerWindow('listen', listen);
                 shortcutsService.applyClickThroughStateToWindow(listen);
                 break;
             }
@@ -492,7 +499,7 @@ function createFeatureWindows(header, namesToCreate) {
                 if (shouldOpenDevTools()) {
                     ask.webContents.openDevTools({ mode: 'detach' });
                 }
-                windowPool.set('ask', ask);
+                registerWindow('ask', ask);
                 shortcutsService.applyClickThroughStateToWindow(ask);
                 break;
             }
@@ -527,7 +534,7 @@ function createFeatureWindows(header, namesToCreate) {
                         }
                     });
                 }
-                windowPool.set('settings', settings);  
+                registerWindow('settings', settings);
                 shortcutsService.applyClickThroughStateToWindow(settings);
 
                 if (shouldOpenDevTools()) {
@@ -567,7 +574,7 @@ function createFeatureWindows(header, namesToCreate) {
                     });
                 }
 
-                windowPool.set('shortcut-settings', shortcutEditor);
+                registerWindow('shortcut-settings', shortcutEditor);
                 shortcutsService.applyClickThroughStateToWindow(shortcutEditor);
                 if (shouldOpenDevTools()) {
                     shortcutEditor.webContents.openDevTools({ mode: 'detach' });
@@ -678,7 +685,7 @@ function createWindows() {
             }
         });
     }
-    windowPool.set('header', header);
+    registerWindow('header', header);
     shortcutsService.applyClickThroughStateToWindow(header);
     layoutManager = new WindowLayoutManager(windowPool);
     movementManager = new SmoothMovementManager(windowPool);

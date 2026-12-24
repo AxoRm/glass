@@ -1,6 +1,7 @@
 import { html, LitElement } from '../assets/lit-core-2.7.4.min.js';
 import { connectOllama } from './connectOllama.js';
 import { setupStyles } from './SetupStyles.js';
+import '../GlassSelect.js';
 
 const api = window.api.apiKeyHeader;
 
@@ -21,7 +22,9 @@ class ApiKeyHeader extends LitElement {
         try {
             const config = await api.getProviderConfig();
             this.choices = Object.entries(config).filter(([id, p]) =>
-                id === 'ollama' || (id !== 'openai-glass' && p.llmModels.length));
+                id === 'ollama' || (id !== 'openai-glass' && p.llmModels.length))
+                .map(([id, p]) => ({ id, name:p.name }));
+            if (!this.choices.some(item => item.id === this.provider)) this.provider = this.choices[0]?.id;
         } catch { this.error = 'Could not load providers. Reopen this step.'; }
     }
 
@@ -52,11 +55,12 @@ class ApiKeyHeader extends LitElement {
         return html`<form @submit=${this.submit}><section>
             <header>Glass <button type="button" class="quit" aria-label="Quit Glass" @click=${() => window.api.common.quitApplication()}>×</button></header>
             <h1>Connect a model</h1>
-            <label>Provider<select ?disabled=${disabled} @change=${e => {
+            <glass-select label="Provider" .options=${this.choices} .value=${this.provider}
+                ?disabled=${disabled} @pick=${e => {
                 this.shadowRoot.querySelector('input').value = '';
-                this.provider = e.target.value;
+                this.provider = e.detail;
                 this.error = '';
-            }}>${this.choices.map(([id, p]) => html`<option value=${id}>${p.name}</option>`)}</select></label>
+            }}></glass-select>
             <label>${local ? 'Ollama model' : 'API key'}
                 <input required ?disabled=${disabled} type=${local ? 'text' : 'password'} autocomplete="off" spellcheck="false"
                     placeholder=${local ? 'e.g. llama3.2:3b' : 'Paste your key here'}>

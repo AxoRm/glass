@@ -117,6 +117,7 @@ class ListenService {
                 reasoningEffort = resolveEffort(realtimeLevels(model), reasoningEffort ?? options.reasoningEffort, 'low');
                 noiseReduction = noiseFilter(noiseReduction ?? options.noiseReduction);
                 await run.realtime.start({ model, apiKey: key?.api_key, instructions, proxy, reasoningEffort, noiseReduction,
+                    questionsOnly: !presetId || presetId === 'live-answers',
                     local, language, vision: choice.vision, speechModel: options.stt });
                 if (this.active !== run) return;
                 if (run.realtime.vision) {

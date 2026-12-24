@@ -1,6 +1,8 @@
 // src/preload.js
 const { contextBridge, ipcRenderer } = require('electron');
 
+ipcRenderer.on('window:hidden', () => window.dispatchEvent(new Event('glass-window-hidden')));
+
 contextBridge.exposeInMainWorld('api', {
   // Platform information for renderer processes
   platform: {

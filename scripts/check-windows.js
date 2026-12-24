@@ -12,6 +12,15 @@ const log = (...args) => {
     step = args.join(' ');
     console.log(step);
 };
+const combo = (page, name) => page.getByRole('combobox', { name, exact: true });
+const selected = field => field.evaluate(el => el.getRootNode().host.value);
+async function choose(field, value) {
+    await field.click();
+    const index = await field.evaluate((el, target) =>
+        el.getRootNode().host.options.findIndex(item => typeof target === 'string' ? item.id === target : item.name === target.label), value);
+    assert.ok(index >= 0, 'Option missing: ' + JSON.stringify(value));
+    await field.page().getByRole('option').nth(index).click();
+}
 async function run() {
     assert.equal(process.platform, 'win32');
     const { app, errors, output, profile } = await launch(!process.argv.includes('--package'));
@@ -55,7 +64,7 @@ async function run() {
         );
     try {
         header = await app.firstWindow({ timeout: 30000 });
-        await button(header, 'Connect a model →').waitFor();
+        await button(header, 'Connect a model').waitFor();
         await shot(header, 'welcome');
         const url = await app.evaluate(() => process.env.pickleglass_WEB_URL);
         log('startup', JSON.stringify(await vis()));
@@ -126,7 +135,7 @@ async function run() {
                 return register(key, cb);
             };
         }, 'ws://127.0.0.1:' + server.address().port);
-        await button(header, 'Connect a model →').click();
+        await button(header, 'Connect a model').click();
         await header.getByLabel('API key').waitFor();
         await shot(header, 'provider');
         await header.getByLabel('API key').fill('sk-test-synthetic');
@@ -154,10 +163,10 @@ async function run() {
         await shot(settings, 'models');
         await button(settings, 'Refresh models').click();
         await settings.getByText('Model list updated.').waitFor();
-        const answerModel = settings.getByLabel('Answers and summaries');
-        const answerEffort = settings.getByLabel('Reasoning effort');
+        const answerModel = combo(settings, 'Answers and summaries');
+        const answerEffort = combo(settings, 'Reasoning effort');
         const selectModel = async id => {
-            await answerModel.selectOption(id);
+            await choose(answerModel, id);
             await settings.getByText('Model saved.').waitFor();
             await settings.waitForFunction(id => window.api.settingsView.getSelectedModels().then(m => m.llm === id), id);
         };
@@ -171,10 +180,10 @@ async function run() {
         ]) {
             await selectModel(model);
             for (const value of levels) {
-                await answerEffort.selectOption(value);
+                await choose(answerEffort, value);
                 await settings.waitForFunction(value => window.api.settingsView.getReasoningEffort().then(v => v === value), value);
                 await settings.getByText('Reasoning level saved.').waitFor();
-                assert.equal(await answerEffort.inputValue(), value);
+                assert.equal(await selected(answerEffort), value);
                 if (model === 'gpt-5.4' || value === 'max' || value === 'minimal') await shot(settings, 'effort-' + value);
             }
         }
@@ -203,31 +212,31 @@ async function run() {
         await shot(listen, 'listen');
         await button(listen, 'Realtime').click();
         const realtimeModel = listen.getByRole('combobox', { name: 'Model', exact: true });
-        const realtimeEffort = listen.getByLabel('Reasoning effort');
-        const filter = listen.getByLabel('Noise filter');
+        const realtimeEffort = combo(listen, 'Reasoning effort');
+        const filter = combo(listen, 'Noise filter');
         for (const id of ['gpt-realtime', 'gpt-realtime-mini', 'gpt-realtime-2', 'gpt-realtime-2.1']) {
-            await realtimeModel.selectOption(id);
+            await choose(realtimeModel, id);
             assert.equal(await realtimeEffort.isEnabled(), id.startsWith('gpt-realtime-2'));
         }
         for (const effort of ['minimal', 'low', 'medium', 'xhigh', 'high']) {
-            await realtimeEffort.selectOption(effort);
-            assert.equal(await realtimeEffort.inputValue(), effort);
+            await choose(realtimeEffort, effort);
+            assert.equal(await selected(realtimeEffort), effort);
             await shot(listen, 'rt-' + effort);
         }
         for (const value of ['off', 'near_field', 'far_field']) {
-            await filter.selectOption(value);
+            await choose(filter, value);
             await shot(listen, 'filter-' + value);
         }
         for (const id of ['mic', 'system', 'both']) {
-            await listen.locator('#source').selectOption(id);
+            await choose(combo(listen, 'Audio source'), id);
             await shot(listen, 'source-' + id);
         }
         await button(listen, 'Transcript').click();
         assert.equal(await filter.count(), 0);
         await button(listen, 'Realtime').click();
-        assert.equal(await realtimeModel.inputValue(), 'gpt-realtime-2.1');
-        assert.equal(await realtimeEffort.inputValue(), 'high');
-        assert.equal(await filter.inputValue(), 'far_field');
+        assert.equal(await selected(realtimeModel), 'gpt-realtime-2.1');
+        assert.equal(await selected(realtimeEffort), 'high');
+        assert.equal(await selected(filter), 'far_field');
         log('Realtime reasoning and noise controls OK');
         if (web) {
             await web.locator('textarea').fill('Continue speaking text over interruptions. QA');
@@ -235,7 +244,7 @@ async function run() {
             await button(web, 'Save').click();
             await web.getByText('Saved').waitFor();
         }
-        await listen.locator('#preset').selectOption(web ? { label: 'My audio prompt 2' } : 'live-answers');
+        await choose(combo(listen, 'Instruction'), web ? { label: 'My audio prompt 2' } : 'live-answers');
         await listen.evaluate(() => {
             const context = (window.context = new AudioContext());
             window.qaTracks = [];
@@ -261,6 +270,7 @@ async function run() {
         assert.equal(config.audio.input.turn_detection.interrupt_response, false);
         assert.deepEqual(config.reasoning, { effort: 'high' });
         assert.deepEqual(config.audio.input.noise_reduction, { type: 'far_field' });
+        assert.equal(config.audio.input.turn_detection.type, web ? 'server_vad' : 'semantic_vad');
         assert.match(config.instructions, web ? /over interruptions. QA/ : /допиши/);
         assert.ok(frames.length > 4, frames.length + ' frames');
         log('audio started', count);
@@ -279,20 +289,20 @@ async function run() {
         log('mic and system levels', level());
         assert.ok(level().every(n => n > 500));
         send({ type: 'response.created', response: { id: 'r1' } });
-        send({ type: 'response.output_text.delta', response_id: 'r1', delta: 'Кэш хранит копию данных рядом с приложением.' });
+        send({ type: 'response.output_text.delta', response_id: 'r1', delta: (web ? '' : '[ANSWER] ') + 'Кэш хранит копию данных рядом с приложением.' });
         await listen.getByText('Кэш хранит копию данных рядом с приложением.').waitFor();
         rejectFilter = true;
-        await filter.selectOption('off');
+        await choose(filter, 'off');
         await listen.getByText('Filter change not confirmed. Try again.').waitFor();
-        assert.equal(await filter.inputValue(), 'far_field');
+        assert.equal(await selected(filter), 'far_field');
         await shot(listen, 'filter-error');
-        await filter.selectOption('off');
+        await choose(filter, 'off');
         await listen.getByText('Applying…').waitFor();
-        await listen.locator('#noise:enabled').waitFor();
+        await filter.waitFor();
         assert.equal(config.audio.input.noise_reduction, null);
-        assert.equal(await filter.inputValue(), 'off');
-        await filter.selectOption('near_field');
-        await listen.locator('#noise:enabled').waitFor();
+        assert.equal(await selected(filter), 'off');
+        await choose(filter, 'near_field');
+        await filter.waitFor();
         assert.deepEqual(config.audio.input.noise_reduction, { type: 'near_field' });
         await listen.getByText('Кэш хранит копию данных рядом с приложением.').waitFor();
         log('live filter rejection, retry and change OK');
@@ -325,6 +335,8 @@ async function run() {
         assert.deepEqual(await listen.evaluate(() => window.qaTracks.map(t => t.enabled)), [false, false]);
         const mutedAt = frames.length;
         await wait(1100);
+        send({ type: 'input_audio_buffer.speech_stopped' });
+        await wait(200);
         assert.ok(frames.slice(mutedAt).every(frame => frame.every(byte => byte === 0)));
         const endOfTurn = frames.length;
         await wait(300);
@@ -429,11 +441,11 @@ async function run() {
         log('ask visibility OK');
         await button(header, 'Listen').click();
         await realtimeModel.waitFor();
-        assert.equal(await realtimeEffort.inputValue(), 'high');
-        assert.equal(await filter.inputValue(), 'near_field');
-        await realtimeModel.selectOption('gpt-realtime');
-        await filter.selectOption('off');
-        await listen.locator('#source').selectOption('system');
+        assert.equal(await selected(realtimeEffort), 'high');
+        assert.equal(await selected(filter), 'near_field');
+        await choose(realtimeModel, 'gpt-realtime');
+        await choose(filter, 'off');
+        await choose(combo(listen, 'Audio source'), 'system');
         await button(listen, 'Start Realtime').click();
         await listen.getByText(/^● /).waitFor();
         assert.equal(config.reasoning, undefined);
@@ -448,8 +460,8 @@ async function run() {
         await button(listen, 'Done').click();
         await button(header, 'Listen').click();
         await button(listen, 'Transcript').click();
-        await listen.locator('#source').selectOption('mic');
-        await listen.locator('#language').selectOption('ru');
+        await choose(combo(listen, 'Audio source'), 'mic');
+        await choose(combo(listen, 'Language'), 'ru');
         await button(listen, 'Start transcript').click();
         await listen.getByText(/^● /).waitFor();
         assert.equal(config.type, 'transcription');
