@@ -277,6 +277,7 @@ contextBridge.exposeInMainWorld('api', {
     resetTray: () => ipcRenderer.invoke('settings:reset-tray'),
     getSystemTrayIcons: () => ipcRenderer.invoke('settings:get-system-tray-icons'),
     setSystemTrayIcon: id => ipcRenderer.invoke('settings:set-system-tray-icon', id),
+    applyWindowsAppearance: () => ipcRenderer.invoke('settings:apply-windows-appearance'),
     getProcessSettings: () => ipcRenderer.invoke('settings:get-processes'),
     setResourceMode: value => ipcRenderer.invoke('settings:set-resource-mode', value),
     getContentProtectionStatus: () => ipcRenderer.invoke('get-content-protection-status'),

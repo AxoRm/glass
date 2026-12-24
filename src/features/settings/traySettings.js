@@ -17,13 +17,15 @@ const systemChoices = [
 ];
 let systemIconsRequest;
 
-function getSettings() {
+function getSettings(includeWindows = true) {
     const saved = store.store;
     const name = typeof saved.name === 'string' && saved.name.trim() ? saved.name : 'Glass';
     let icon = saved.iconDataUrl ? nativeImage.createFromDataURL(saved.iconDataUrl) : nativeImage.createEmpty();
     const customIcon = !icon.isEmpty();
     if (!customIcon) icon = defaultIcon();
-    return { name, iconDataUrl: icon.toDataURL(), customIcon, systemIconId: customIcon ? saved.systemIconId || '' : '' };
+    const settings = { name, iconDataUrl: icon.toDataURL(), customIcon, systemIconId: customIcon ? saved.systemIconId || '' : '' };
+    if (includeWindows) settings.windows = require('./windowsIdentity').getStatus(settings);
+    return settings;
 }
 
 function fitIcon(image) {

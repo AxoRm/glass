@@ -504,6 +504,12 @@ export class SettingsView extends LitElement {
                 </div>
                 <p class="muted">Updates the tray and window titles. ${window.api.platform.isWindows ? 'PNG, JPG or ICO' : 'PNG or JPG'} up to 5 MB. Glass keeps a copy.</p>
                 ${window.api.platform.isWindows ? html`
+                    <p class="muted">${tray.windows?.supported
+                        ? tray.windows.pending ? 'Restart to apply this name and icon in Task Manager.' : 'This name and icon are applied in Task Manager.'
+                        : 'Changing the process name and icon requires a packaged Windows build.'}</p>
+                    ${tray.windows?.supported ? html`<button class="full" ?disabled=${!!this.busy}
+                        @click=${() => this.run(() => api.applyWindowsAppearance(), '', 'Preparing restart…')}>Apply in Windows and restart</button>` : ''}` : ''}
+                ${window.api.platform.isWindows ? html`
                     <details class="system-icons" @toggle=${e => { if (e.target.open) this.loadSystemIcons(); }}>
                         <summary>Windows icons</summary>
                         ${this.systemIconsLoading ? html`<p role="status">Loading Windows icons…</p>` : ''}

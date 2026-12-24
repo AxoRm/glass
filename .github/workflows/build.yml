@@ -70,6 +70,9 @@ jobs:
           else
             node scripts/check-package.js
           fi
+      - name: Check Windows Task Manager appearance
+        if: runner.os == 'Windows'
+        run: node scripts/check-appearance.js
       - uses: actions/upload-artifact@v4
         with:
           name: glass-${{ matrix.target }}-${{ matrix.arch }}

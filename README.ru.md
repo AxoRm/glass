@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.3/Glass-0.4.3-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.3/Glass-0.4.3-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.3/Glass-0.4.3-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.3/Glass-0.4.3-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.3/Glass-0.4.3-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.3/Glass-0.4.3-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.2">Glass 0.4.2</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.3">Glass 0.4.3</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.3/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -129,9 +129,9 @@
   <img src="docs/readme/tray.png" width="43%" alt="В Windows icons выбран стандартный значок окна Application">
 </p>
 
-В **Settings → Controls → Icon** введите имя и нажмите **Save name**. Имя сразу появится в меню трея, во всплывающей подсказке и заголовках окон. Значок меняется в трее, а в Windows и Linux ещё и у окон. Для стандартного значка Windows выберите **Windows icons → Application**.
+В **Settings → Controls → Icon** введите имя приложения и нажмите **Save name**. Имя и выбранный значок применяются к трею и окнам. Для стандартного значка окна в Windows выберите **Windows icons → Application**. Нажмите **Apply in Windows and restart**, чтобы применить имя и значок также в Диспетчере задач. Профиль и настройки сохраняются. Перед перезапуском остановите Listen и дождитесь завершения ответа.
 
-Можно выбрать PNG или JPG до 5 МБ, а в Windows ещё и ICO. Glass сохраняет копию, поэтому исходный файл можно переместить. **Reset** возвращает имя Glass и исходный значок. Имя исполняемого файла остаётся прежним.
+Можно выбрать PNG или JPG до 5 МБ, а в Windows ещё и ICO. Glass сохраняет копию, поэтому исходный файл можно переместить. **Reset** возвращает имя Glass и исходный значок. Для возврата в Диспетчере задач также примените настройки с перезапуском. Эта возможность доступна в собранной Windows-версии; для выбранного оформления Glass хранит отдельную копию программы в профиле.
 
 ## Как снизить расход памяти
 

@@ -1,7 +1,7 @@
 {
     "name": "pickle-glass",
     "productName": "Glass",
-    "version": "0.4.2",
+    "version": "0.4.3",
     "description": "Desktop assistant for screen questions, voice notes and reusable instructions",
     "homepage": "https://github.com/AxoRm/glass",
     "main": "src/index.js",
@@ -57,6 +57,7 @@
         "openai": "^4.70.0",
         "portkey-ai": "^1.10.1",
         "react-hot-toast": "^2.5.2",
+        "resedit": "1.7.2",
         "sharp": "^0.34.2",
         "validator": "^13.11.0",
         "wait-on": "^8.0.3",

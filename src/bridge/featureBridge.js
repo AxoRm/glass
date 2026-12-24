@@ -14,6 +14,7 @@ const permissionService = require('../features/common/services/permissionService
 const encryptionService = require('../features/common/services/encryptionService');
 const traySettings = require('../features/settings/traySettings');
 const device = require('../features/settings/deviceSettings');
+const windowsIdentity = require('../features/settings/windowsIdentity');
 const processSettings = require('../features/settings/processSettings');
 
 module.exports = {
@@ -62,6 +63,12 @@ module.exports = {
     ipcMain.handle('settings:set-system-tray-icon', (_, id) => traySettings.setSystemIcon(id));
     ipcMain.handle('settings:get-processes', () => processSettings.getSettings());
     ipcMain.handle('settings:set-resource-mode', (_, value) => processSettings.setMode(value));
+    ipcMain.handle('settings:apply-windows-appearance', () => {
+        if (listenService.isSessionActive() || listenService.closing || askService.state.isLoading || askService.state.isStreaming) {
+            return { success: false, error: 'Stop Listen and wait for the answer before restarting.' };
+        }
+        return windowsIdentity.apply(traySettings.getSettings(false));
+    });
     ipcMain.handle('settings:clear-api-key', async (e, { provider }) => await settingsService.clearApiKey(provider));
     ipcMain.handle('settings:set-selected-model', async (e, { type, modelId }) => await settingsService.setSelectedModel(type, modelId));    
 

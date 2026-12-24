@@ -40,6 +40,8 @@ if (require('electron-squirrel-startup')) {
 }
 
 const { app, BrowserWindow, shell, ipcMain, dialog, desktopCapturer, session } = require('electron');
+const identity = require('./features/settings/windowsIdentity');
+if (identity.redirectIfPrepared(require('./features/settings/traySettings').getSettings(false))) return;
 const { createWindows } = require('./window/windowManager.js');
 const listenService = require('./features/listen/listenService');
 const { initializeFirebase } = require('./features/common/services/firebaseClient');

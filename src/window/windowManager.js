@@ -102,7 +102,7 @@ internalBridge.on('windows:resource-mode-changed', () => {
 });
 
 function applyWindowAppearance(win) {
-    const { name, iconDataUrl } = appearance.getSettings();
+    const { name, iconDataUrl } = appearance.getSettings(false);
     win.setTitle(name);
     if (process.platform !== 'darwin') win.setIcon(nativeImage.createFromDataURL(iconDataUrl));
 }
