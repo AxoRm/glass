@@ -439,17 +439,6 @@ class ModelStateService extends EventEmitter {
         return config;
     }
     
-    async handleRemoveApiKey(provider) {
-        const success = await this.removeApiKey(provider);
-        if (success) {
-            const selectedModels = await this.getSelectedModels();
-            if (!selectedModels.llm) {
-                this.emit('force-show-apikey-header');
-            }
-        }
-        return success;
-    }
-
     /*-------------- Compatibility Helpers --------------*/
     async handleValidateKey(provider, key) {
         return await this.setApiKey(provider, key);

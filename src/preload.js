@@ -82,6 +82,8 @@ contextBridge.exposeInMainWorld('api', {
   headerController: {
     // State Management
     sendHeaderStateChanged: (state) => ipcRenderer.send('header-state-changed', state),
+    hasCompletedModelSetup: () => ipcRenderer.invoke('settings:has-completed-model-setup'),
+    completeModelSetup: () => ipcRenderer.invoke('settings:complete-model-setup'),
     reInitializeModelState: () => ipcRenderer.invoke('model:re-initialize-state'),
     
     // Window Management
@@ -96,8 +98,6 @@ contextBridge.exposeInMainWorld('api', {
     removeOnUserStateChanged: (callback) => ipcRenderer.removeListener('user-state-changed', callback),
     onAuthFailed: (callback) => ipcRenderer.on('auth-failed', callback),
     removeOnAuthFailed: (callback) => ipcRenderer.removeListener('auth-failed', callback),
-    onForceShowApiKeyHeader: (callback) => ipcRenderer.on('force-show-apikey-header', callback),
-    removeOnForceShowApiKeyHeader: (callback) => ipcRenderer.removeListener('force-show-apikey-header', callback),
     onForceShowHeader: (callback) => ipcRenderer.on('header:force-show', callback),
     removeOnForceShowHeader: (callback) => ipcRenderer.removeListener('header:force-show', callback),
   },

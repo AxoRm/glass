@@ -314,6 +314,10 @@ async function handleWindowVisibilityRequest(windowPool, layoutManager, movement
     };
 
     if (name === 'settings') {
+        if (!win.readyForSettings) {
+            win.showWhenReady = shouldBeVisible;
+            return;
+        }
         if (shouldBeVisible) {
             const position = layoutManager.calculateSettingsWindowPosition();
             if (position) win.setBounds(position);
@@ -496,6 +500,10 @@ function createFeatureWindows(header, namesToCreate) {
             // settings
             case 'settings': {
                 const settings = new BrowserWindow({ ...commonChildOptions, width:400, height:540, parent:undefined });
+                settings.once('ready-to-show', () => {
+                    settings.readyForSettings = true;
+                    if (settings.showWhenReady) internalBridge.emit('window:requestVisibility', { name: 'settings', visible: true });
+                });
                 settings.setContentProtection(isContentProtectionOn);
                 settings.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
                 if (process.platform === 'darwin') {

@@ -5,6 +5,7 @@ export class AskView extends LitElement {
     static properties = {
         currentResponse: { type: String },
         currentQuestion: { type: String },
+        needsModel: { state: true },
         voiceDraft: { type: String },
         isLoading: { type: Boolean },
         copyState: { type: String },
@@ -853,6 +854,7 @@ export class AskView extends LitElement {
             this.handleAskStateUpdate = (event, newState) => {
                 this.currentResponse = newState.currentResponse;
                 this.currentQuestion = newState.currentQuestion;
+                this.needsModel = newState.needsModel;
                 this.voiceDraft = newState.voiceDraft || '';
                 this.isLoading       = newState.isLoading;
                 this.isStreaming     = newState.isStreaming;
@@ -1367,7 +1369,9 @@ export class AskView extends LitElement {
         textInput.value = '';
 
         if (window.api) {
-            window.api.askView.sendMessage(text, this.includeScreen).catch(error => {
+            window.api.askView.sendMessage(text, this.includeScreen).then(result => {
+                if (result?.needsModel && !textInput.value && !overridingText) textInput.value = text;
+            }).catch(error => {
                 console.error('Error sending text:', error);
             });
         }
@@ -1420,7 +1424,7 @@ export class AskView extends LitElement {
 
     render() {
         const hasResponse = this.isLoading || this.currentResponse || this.isStreaming;
-        const headerText = this.isLoading ? 'Thinking...' : 'AI Response';
+        const headerText = this.needsModel ? 'No model connected' : this.isLoading ? 'Thinking...' : 'AI Response';
 
         return html`
             <div class="ask-container">
@@ -1430,7 +1434,7 @@ export class AskView extends LitElement {
                         <div class="response-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" />
-                                <path d="M8 12l2 2 4-4" />
+                                <path d=${this.needsModel ? 'M12 11v5 M12 8h.01' : 'M8 12l2 2 4-4'} />
                             </svg>
                         </div>
                         <span class="response-label">${headerText}</span>
@@ -1438,7 +1442,7 @@ export class AskView extends LitElement {
                     <div class="header-right">
                         <span class="question-text">${this.getTruncatedQuestion(this.currentQuestion)}</span>
                         <div class="header-controls">
-                            <button aria-label="Copy answer" class="copy-button ${this.copyState === 'copied' ? 'copied' : ''}" @click=${this.handleCopy}>
+                            ${!this.needsModel ? html`<button aria-label="Copy answer" class="copy-button ${this.copyState === 'copied' ? 'copied' : ''}" @click=${this.handleCopy}>
                                 <svg class="copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                                     <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
@@ -1460,7 +1464,7 @@ export class AskView extends LitElement {
                                     <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                                     <path d="M21 3v6h-6" />
                                 </svg>
-                            </button>
+                            </button>` : ''}
                             <button aria-label="Close answer" class="close-button" @click=${this.handleCloseAskWindow}>
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <line x1="18" y1="6" x2="6" y2="18" />

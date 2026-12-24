@@ -28,6 +28,8 @@ module.exports = {
     ipcMain.handle('settings:get-ai-proxy-url', async () => await settingsService.getAiProxyUrl());
     ipcMain.handle('settings:set-ai-proxy-url', async (event, value) => await settingsService.setAiProxyUrl(value));
     ipcMain.handle('settings:get-model-settings', async () => await settingsService.getModelSettings());
+    ipcMain.handle('settings:has-completed-model-setup', async () => (await settingsService.getSettings()).modelSetupCompleted === true);
+    ipcMain.handle('settings:complete-model-setup', () => settingsService.saveSettings({ modelSetupCompleted: true }));
     ipcMain.handle('settings:get-tray', () => traySettings.getSettings());
     ipcMain.handle('settings:set-tray-name', (_, name) => traySettings.setName(name));
     ipcMain.handle('settings:choose-tray-icon', event => traySettings.chooseIcon(BrowserWindow.fromWebContents(event.sender)));
@@ -122,7 +124,7 @@ module.exports = {
     ipcMain.handle('model:validate-key', async (e, { provider, key }) => await modelStateService.handleValidateKey(provider, key));
     ipcMain.handle('model:refresh', () => modelStateService.refreshCatalog(true));
     ipcMain.handle('model:set-api-key', async (e, { provider, key }) => await modelStateService.setApiKey(provider, key));
-    ipcMain.handle('model:remove-api-key', async (e, provider) => await modelStateService.handleRemoveApiKey(provider));
+    ipcMain.handle('model:remove-api-key', (e, provider) => modelStateService.removeApiKey(provider));
     ipcMain.handle('model:get-selected-models', async () => await modelStateService.getSelectedModels());
     ipcMain.handle('model:set-selected-model', async (e, { type, modelId }) => await modelStateService.handleSetSelectedModel(type, modelId));
     ipcMain.handle('model:get-available-models', async (e, { type }) => await modelStateService.getAvailableModels(type));
@@ -192,13 +194,6 @@ module.exports = {
       BrowserWindow.getAllWindows().forEach(win => {
         if (win && !win.isDestroyed()) {
           win.webContents.send('settings-updated');
-        }
-      });
-    });
-    modelStateService.on('force-show-apikey-header', () => {
-      BrowserWindow.getAllWindows().forEach(win => {
-        if (win && !win.isDestroyed()) {
-          win.webContents.send('force-show-apikey-header');
         }
       });
     });

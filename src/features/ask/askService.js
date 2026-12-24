@@ -143,6 +143,12 @@ class AskService {
             voiceDraftTimestamp: 0,
             contextTurnCount: 0,
         };
+        modelStateService.on('state-updated', ({ selectedModels }) => {
+            if (!this.state.needsModel || !selectedModels.llm) return;
+            this.state.needsModel = false;
+            this.state.currentResponse = '';
+            this._broadcastState();
+        });
         console.log('[AskService] Service instance created.');
     }
 
@@ -187,7 +193,7 @@ class AskService {
             return;
         }
 
-        const hasContent = this.state.isLoading || this.state.isStreaming || (this.state.currentResponse && this.state.currentResponse.length > 0);
+        const hasContent = this.state.isLoading || this.state.isStreaming || (!this.state.needsModel && !!this.state.currentResponse);
 
         if (askWindow && askWindow.isVisible() && hasContent) {
             this.state.showTextInput = !this.state.showTextInput;
@@ -378,33 +384,31 @@ class AskService {
         this.abortController = new AbortController();
         const { signal } = this.abortController;
 
-        internalBridge.emit('window:requestVisibility', { name: 'ask', visible: true });
-        this.state = {
-            ...this.state,
-            isVisible: true,
-            isLoading: true,
-            isStreaming: false,
-            currentQuestion: effectivePrompt || '[Screen context]',
-            currentResponse: '',
-            showTextInput: false,
-        };
-        this._broadcastState();
-
-        let sessionId;
-
         try {
+            const modelInfo = await modelStateService.getCurrentModelInfo('llm');
+            if (signal.aborted || !getWindowPool()?.get('header')?.isVisible()) return { success: false };
+            const needsModel = !modelInfo?.apiKey;
+            internalBridge.emit('window:requestVisibility', { name: 'ask', visible: true });
+            this.state = {
+                ...this.state,
+                isVisible: true,
+                isLoading: !needsModel,
+                isStreaming: false,
+                needsModel,
+                currentQuestion: needsModel ? '' : effectivePrompt || '[Screen context]',
+                currentResponse: needsModel ? 'Connect Ollama or add an API key in Settings → Providers to use Ask.' : '',
+                showTextInput: needsModel,
+            };
+            this._broadcastState();
+            if (needsModel) return { success: false, needsModel, error: this.state.currentResponse };
 
-            sessionId = await sessionRepository.getOrCreateActive('ask');
+            const sessionId = await sessionRepository.getOrCreateActive('ask');
             const chatContextMessages = await this._getChatContextMessages(sessionId);
             if (effectivePrompt) {
                 await askRepository.addAiMessage({ sessionId, role: 'user', content: effectivePrompt });
                 console.log(`[AskService] DB: Saved user prompt to session ${sessionId}`);
             }
             
-            const modelInfo = await modelStateService.getCurrentModelInfo('llm');
-            if (!modelInfo || !modelInfo.apiKey) {
-                throw new Error('AI model or API key not configured.');
-            }
             console.log(`[AskService] Using model: ${modelInfo.model} for provider: ${modelInfo.provider}`);
 
             if (signal.aborted) return { success: false };

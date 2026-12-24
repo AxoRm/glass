@@ -83,8 +83,18 @@ async function check() {
         assert.ok((await request('GET')).some(p => p.id === id && p.title === 'Updated'));
         await request('DELETE', '/' + id);
         assert.ok(!(await request('GET')).some(p => p.id === id));
+        await header.getByRole('button', { name: 'Skip for now' }).waitFor();
         await header.getByRole('button', { name: 'Connect a model' }).click();
-        await header.getByLabel('API key').waitFor();
+        await header.getByLabel('API key').fill('unsaved-example');
+        await header.getByRole('button', { name: 'Skip for now' }).click();
+        await header.getByRole('button', { name: 'Settings', expanded: true }).waitFor({ timeout: 15000 });
+        const settingsOpen = await app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows().some(win => win.isVisible() && win.webContents.getURL().includes('view=settings')));
+        assert.ok(settingsOpen);
+        assert.equal(await header.evaluate(() => window.api.apiKeyHeader.areProvidersConfigured()), false);
+        const modelState = await header.evaluate(() => window.api.settingsView.getModelSettings());
+        assert.deepEqual(modelState.data.connected, []);
+        assert.deepEqual(modelState.data.selectedModels, { llm: null, stt: null });
         const tray = await app.evaluate(async ({ app, dialog, nativeImage }) => {
             const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
             const settings = req('./src/features/settings/traySettings');
@@ -131,17 +141,20 @@ async function check() {
                 const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
                 req('node:fs').writeFileSync(req('node:path').join(app.getPath('userData'), 'storage-check.bin'), safeStorage.encryptString('package-check'));
             });
-            await close(app);
-            ({ app, errors, output } = await launch(process.argv.includes('--dev'), profile));
-            const restartedHeader = await app.firstWindow();
-            await restartedHeader.getByRole('button', { name: 'Connect a model', exact: false }).waitFor();
+        }
+        await close(app);
+        ({ app, errors, output } = await launch(process.argv.includes('--dev'), profile));
+        const restartedHeader = await app.firstWindow();
+        await restartedHeader.getByRole('button', { name: 'Settings', expanded: false }).waitFor({ timeout: 15000 });
+        assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some(win => win.isVisible())), false);
+        if (process.platform === 'win32') {
             const restored = await app.evaluate(({ app, safeStorage }) => {
                 const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
                 return safeStorage.decryptString(req('node:fs').readFileSync(req('node:path').join(app.getPath('userData'), 'storage-check.bin')));
             });
             assert.equal(restored, 'package-check');
-            assert.deepEqual(errors, []);
         }
+        assert.deepEqual(errors, []);
         console.log('Passed launch, setup, website, instructions and tray settings on', process.platform, process.arch);
     } catch (e) {
         console.error(errors, output.slice(-16).join('').slice(-2400));

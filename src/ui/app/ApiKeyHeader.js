@@ -8,7 +8,7 @@ const api = window.api.apiKeyHeader;
 
 class ApiKeyHeader extends LitElement {
     static styles = setupStyles;
-    static properties = { provider: {}, choices: {}, error: {}, busy: {} };
+    static properties = { provider: {}, choices: {}, error: {}, busy: {}, skipping: { state: true } };
 
     constructor() {
         super();
@@ -27,7 +27,7 @@ class ApiKeyHeader extends LitElement {
 
     async submit(event) {
         event.preventDefault();
-        if (this.busy) return;
+        if (this.busy || this.skipping) return;
         const field = this.shadowRoot.querySelector('input');
         const key = field.value.trim();
         this.busy = 'Connecting…';
@@ -48,16 +48,17 @@ class ApiKeyHeader extends LitElement {
 
     render() {
         const local = this.provider === 'ollama';
+        const disabled = !!this.busy || this.skipping;
         return html`<form @submit=${this.submit}><section>
             <header>Glass <button type="button" class="quit" aria-label="Quit Glass" @click=${() => window.api.common.quitApplication()}>×</button></header>
             <h1>Connect a model</h1>
-            <label>Provider<select ?disabled=${!!this.busy} @change=${e => {
+            <label>Provider<select ?disabled=${disabled} @change=${e => {
                 this.shadowRoot.querySelector('input').value = '';
                 this.provider = e.target.value;
                 this.error = '';
             }}>${this.choices.map(([id, p]) => html`<option value=${id}>${p.name}</option>`)}</select></label>
             <label>${local ? 'Ollama model' : 'API key'}
-                <input required ?disabled=${!!this.busy} type=${local ? 'text' : 'password'} autocomplete="off" spellcheck="false"
+                <input required ?disabled=${disabled} type=${local ? 'text' : 'password'} autocomplete="off" spellcheck="false"
                     placeholder=${local ? 'e.g. llama3.2:3b' : 'Paste your key here'}>
             </label>
             ${this.error ? html`<small role="alert">${this.error}</small>` : html`<small>${local
@@ -65,8 +66,9 @@ class ApiKeyHeader extends LitElement {
                 : this.provider === 'openai' ? 'OpenAI also powers Realtime in Listen. API charges may apply.'
                 : 'You can add OpenAI for Realtime in Settings. API charges may apply.'}</small>`}
             <footer>
-                <button type="button" ?disabled=${!!this.busy} @click=${() => this.backCallback()}>Back</button>
-                <button class="primary" ?disabled=${!!this.busy || !this.choices.length}>${this.busy || (local ? 'Load model' : 'Connect')}</button>
+                <button type="button" ?disabled=${disabled} @click=${this.backCallback}>Back</button>
+                <button type="button" ?disabled=${disabled} @click=${this.skipCallback}>${this.skipping ? 'Opening settings…' : 'Skip for now'}</button>
+                <button class="primary" ?disabled=${disabled || !this.choices.length}>${this.busy || (local ? 'Load model' : 'Connect')}</button>
             </footer>
         </section></form>`;
     }

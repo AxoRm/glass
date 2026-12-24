@@ -40,6 +40,9 @@ export class SettingsView extends LitElement {
         .models .row {flex-wrap:wrap}
         .models select {padding-block:6px}
         .models p {margin-bottom:0}
+        .empty-models {padding-bottom:18px; border-bottom:1px solid #343946; margin-bottom:16px}
+        .empty-models h2 {margin-bottom:4px}
+        .empty-models p {margin:0 0 12px}
         .models select:disabled {opacity:1;color:#bdc4d2}
         p {color:#c1cada; margin:8px 0 12px; line-height:1.55}
         .muted {font-size:12px; color:#c1cada}
@@ -77,7 +80,7 @@ export class SettingsView extends LitElement {
 
     constructor() {
         super();
-        this.tab = 'Models';
+        this.tab = '';
         this.reload = () => this.load();
         this.escape = e => { if (e.key === 'Escape') api.hideSettingsWindow(); };
         this.report = (_event, data) => {
@@ -109,7 +112,10 @@ export class SettingsView extends LitElement {
                 api.getTraySettings(),
             ]);
             if (!state.success) throw new Error();
-            if (this.latest === request) this.data = { ...state.data, presets, preset, effort, proxy, protect, keys, user, tray };
+            if (this.latest === request) {
+                this.data = { ...state.data, presets, preset, effort, proxy, protect, keys, user, tray };
+                this.tab ||= this.hasModels ? 'Models' : 'Controls';
+            }
         } catch { this.error = 'Could not load settings. Try again.'; }
     }
 
@@ -163,8 +169,19 @@ export class SettingsView extends LitElement {
         </label>`;
     }
 
-    models() {
-        const { availableLlm, availableStt, selectedModels, preset, presets, effort } = this.data;
+    get hasModels() {
+        const { availableLlm, availableStt, connected } = this.data;
+        return !!(availableLlm.length || availableStt.length || connected.length);
+    }
+
+    modelChoices() {
+        if (!this.hasModels) return html`
+            <div class="empty-models">
+                <h2>No model connected</h2>
+                <p>Use Ollama locally or add an API key to get answers. You can edit instructions without a model.</p>
+                <button class="primary" @click=${() => this.selectTab('Providers')}>Choose a provider</button>
+            </div>`;
+        const { availableLlm, availableStt, selectedModels, effort } = this.data;
         const levels = textLevels(selectedModels.llm);
         const selectedEffort = resolveEffort(levels, effort);
         return html`
@@ -177,6 +194,13 @@ export class SettingsView extends LitElement {
                 </select>
             </label>
             ${this.model('Speech to text', 'stt', availableStt)}
+        `;
+    }
+
+    models() {
+        const { preset, presets } = this.data;
+        return html`
+            ${this.modelChoices()}
             <label>Instruction for Ask
                 <select ?disabled=${!!this.busy} @change=${e => this.run(() => api.setSelectedPresetId(e.target.value))}>
                     <option value="" ?selected=${!preset}>Default</option>
@@ -184,13 +208,13 @@ export class SettingsView extends LitElement {
                 </select>
             </label>
             <div class="row"><button @click=${() => api.openPersonalizePage()}>Edit instructions ↗</button>
-                <button ?disabled=${!!this.busy} @click=${() => this.run(async () => {
+                ${this.hasModels ? html`<button ?disabled=${!!this.busy} @click=${() => this.run(async () => {
                     const { updated, failed } = await api.refreshModels();
                     if (failed.length) throw new Error('Using saved models for ' + failed.join(', ') + '. Check your connection or key.');
                     return updated ? 'Model list updated.' : 'Connect an online provider to update the list.';
-                }, '', 'Updating model list…')}>Refresh models</button>
+                }, '', 'Updating model list…')}>Refresh models</button>` : ''}
             </div>
-            <p class="muted">Choose a Realtime model and its instruction in Listen.</p>
+            ${this.hasModels ? html`<p class="muted">Choose a Realtime model and its instruction in Listen.</p>` : ''}
         `;
     }
 
@@ -306,15 +330,18 @@ export class SettingsView extends LitElement {
         `;
     }
 
+    selectTab(tab) {
+        this.tab = tab;
+        this.notice = this.error = this.removing = '';
+        this.shadowRoot.querySelector('main').scrollTop = 0;
+        this.shadowRoot.querySelectorAll('nav button')[panels.indexOf(tab)].focus();
+    }
+
     render() {
         return html`<section>
             <header>Settings<button class="close" aria-label="Close settings" @click=${() => api.hideSettingsWindow()}>×</button></header>
             <nav aria-label="Settings">
-                ${panels.map(tab => html`<button aria-pressed=${String(tab === this.tab)} @click=${() => {
-                    this.tab = tab;
-                    this.notice = this.error = this.removing = '';
-                    this.shadowRoot.querySelector('main').scrollTop = 0;
-                }}>${tab}</button>`)}
+                ${panels.map(tab => html`<button aria-pressed=${String(tab === this.tab)} @click=${() => this.selectTab(tab)}>${tab}</button>`)}
             </nav>
             <main class=${this.tab === 'Models' ? 'models' : ''}>${!this.data ? html`<button @click=${this.reload}>Reload settings</button>`
                 : this.tab === 'Models' ? this.models() : this.tab === 'Providers' ? this.providers() : this.controls()}</main>

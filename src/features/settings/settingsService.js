@@ -44,7 +44,7 @@ async function getModelSettings() {
 }
 
 async function clearApiKey(provider) {
-    const success = await modelStateService.handleRemoveApiKey(provider);
+    const success = await modelStateService.removeApiKey(provider);
     return { success };
 }
 

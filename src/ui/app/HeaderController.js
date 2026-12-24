@@ -35,12 +35,14 @@ class HeaderTransitionManager {
                 this.welcomeHeader = document.createElement('welcome-header');
                 this.welcomeHeader.loginCallback = () => this.handleLoginOption();
                 this.welcomeHeader.apiKeyCallback = () => this.handleApiKeyOption();
+                this.welcomeHeader.skipCallback = () => this.skipModelSetup(this.welcomeHeader);
                 this.headerContainer.appendChild(this.welcomeHeader);
                 console.log('[HeaderController] ensureHeader: Header of type:', type, 'created.');
             } else if (type === 'apikey') {
                 this.apiKeyHeader = document.createElement('apikey-header');
                 this.apiKeyHeader.stateUpdateCallback = (userState) => this.handleStateUpdate(userState);
                 this.apiKeyHeader.backCallback = () => this.transitionToWelcomeHeader();
+                this.apiKeyHeader.skipCallback = () => this.skipModelSetup(this.apiKeyHeader);
                 this.apiKeyHeader.addEventListener('request-resize', e => {
                     this._resizeForApiKey(e.detail.height); 
                 });
@@ -89,18 +91,6 @@ class HeaderTransitionManager {
                     this.apiKeyHeader.isLoading = false;
                 }
             });
-            window.api.headerController.onForceShowApiKeyHeader(async () => {
-                console.log('[HeaderController] Received broadcast to show apikey header. Switching now.');
-                const isConfigured = await window.api.apiKeyHeader.areProvidersConfigured();
-                if (!isConfigured) {
-                    await this._resizeForWelcome();
-                    this.ensureHeader('welcome');
-                } else {
-                    await this._resizeForApiKey();
-                    this.ensureHeader('apikey');
-                }
-            });
-
             window.api.headerController.onForceShowHeader(() => {
                 console.log('[HeaderController] Received force-show header request.');
                 this.forceShowCurrentHeader();
@@ -149,21 +139,32 @@ class HeaderTransitionManager {
 
 
     //////// after_modelStateService ////////
-    async handleStateUpdate(userState) {
-        const isConfigured = await window.api.apiKeyHeader.areProvidersConfigured();
+    async handleStateUpdate() {
+        const [configured, completed] = await Promise.all([
+            window.api.apiKeyHeader.areProvidersConfigured(),
+            window.api.headerController.hasCompletedModelSetup(),
+        ]);
+        if (!configured) {
+            return completed ? this.transitionToMainHeader() : this.transitionToWelcomeHeader();
+        }
+        if (!completed) await window.api.headerController.completeModelSetup();
+        const permissions = await this.checkPermissions();
+        return permissions.success ? this.transitionToMainHeader() : this.transitionToPermissionHeader();
+    }
 
-        if (isConfigured) {
-            // If providers are configured, always check permissions regardless of login state.
-            const permissionResult = await this.checkPermissions();
-            if (permissionResult.success) {
-                this.transitionToMainHeader();
-            } else {
-                this.transitionToPermissionHeader();
-            }
-        } else {
-            // If no providers are configured, show the welcome header to prompt for setup.
-            await this._resizeForWelcome();
-            this.ensureHeader('welcome');
+    async skipModelSetup(step) {
+        if (!step || step.busy || step.skipping) return;
+        step.skipping = true;
+        step.error = '';
+        try {
+            const result = await window.api.headerController.completeModelSetup();
+            if (!result.success) throw new Error();
+            if (!step.isConnected) return;
+            await this.transitionToMainHeader();
+            window.api.mainHeader.showSettingsWindow();
+        } catch {
+            step.error = 'Could not save your choice. Try again.';
+            step.skipping = false;
         }
     }
 
@@ -270,7 +271,7 @@ class HeaderTransitionManager {
 
     async _resizeForWelcome() {
         if (!window.api) return;
-        console.log('[HeaderController] _resizeForWelcome: Resizing window to 456x370');
+        console.log('[HeaderController] _resizeForWelcome: Resizing window to 456x294');
         return window.api.headerController.resizeHeaderWindow({ width: 456, height: 294 })
             .catch(() => {});
     }

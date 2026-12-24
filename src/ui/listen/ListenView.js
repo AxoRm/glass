@@ -207,6 +207,7 @@ export class ListenView extends LitElement {
             </div>
             <div class="fields">
                 ${live ? html`<label>Model<select id="model" ?disabled=${!available} @change=${e => this.model = e.target.value}>
+                    ${!available ? html`<option value="">${this.options.connected ? 'No Realtime models' : 'Add an OpenAI key'}</option>` : ''}
                     ${realtime.map(m => html`<option value=${m.id} .selected=${m.id === this.model}>${m.name}</option>`)}
                 </select></label>
                 <label>Reasoning effort<select id="effort" ?disabled=${!levels.length} @change=${e => this.effort = e.target.value}>

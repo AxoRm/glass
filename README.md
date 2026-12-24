@@ -4,17 +4,23 @@
 
 ![Демонстрация Realtime. После отключения микрофона Glass продолжает выводить ответ на вопрос о кэше.](docs/preview.svg)
 
-[Скачать Glass 0.3.2](https://github.com/AxoRm/glass/releases/tag/v0.3.2)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
+[Скачать Glass 0.3.3](https://github.com/AxoRm/glass/releases/tag/v0.3.3)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
 
 ## Скачать
 
 | Система | Установка | Другой вариант |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Windows-x64-Portable.exe) |
-| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-macOS-x64.dmg) |
-| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.2/Glass-0.3.2-Linux-x64.AppImage) |
+| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Windows-x64-Portable.exe) |
+| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-macOS-x64.dmg) |
+| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Linux-x64.AppImage) |
 
-У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.2/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
+У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.3/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
+
+## Первый запуск без ключа
+
+Нажмите **Skip for now** на стартовом экране или в форме подключения. Откроется **Settings → Controls**. Здесь можно настроить горячие клавиши и значок трея. В **Models** можно выбрать и отредактировать инструкции. При следующем запуске Glass сразу покажет панель.
+
+Для ответов без облачного ключа запустите Ollama и откройте **Settings → Providers → Ollama**. Введите название локальной модели и нажмите **Load**. Если модели ещё нет на компьютере, Glass начнёт её загрузку. Ollama также можно выбрать сразу через **Connect a model**.
 
 ## Как получить ответ во время разговора
 
