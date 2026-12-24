@@ -5,7 +5,8 @@
 <h1 align="center"><img src="docs/preview.svg" width="100%" alt="Glass"></h1>
 
 <p align="center">
-  <strong>Ask about your screen or get live answers during a call.</strong><br>Glass puts the answer in a small overlay above your work.
+  <strong>Ask about your screen or get live answers during a call.</strong><br>
+  New in 0.4.4 · <a href="#live-guide">Live guide</a> shows you where to click and what to type.
 </p>
 
 <p align="center">
@@ -35,12 +36,50 @@ These builds are unsigned. Windows or macOS may show a warning. Download from th
 
 </details>
 
-## What you can do with Glass
+## Live guide
 
-- **Follow a task step by step.** Open **Listen → Live guide** and show the task. Glass can highlight a button or suggest a line of code over your editor.
-- **Ask about your screen.** Open **Ask**, leave **Screen** checked and type or paste a question like “Which month had the most orders?”
-- **Ask out loud.** In **Listen → Realtime**, choose **Microphone** to ask a question yourself or **System audio** to get answers to questions you hear on a call.
-- **Read and reuse the answer.** Read it right above your work. Click **Copy answer** and paste it into a chat or document with **Ctrl + V** or **⌘ + V**. **Ask** copies the question and answer together. **Realtime** copies the latest answer.
+Show Glass a task, then switch to your editor on the same display. Glass remembers the task and suggests one step at a time. In this example, it suggests `return sum(prices)` and then highlights **Run**. You decide what to paste and when to run it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/guide-hint.png">
+  <img src="docs/readme/live-guide.svg" width="100%" alt="Live guide suggests return sum(prices) on line 2. You paste the line and click the highlighted Run button. The program prints 42.">
+</picture>
+
+1. Open **Listen → Live guide**. Choose a [local vision model](#work-offline) or [GPT Realtime](#use-an-api). Under **Screen**, pick a display and close any private windows on it.
+2. For silent help, keep **Screen only**. To ask out loud, choose **Microphone** under **Audio source**. To include a call, choose **System audio** or **Microphone + system audio** with everyone’s permission.
+3. Show the task. You can add a **Goal** such as “Help me finish the total function.” Click **Start Live guide**, then ask your question if you’re using the microphone. Wait for **Screen read** before switching to your editor.
+4. Click through the highlight to work in your app. Review the suggestion, then type it yourself or click **Copy text** and paste it. **Hide highlight** removes the current frame and keeps the guide running.
+
+<details>
+<summary><strong>See the setup, the answer and the highlight in Glass</strong></summary>
+
+<p align="center">
+  <img src="docs/readme/guide-setup.png" width="43%" alt="Live guide with a local vision model, one display and a goal">
+  <img src="docs/readme/guide-step.png" width="43%" alt="A step suggesting return sum(prices), with controls to copy the text and pause the screen">
+</p>
+
+<p align="center"><img src="docs/readme/guide-hint.png" width="345" alt="The suggested line as it appears over the editor"></p>
+
+</details>
+
+### When does Glass send a screenshot?
+
+Glass sends a snapshot of the selected display on start and on **Resume screen**. It checks for changes locally. A screen change or a spoken request can trigger another snapshot, at most once every five seconds.
+
+- **Check now** sends a snapshot immediately, without a preview. Press **Ctrl + Alt + X** on Windows or Linux, or **⌘ + ⌥ + X** on Mac.
+- **Pause screen** pauses snapshots. Your selected audio stays on.
+- **Stop** or **Hide** ends the guide and stops its audio. Showing Glass again leaves the guide off.
+
+With **GPT Realtime**, OpenAI receives the snapshots and selected audio. API charges apply. To work offline, run a vision model in LM Studio or Ollama. You only need Whisper if you enable audio.
+
+## Which mode should I use?
+
+| Open | When to use it |
+| --- | --- |
+| **Listen → [Live guide](#live-guide)** | Get step-by-step help as Glass takes new snapshots of one display. |
+| **[Ask](#ask-about-your-screen)** | Type a question. Check **Screen** to include one screenshot. |
+| **Listen → [Realtime](#live-answers-during-a-call)** | Ask out loud or listen to a call. You preview and confirm each screenshot. |
+| **Listen → [Transcript](#transcript)** | Save a transcript and summary without sharing your screen. |
 
 ## Screen capture and privacy
 
@@ -48,7 +87,7 @@ Live guide highlights may appear in screenshots or recordings. With protection o
 
 **If someone can see your monitor**, click **Hide** to take the overlay off your screen. Press **Ctrl + Alt + H** on Windows or Linux, or **⌘ + ⌥ + H** on Mac, to bring it back. In the tray menu, choose **Show** followed by the app name. The default is **Show Glass**.
 
-**Hide** ends Live guide, including audio. Realtime and Transcript keep listening when hidden. Use **Stop** to end it. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
+**Hide** ends Live guide, including audio. Realtime and Transcript keep listening when hidden. Click **Stop** to end the session. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
 
 ## First launch
 
@@ -67,23 +106,6 @@ Starting from scratch? Run Ollama and open **Starter models** under **Local**. C
 ### Use an API
 
 Turn off **Local only**, add a key under **Settings → Providers** and choose your answer and speech recognition models under **Settings → Models**. [OpenAI bills API usage separately from a ChatGPT subscription](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
-
-## Get step-by-step help on screen
-
-1. Open **Listen → Live guide**. Choose a vision model and the display you want to share. Close private windows on that display.
-2. Keep **Screen only**, or add the microphone, system audio or both with everyone's permission. Enter a goal or say what you need. Click **Start Live guide**.
-3. Show the task, then switch to your editor. Glass remembers the task and suggests one step at a time. A frame points to a control or line of code. You can click through it, type the suggested line yourself or use **Copy text**. Check each suggestion before using it.
-
-<p align="center">
-  <img src="docs/readme/guide-setup.png" width="43%" alt="Live guide with a local vision model, one display and a goal">
-  <img src="docs/readme/guide-step.png" width="43%" alt="A step suggesting return sum(prices), with controls to copy the text and pause the screen">
-</p>
-
-<p align="center"><img src="docs/readme/guide-hint.png" width="345" alt="The suggested line as it appears over the editor"></p>
-
-Glass checks for changes locally. It sends a snapshot on start, on resume and when you click **Check now**. Screen changes and speech trigger automatic snapshots at most once every five seconds. **Pause screen** pauses snapshots while audio continues. **Stop** or **Hide** ends the guide.
-
-With GPT Realtime, OpenAI receives snapshots and the audio you select. API charges apply. For offline use, choose a local vision model in LM Studio or Ollama. Add Whisper for audio. **Screen only** works without Whisper.
 
 ## Live answers during a call
 
@@ -109,8 +131,6 @@ If you hear an echo, try headphones to keep speaker audio out of the microphone.
 
 </details>
 
-For a record of the call, open **Listen → Transcript** and choose a language and audio source. Glass saves the transcript and sends the text to your selected model for a summary.
-
 ### Attach a screenshot to a spoken question
 
 While someone is speaking or after the answer appears, click **Attach screen** or press **Ctrl + Alt + X** (**⌘ + ⌥ + X** on Mac). If you have multiple monitors, pick one under **Screenshot** before starting.
@@ -126,15 +146,21 @@ Check the image and the question time. If someone asks another question, **Use n
 
 This button is available on models that accept images. An update stays in the same answer card and may incur an additional API charge.
 
+### Transcript
+
+For a record of the call, open **Listen → Transcript** and choose a language and audio source. Glass saves the transcript and sends the text to your selected model for a summary.
+
 ## Ask about your screen
 
 <img src="docs/readme/ask.svg" width="100%" alt="Ask example. With Screen checked, Glass compares 80 orders in March with 100 in April and calculates a 25% increase.">
 
-Open **Ask** and type a question. Leave **Screen** checked to send a screenshot to a model that supports images. Clear **Screen** to send just the text. Check what’s visible before you submit.
+Open **Ask** and type or paste a question. Leave **Screen** checked to send a screenshot to a model that supports images. Clear **Screen** to send just the text. Check what’s visible before you submit.
+
+Read the answer above your work. **Copy answer** copies the question and reply together in Ask or just the latest reply in Realtime. Paste into another app with **Ctrl + V** or **⌘ + V**.
 
 ## Write your own instructions
 
-Open **Edit instructions** in **Listen** or **Settings → Models**. The library opens in your browser. Keep Glass running while you edit.
+Open **Edit instructions** in **Settings → Models** or in **Listen** with Realtime or Transcript selected. Keep Glass running while you edit in your browser. In Live guide, describe your task in **Goal** instead.
 
 ![An editable copy of the Live answers template named Short answers in the Glass instruction library.](docs/readme/instructions-en.png)
 
@@ -176,12 +202,12 @@ Hold **Ctrl + Alt** on Windows and Linux or **⌘ + ⌥** on Mac, then press a k
 | <kbd>H</kbd> | Hide or restore Glass |
 | <kbd>V</kbd> | Mute or unmute your microphone in Glass |
 | <kbd>N</kbd> | Mute or unmute computer audio in Glass |
-| <kbd>X</kbd> | Attach a screenshot in Realtime or check the screen now in Live guide |
+| <kbd>X</kbd> | Preview a screenshot in Realtime or send one immediately in Live guide |
 | <kbd>L</kbd> | Open Listen or stop the session |
 | <kbd>A</kbd> | Ask with a screenshot |
 | <kbd>S</kbd> | Open settings |
 
-Change a shortcut in **Settings → Controls → Edit shortcuts**. Click **Edit**, press the new combination and save. During a session the mute shortcuts for active sources also work with Glass hidden.
+Change a shortcut in **Settings → Controls → Edit shortcuts**. Click **Edit**, press the new combination and save. In Realtime and Transcript, the mute shortcuts for active sources also work with Glass hidden.
 
 ## Configuration and development
 
