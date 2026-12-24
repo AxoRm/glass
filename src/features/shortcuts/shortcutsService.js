@@ -28,7 +28,8 @@ class ShortcutsService {
 
     async openShortcutSettingsWindow () {
         const keybinds = await this.loadKeybinds();
-        const shortcutWin = this.windowPool.get('shortcut-settings');
+        const shortcutWin = await require('../../window/windowManager').ensureFeatureWindow('shortcut-settings');
+        if (!shortcutWin) return { success: false, error: 'Could not open shortcuts. Try again.' };
         shortcutWin.webContents.send('shortcut:loadShortcuts', keybinds);
 
         globalShortcut.unregisterAll();
@@ -235,7 +236,7 @@ class ShortcutsService {
 
     _toggleSettingsWindow() {
         const settingsWindow = this.windowPool.get('settings');
-        const shouldShow = !(settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.isVisible());
+        const shouldShow = !settingsWindow?.requestedVisible;
         internalBridge.emit('window:requestVisibility', { name: 'settings', visible: shouldShow });
     }
 

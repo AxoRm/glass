@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 ipcRenderer.on('window:hidden', () => window.dispatchEvent(new Event('glass-window-hidden')));
+ipcRenderer.on('window:shown', () => window.dispatchEvent(new Event('glass-window-shown')));
 
 contextBridge.exposeInMainWorld('api', {
   // Platform information for renderer processes
@@ -143,6 +144,19 @@ contextBridge.exposeInMainWorld('api', {
 
   // src/ui/app/PickleGlassApp.js
   pickleGlassApp: {
+    onPanelLifecycle: (check, restore) => {
+      const request = async (_, id) => {
+        try { ipcRenderer.send('panel:idle-state', id, await check()); }
+        catch { ipcRenderer.send('panel:idle-state', id, { canRelease: false }); }
+      };
+      const resume = (_, state) => restore(state);
+      ipcRenderer.on('panel:check-idle', request);
+      ipcRenderer.on('panel:restore', resume);
+      return () => {
+        ipcRenderer.removeListener('panel:check-idle', request);
+        ipcRenderer.removeListener('panel:restore', resume);
+      };
+    },
     // Listeners
     onClickThroughToggled: (callback) => ipcRenderer.on('click-through-toggled', callback),
     removeOnClickThroughToggled: (callback) => ipcRenderer.removeListener('click-through-toggled', callback),
@@ -263,6 +277,8 @@ contextBridge.exposeInMainWorld('api', {
     resetTray: () => ipcRenderer.invoke('settings:reset-tray'),
     getSystemTrayIcons: () => ipcRenderer.invoke('settings:get-system-tray-icons'),
     setSystemTrayIcon: id => ipcRenderer.invoke('settings:set-system-tray-icon', id),
+    getProcessSettings: () => ipcRenderer.invoke('settings:get-processes'),
+    setResourceMode: value => ipcRenderer.invoke('settings:set-resource-mode', value),
     getContentProtectionStatus: () => ipcRenderer.invoke('get-content-protection-status'),
     toggleContentProtection: () => ipcRenderer.invoke('toggle-content-protection'),
     getCurrentShortcuts: () => ipcRenderer.invoke('settings:getCurrentShortcuts'),

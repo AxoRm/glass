@@ -88,6 +88,7 @@ class AskService {
     }
 
     async toggleAskButton(inputScreenOnly = false) {
+        if (!await getWindowManager().ensureFeatureWindow('ask')) return;
         const askWindow = getWindowPool()?.get('ask');
 
         if (inputScreenOnly && (!askWindow || !askWindow.isVisible() || this.state.showTextInput)) {
@@ -283,6 +284,7 @@ class AskService {
      */
     async sendMessage(userPrompt, conversationHistoryRaw = [], includeScreen = true) {
         if (!getWindowPool()?.get('header')?.isVisible()) return { success: false, error: 'Glass is hidden.' };
+        if (!await getWindowManager().ensureFeatureWindow('ask')) return { success: false, error: 'Could not open Ask. Try again.' };
         const effectivePrompt = this._resolveEffectivePrompt(userPrompt);
         const userRequest = effectivePrompt || 'Analyze the current screen and provide the most relevant help right now.';
 

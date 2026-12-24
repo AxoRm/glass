@@ -1,4 +1,4 @@
-const { BrowserWindow, globalShortcut, screen, app, shell } = require('electron');
+const { BrowserWindow, globalShortcut, screen, app, shell, nativeImage } = require('electron');
 const WindowLayoutManager = require('./windowLayoutManager');
 const SmoothMovementManager = require('./smoothMovementManager');
 const path = require('node:path');
@@ -6,6 +6,9 @@ const os = require('os');
 const shortcutsService = require('../features/shortcuts/shortcutsService');
 const internalBridge = require('../bridge/internalBridge');
 const permissionRepository = require('../features/common/repositories/permission');
+const appearance = require('../features/settings/traySettings');
+const processSettings = require('../features/settings/processSettings');
+const PanelResources = require('./panelResources');
 
 /* ────────────────[ GLASS BYPASS ]─────────────── */
 let liquidGlass;
@@ -33,20 +36,87 @@ let lastVisibleWindows = new Set(['header']);
 
 let currentHeaderState = 'apikey';
 const windowPool = new Map();
+const panelResources = new PanelResources({
+    mode: processSettings.mode,
+    isIdle: name => {
+        if (currentHeaderState !== 'main' || lastVisibleWindows.has(name)) return false;
+        if (name === 'listen') {
+            const listen = require('../features/listen/listenService');
+            if (listen.isSessionActive() || listen.closing || listen.completed) return false;
+        }
+        if (name === 'ask') {
+            const { state } = require('../features/ask/askService');
+            if (state.isLoading || state.isStreaming || state.currentResponse || state.voiceDraft) return false;
+        }
+        return true;
+    },
+});
 
 function registerWindow(name, win) {
     windowPool.set(name, win);
+    win.requestedVisible = false;
+    applyWindowAppearance(win);
+    win.on('page-title-updated', event => event.preventDefault());
+    if (processSettings.panelNames.includes(name)) {
+        panelResources.watch(name, win);
+        win.loaded = new Promise(resolve => {
+            win.webContents.once('did-finish-load', () => {
+                panelResources.restore(name, win);
+                resolve(true);
+                panelResources.schedule(name);
+            });
+            win.webContents.on('did-fail-load', (_event, code, message, _url, isMainFrame) => {
+                if (!isMainFrame || win.isDestroyed()) return;
+                console.warn('[WindowManager]', name, code, message);
+                win.destroy();
+            });
+            win.once('closed', () => resolve(false));
+        });
+    }
     win.on('hide', () => {
         if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send('window:hidden');
     });
+    win.on('closed', () => {
+        if (windowPool.get(name) === win) windowPool.delete(name);
+    });
 }
+
+async function ensureFeatureWindow(name) {
+    if (!processSettings.panelNames.includes(name) || currentHeaderState !== 'main' || !windowPool.get('header')?.isVisible()) return null;
+    createFeatureWindows(windowPool.get('header'), [name]);
+    const win = windowPool.get(name);
+    if (!win || win.isDestroyed()) return null;
+    panelResources.cancel(name);
+    win.requestedVisible = true;
+    if (!await win.loaded || win.isDestroyed() || !win.requestedVisible || !windowPool.get('header')?.isVisible()) return null;
+    return win;
+}
+
+function preloadFeatureWindows() {
+    if (processSettings.mode() === 'fast') createFeatureWindows(windowPool.get('header'), processSettings.panelNames);
+}
+
+internalBridge.on('windows:resource-mode-changed', () => {
+    if (currentHeaderState === 'main') preloadFeatureWindows();
+    panelResources.updateMode();
+});
+
+function applyWindowAppearance(win) {
+    const { name, iconDataUrl } = appearance.getSettings();
+    win.setTitle(name);
+    if (process.platform !== 'darwin') win.setIcon(nativeImage.createFromDataURL(iconDataUrl));
+}
+
+internalBridge.on('tray:appearance-changed', () => {
+    for (const win of windowPool.values()) if (!win.isDestroyed()) applyWindowAppearance(win);
+});
+
 const shouldOpenDevTools = () => !app.isPackaged && process.env.GLASS_DEVTOOLS === '1';
 
 let tray;
 function setupTray() {
     if (tray) return;
-    const { Tray, Menu, nativeImage } = require('electron');
-    const appearance = require('../features/settings/traySettings');
+    const { Tray, Menu } = require('electron');
     const icon = nativeImage.createFromDataURL(appearance.getSettings().iconDataUrl);
     tray = new Tray(icon.resize({ width: 20, height: 20 }));
     const listen = require('../features/listen/listenService');
@@ -55,19 +125,20 @@ function setupTray() {
     let muted = {};
     const update = () => {
         const { name } = appearance.getSettings();
+        const label = process.platform === 'darwin' ? name : name.replace(/&/g, '&&');
         const status = [muted.mic && 'Mic off', muted.system && 'System audio off'].filter(Boolean);
         tray.setToolTip(active ? [name, 'Listen', ...status].join(' · ') : name);
         tray.setContextMenu(Menu.buildFromTemplate([
-            { label: process.platform === 'darwin' ? name : name.replace(/&/g, '&&'), enabled: false },
+            { label, enabled: false },
             { type: 'separator' },
-            { label: 'Show Glass', click: () => shortcutsService.toggleAllWindowsVisibility(true) },
-            { label: 'Hide Glass', click: () => shortcutsService.toggleAllWindowsVisibility(false) },
+            { label: `Show ${label}`, click: () => shortcutsService.toggleAllWindowsVisibility(true) },
+            { label: `Hide ${label}`, click: () => shortcutsService.toggleAllWindowsVisibility(false) },
             { label: 'Instructions', click: openLoginPage },
             { label: muted.mic ? 'Unmute microphone' : 'Mute microphone', visible: active && source !== 'system', click: () => listen.toggleInput('mic') },
             { label: muted.system ? 'Unmute system audio' : 'Mute system audio', visible: active && source !== 'mic', click: () => listen.toggleInput('system') },
             { label: 'Stop listening', visible: active, click: () => listen.closeSession() },
             { type: 'separator' },
-            { label: 'Quit Glass', click: () => app.quit() },
+            { label: `Quit ${label}`, click: () => app.quit() },
         ]));
     };
     internalBridge.on('listen:active', (running, selected) => {
@@ -111,7 +182,7 @@ function updateChildWindowLayouts(animated = true) {
 }
 
 const showSettingsWindow = () => {
-    internalBridge.emit('window:requestVisibility', { name: 'settings', visible: !windowPool.get('settings')?.isVisible() });
+    internalBridge.emit('window:requestVisibility', { name: 'settings', visible: !windowPool.get('settings')?.requestedVisible });
 };
 
 const hideSettingsWindow = () => {
@@ -261,6 +332,10 @@ function changeAllWindowsVisibility(windowPool, targetVisibility) {
       windowPool.forEach((win, name) => {
         if (win && !win.isDestroyed() && win.isVisible()) {
           lastVisibleWindows.add(name);
+        } else if (win?.requestedVisible) {
+          win.requestedVisible = false;
+          win.showWhenReady = false;
+          panelResources.schedule(name);
         }
       });
   
@@ -291,15 +366,15 @@ function changeAllWindowsVisibility(windowPool, targetVisibility) {
  */
 async function handleWindowVisibilityRequest(windowPool, layoutManager, movementManager, name, shouldBeVisible) {
     console.log(`[WindowManager] Request: set '${name}' visibility to ${shouldBeVisible}`);
-    const win = windowPool.get(name);
-
-    if (!win || win.isDestroyed()) {
-        console.warn(`[WindowManager] Window '${name}' not found or destroyed.`);
+    const win = shouldBeVisible ? await ensureFeatureWindow(name) : windowPool.get(name);
+    if (!win || win.isDestroyed()) return;
+    if (!shouldBeVisible) {
+        win.requestedVisible = false;
+        lastVisibleWindows.delete(name);
+        panelResources.schedule(name);
+    } else if (!win.requestedVisible || !windowPool.get('header')?.isVisible()) {
         return;
     }
-
-    if (shouldBeVisible && !windowPool.get('header')?.isVisible()) return;
-    if (!shouldBeVisible) lastVisibleWindows.delete(name);
     if (name !== 'settings') {
         const isCurrentlyVisible = win.isVisible();
         if (isCurrentlyVisible === shouldBeVisible) {
@@ -507,6 +582,7 @@ function createFeatureWindows(header, namesToCreate) {
             // settings
             case 'settings': {
                 const settings = new BrowserWindow({ ...commonChildOptions, width:400, height:540, parent:undefined });
+                settings.on('show', () => settings.webContents.send('window:shown'));
                 settings.once('ready-to-show', () => {
                     settings.readyForSettings = true;
                     if (settings.showWhenReady) internalBridge.emit('window:requestVisibility', { name: 'settings', visible: true });
@@ -597,6 +673,7 @@ function createFeatureWindows(header, namesToCreate) {
 }
 
 function destroyFeatureWindows() {
+    panelResources.clear();
     require('../features/listen/listenService').closeSession();
     const featureWindows = ['listen','ask','settings','shortcut-settings'];
 
@@ -707,7 +784,7 @@ function createWindows() {
     setupWindowController(windowPool, layoutManager, movementManager);
 
     if (currentHeaderState === 'main') {
-        createFeatureWindows(header, ['listen', 'ask', 'settings', 'shortcut-settings']);
+        preloadFeatureWindows();
     }
 
     header.setContentProtection(isContentProtectionOn);
@@ -799,7 +876,7 @@ const handleHeaderStateChanged = (state) => {
     }
 
     if (state === 'main') {
-        createFeatureWindows(windowPool.get('header'));
+        preloadFeatureWindows();
     } else {         // 'apikey' | 'permission'
         destroyFeatureWindows();
     }
@@ -822,4 +899,5 @@ module.exports = {
     getHeaderPosition,
     moveHeaderTo,
     adjustWindowHeight,
+    ensureFeatureWindow,
 };

@@ -1,4 +1,4 @@
-const { launch } = require('./check-package');
+const { launch, panel } = require('./check-package');
 const { chromium } = require('playwright-core');
 const { WebSocketServer } = require('ws');
 const fs = require('fs');
@@ -152,14 +152,10 @@ async function run() {
             ),
             true
         );
-        const page = id => app.windows().find(p => p.url().endsWith('view=' + id));
-        listen = page('listen');
-        settings = page('settings');
-        ask = page('ask');
-        editor = page('shortcut-settings');
         await shot(header, 'toolbar');
         await button(header, 'Settings').click();
-        await wait(400);
+        settings = await panel(app, 'settings');
+        await button(settings, 'Refresh models').waitFor();
         await shot(settings, 'models');
         await button(settings, 'Refresh models').click();
         await settings.getByText('Model list updated.').waitFor();
@@ -195,7 +191,8 @@ async function run() {
         await settings.getByText('Ctrl+Alt+N', { exact: true }).waitFor();
         await shot(settings, 'controls');
         await button(settings, 'Edit shortcuts').click();
-        await wait(300);
+        editor = await panel(app, 'shortcut-settings');
+        await button(editor, 'Save').waitFor();
         await shot(editor, 'editor');
         await button(editor, 'Edit Mute or unmute mic').click();
         await editor.keyboard.press('Control+Alt+B');
@@ -207,7 +204,8 @@ async function run() {
         if ((await vis()).some(([url, v]) => url.endsWith('view=settings') && v)) await button(settings, 'Close settings').click();
         log('settings OK');
         await button(header, 'Listen').click();
-        await wait(500);
+        listen = await panel(app, 'listen');
+        await button(listen, 'Realtime').waitFor();
         log(JSON.stringify(await vis()));
         await shot(listen, 'listen');
         await button(listen, 'Realtime').click();
@@ -242,10 +240,12 @@ async function run() {
             await web.locator('textarea').fill('Continue speaking text over interruptions. QA');
             await web.getByLabel('Name', { exact: true }).fill('My audio prompt 2');
             await button(web, 'Save').click();
-            await web.getByText('Saved').waitFor();
+            await button(web, 'My audio prompt 2').waitFor();
+            await listen.waitForFunction(() => document.querySelector('pickle-glass-app')?.shadowRoot
+                .querySelector('listen-view')?.options?.presets.some(item => item.title === 'My audio prompt 2'));
         }
         await choose(combo(listen, 'Instruction'), web ? { label: 'My audio prompt 2' } : 'live-answers');
-        await listen.evaluate(() => {
+        const mockInputs = () => listen.evaluate(() => {
             const context = (window.context = new AudioContext());
             window.qaTracks = [];
             const create = freq => {
@@ -264,6 +264,7 @@ async function run() {
             navigator.mediaDevices.getUserMedia = async () => create(330);
             navigator.mediaDevices.getDisplayMedia = async () => create(660);
         });
+        await mockInputs();
         await button(listen, 'Start Realtime').click();
         await listen.getByText(/^● /).waitFor();
         await wait(950);
@@ -354,14 +355,20 @@ async function run() {
         send({ type: 'response.done', response: { id: 'r1', status: 'completed' } });
         await listen.getByText(/обращения к серверу/).waitFor();
         await shot(listen, 'answer');
+        await header.evaluate(() => window.api.settingsView.setResourceMode('memory'));
+        const hiddenAt = count;
         await header.locator('.hide').click();
-        await wait(450);
+        await wait(3650);
         assert.ok((await vis()).every(([, v]) => !v));
+        assert.ok(!listen.isClosed() && count > hiddenAt + 5);
+        assert.ok(settings.isClosed() && editor.isClosed());
         assert.ok((await toggle('Ctrl+Alt+N')).ok);
         await wait(800);
         assert.ok(level().every(n => n > 500));
         await app.evaluate(() => global.qaReq('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
         await wait(350);
+        await listen.getByText(/обращения к серверу/).waitFor();
+        await header.evaluate(() => window.api.settingsView.setResourceMode('balanced'));
         await button(listen, 'Stop').click();
         await listen.getByText('Stopped').waitFor();
         await wait(250);
@@ -396,13 +403,15 @@ async function run() {
             }
         });
         await header.locator('.ask-action').click();
-        await wait(300);
+        ask = await panel(app, 'ask');
+        await ask.getByLabel('Question').waitFor();
         await shot(ask, 'question');
         await ask.getByLabel('Question').fill('Test screenshot');
         await ask.locator('.submit-btn').click();
         await wait(120);
+        await header.evaluate(() => window.api.settingsView.setResourceMode('memory'));
         await header.locator('.hide').click();
-        await wait(1450);
+        await wait(3650);
         log('during hide', JSON.stringify(await app.evaluate(() => [global.qaCalls, global.qaShots, global.qaShows])));
         assert.ok((await vis()).every(([, v]) => !v));
         assert.equal(await app.evaluate(() => global.qaShots), 1);
@@ -427,6 +436,7 @@ async function run() {
         await shot(ask, 'reply');
         assert.ok(await ask.evaluate(() => innerHeight > 135));
         await ask.getByText('Hidden response', { exact: false }).first().waitFor();
+        await header.evaluate(() => window.api.settingsView.setResourceMode('balanced'));
         await app.evaluate(() => {
             global.qaShows = [];
         });
@@ -440,11 +450,15 @@ async function run() {
         await button(ask, 'Close answer').click();
         log('ask visibility OK');
         await button(header, 'Listen').click();
-        await realtimeModel.waitFor();
-        assert.equal(await selected(realtimeEffort), 'high');
-        assert.equal(await selected(filter), 'near_field');
-        await choose(realtimeModel, 'gpt-realtime');
-        await choose(filter, 'off');
+        assert.ok(listen.isClosed());
+        listen = await panel(app, 'listen');
+        await mockInputs();
+        const reopenedModel = combo(listen, 'Model');
+        await reopenedModel.waitFor();
+        assert.equal(await selected(combo(listen, 'Reasoning effort')), 'high');
+        assert.equal(await selected(combo(listen, 'Noise filter')), 'near_field');
+        await choose(reopenedModel, 'gpt-realtime');
+        await choose(combo(listen, 'Noise filter'), 'off');
         await choose(combo(listen, 'Audio source'), 'system');
         await button(listen, 'Start Realtime').click();
         await listen.getByText(/^● /).waitFor();

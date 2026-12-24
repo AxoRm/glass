@@ -110,6 +110,8 @@ export class ShortcutSettingsView extends LitElement {
         if (!window.api) return;
         this.loadShortcutsHandler = (event, keybinds) => {
             this.shortcuts = keybinds;
+            this.originalShortcuts = JSON.stringify(keybinds);
+            this.discarded = false;
             this.isLoading = false;
         };
         window.api.shortcutSettingsView.onLoadShortcuts(this.loadShortcutsHandler);
@@ -120,6 +122,11 @@ export class ShortcutSettingsView extends LitElement {
         if (window.api && this.loadShortcutsHandler) {
             window.api.shortcutSettingsView.removeOnLoadShortcuts(this.loadShortcutsHandler);
         }
+    }
+
+    getReleaseState() {
+        return { canRelease: Boolean(this.discarded || this.isLoading ||
+            (!this.capturingKey && JSON.stringify(this.shortcuts) === this.originalShortcuts)) };
     }
 
     handleKeydown(e, shortcutKey){
@@ -188,6 +195,7 @@ export class ShortcutSettingsView extends LitElement {
         if (!window.api) return;
         this.feedback = {};
         const result = await window.api.shortcutSettingsView.saveShortcuts(this.shortcuts);
+        if (result.success) this.discarded = true;
         if (!result.success) {
             alert('Failed to save shortcuts: ' + result.error);
         }
@@ -195,6 +203,7 @@ export class ShortcutSettingsView extends LitElement {
 
     handleClose() {
         if (!window.api) return;
+        this.discarded = true;
         this.feedback = {};
         window.api.shortcutSettingsView.closeShortcutSettingsWindow();
     }

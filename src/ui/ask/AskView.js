@@ -900,6 +900,12 @@ export class AskView extends LitElement {
         }
     }
 
+    getReleaseState() {
+        const draft = this.shadowRoot?.getElementById('textInput')?.value;
+        return { canRelease: !this.isLoading && !this.isStreaming && !this.currentResponse &&
+            !this.voiceDraft && !draft && this.includeScreen };
+    }
+
     disconnectedCallback() {
         super.disconnectedCallback();
 

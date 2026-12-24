@@ -14,6 +14,7 @@ const permissionService = require('../features/common/services/permissionService
 const encryptionService = require('../features/common/services/encryptionService');
 const traySettings = require('../features/settings/traySettings');
 const device = require('../features/settings/deviceSettings');
+const processSettings = require('../features/settings/processSettings');
 
 module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
@@ -59,6 +60,8 @@ module.exports = {
     ipcMain.handle('settings:reset-tray', () => traySettings.reset());
     ipcMain.handle('settings:get-system-tray-icons', () => traySettings.getSystemIcons());
     ipcMain.handle('settings:set-system-tray-icon', (_, id) => traySettings.setSystemIcon(id));
+    ipcMain.handle('settings:get-processes', () => processSettings.getSettings());
+    ipcMain.handle('settings:set-resource-mode', (_, value) => processSettings.setMode(value));
     ipcMain.handle('settings:clear-api-key', async (e, { provider }) => await settingsService.clearApiKey(provider));
     ipcMain.handle('settings:set-selected-model', async (e, { type, modelId }) => await settingsService.setSelectedModel(type, modelId));    
 

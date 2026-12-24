@@ -49,10 +49,23 @@ async function close(app) {
     throw new Error('The native application did not exit after closing.');
 }
 
+async function panel(app, name) {
+    const matches = page => !page.isClosed() && page.url().includes('view=' + name);
+    for (let attempt = 0; attempt < 160; attempt++) {
+        const page = app.windows().find(matches);
+        if (page) {
+            await page.locator(name + '-view').waitFor({ state: 'attached' });
+            return page;
+        }
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('Panel did not open: ' + name);
+}
+
 async function checkAsk(app, header) {
     const shortcut = await header.evaluate(async () => (await window.api.settingsView.getCurrentShortcuts()).nextStep);
     await header.locator('.ask-action').click();
-    const ask = app.windows().find(page => page.url().includes('view=ask'));
+    const ask = await panel(app, 'ask');
     await ask.getByPlaceholder('Ask a question (' + shortcut).waitFor();
     const view = ask.locator('ask-view');
     await view.evaluate(el => {
@@ -219,7 +232,7 @@ async function check() {
     }
 }
 
-module.exports = { launch, close };
+module.exports = { launch, close, panel };
 if (require.main === module)
     check().catch(error => {
         console.error(error);

@@ -44,11 +44,17 @@ class ListenService {
     async handleListenRequest(action) {
         if (this.active) return this.closeSession();
         if (this.closing) await this.closing;
-        const show = action === 'Listen' && !pool().get('listen')?.isVisible();
-        internalBridge.emit('window:requestVisibility', { name: 'listen', visible: show });
+        const win = await require('../../window/windowManager').ensureFeatureWindow('listen');
+        if (!win) {
+            this.setHeader('beforeSession');
+            return;
+        }
+        const show = action === 'Listen' && !win.isVisible();
+        const finished = this.completed;
         this.completed = false;
+        internalBridge.emit('window:requestVisibility', { name: 'listen', visible: show });
         this.setHeader(show ? 'configuring' : 'beforeSession');
-        if (show) this.sendToRenderer('listen:state', { phase: 'setup' });
+        if (show || finished) this.sendToRenderer('listen:state', { phase: 'setup' });
     }
 
     async getOptions() {

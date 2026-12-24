@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.1">Glass 0.4.1</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.2">Glass 0.4.2</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -45,7 +45,7 @@
 
 При включённой защите окна Glass не видны на скриншотах, при захвате экрана или отдельного окна и на видеозаписи экрана в [поддерживаемых приложениях](https://www.electronjs.org/docs/latest/api/browser-window#winsetcontentprotectionenable-macos-windows). Включить или выключить защиту можно в **Settings → Controls → Hide Glass from supported screen captures**.
 
-**Если кто-то смотрит на ваш монитор**, нажмите **Hide**, чтобы убрать панель с экрана. Вернуть её можно через **Ctrl + Alt + H** в Windows и Linux или **⌘ + ⌥ + H** на Mac. В меню трея для этого есть команда **Show Glass**.
+**Если кто-то смотрит на ваш монитор**, нажмите **Hide**, чтобы убрать панель с экрана. Вернуть её можно через **Ctrl + Alt + H** в Windows и Linux или **⌘ + ⌥ + H** на Mac. В трее выберите **Show** с именем приложения. По умолчанию это **Show Glass**.
 
 **Если скрыть панель во время разговора, аудиосессия продолжится.** Чтобы завершить её, нажмите **Stop**. Можно настроить [запуск сразу в трее](docs/HIDDEN-LAUNCH-RU.md).
 
@@ -122,16 +122,32 @@
 
 Найдите шаблон по названию или фрагменту текста. Нажмите **Use a copy**, чтобы изменить копию, или **New instruction**, чтобы начать с нуля. Сохраните инструкцию и выберите её в **Settings → Models → Instruction for Ask** или в **Listen** перед следующей сессией.
 
-## Провайдеры и значки трея
+## Провайдеры и значок приложения
 
 <p align="center">
   <img src="docs/readme/providers.png" width="43%" alt="Вкладка Providers с полем для названия локальной модели Ollama">
   <img src="docs/readme/tray.png" width="43%" alt="В Windows icons выбран стандартный значок окна Application">
 </p>
 
-В **Settings → Controls → Tray icon** введите название и нажмите **Save name**. Название видно при наведении и в меню трея. Для стандартного значка окна в Windows выберите **Windows icons → Application**. Меняется только значок в трее. Glass остаётся виден в диспетчере задач.
+В **Settings → Controls → Icon** введите имя и нажмите **Save name**. Имя сразу появится в меню трея, во всплывающей подсказке и заголовках окон. Значок меняется в трее, а в Windows и Linux ещё и у окон. Для стандартного значка Windows выберите **Windows icons → Application**.
 
-Можно выбрать PNG или JPG до 5 МБ, а в Windows ещё и ICO. Glass сохраняет копию, поэтому исходный файл можно переместить. **Reset tray** возвращает название Glass и исходный значок.
+Можно выбрать PNG или JPG до 5 МБ, а в Windows ещё и ICO. Glass сохраняет копию, поэтому исходный файл можно переместить. **Reset** возвращает имя Glass и исходный значок. Имя исполняемого файла остаётся прежним.
+
+## Как снизить расход памяти
+
+<p align="center">
+  <img src="docs/readme/performance.png" width="43%" alt="В разделе Performance выбран режим Balanced, запущено пять процессов">
+</p>
+
+Откройте **Settings → Controls → Performance**. Рядом с заголовком видно текущее число процессов Glass. Оно зависит от открытых панелей, системы и работы со звуком.
+
+| Режим | Как работает |
+| --- | --- |
+| **Balanced** | Glass загружает панель при первом открытии и держит её в памяти. Это режим по умолчанию. |
+| **Save memory** | Через три секунды после закрытия пустой панели Glass освобождает её память. В следующий раз панель может открыться чуть медленнее. |
+| **Fast switching** | Все панели загружаются заранее. Они быстрее открываются и занимают больше памяти. |
+
+Режим можно менять во время разговора. Glass продолжит слушать и сохранит открытые ответы и черновики. Выбранный режим сохранится после перезапуска.
 
 ## Горячие клавиши
 

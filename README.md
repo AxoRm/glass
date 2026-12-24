@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/Glass-0.4.1-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/Glass-0.4.2-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.1">Glass 0.4.1</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.1/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.2">Glass 0.4.2</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.2/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">All releases</a>
 </p>
 
@@ -45,7 +45,7 @@ These builds are unsigned. Windows or macOS may show a warning. Download from th
 
 With protection on, Glass windows stay out of screenshots, screen and window captures, and screen recordings in [supported apps](https://www.electronjs.org/docs/latest/api/browser-window#winsetcontentprotectionenable-macos-windows). Turn protection on or off in **Settings → Controls → Hide Glass from supported screen captures**.
 
-**If someone can see your monitor**, click **Hide** to take the overlay off your screen. Press **Ctrl + Alt + H** on Windows or Linux, or **⌘ + ⌥ + H** on Mac, to bring it back. You can also choose **Show Glass** in the tray.
+**If someone can see your monitor**, click **Hide** to take the overlay off your screen. Press **Ctrl + Alt + H** on Windows or Linux, or **⌘ + ⌥ + H** on Mac, to bring it back. In the tray menu, choose **Show** followed by the app name. The default is **Show Glass**.
 
 **Hiding the overlay keeps an active audio session running.** Use **Stop** to end it. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
 
@@ -122,16 +122,32 @@ Open **Edit instructions** in **Listen** or **Settings → Models**. The library
 
 Search by name or by a phrase in the prompt. Select **Use a copy** to change a template or **New instruction** to start from scratch. Save it, then choose it in **Settings → Models → Instruction for Ask** or in **Listen** before the next session.
 
-## Providers and tray icons
+## Providers and app icons
 
 <p align="center">
   <img src="docs/readme/providers.png" width="43%" alt="Providers with the local Ollama model field open">
   <img src="docs/readme/tray.png" width="43%" alt="Windows icons with the generic Application icon selected">
 </p>
 
-In **Settings → Controls → Tray icon**, enter a name and click **Save name**. The name appears in the tray menu and tooltip. On Windows, choose **Windows icons → Application** for the standard window icon. This changes the tray icon only. Glass stays listed in Task Manager.
+In **Settings → Controls → Icon**, enter a name and click **Save name**. The tray menu, tooltip and window titles update immediately. Your icon appears in the tray and, on Windows and Linux, on app windows too. For the standard Windows icon, choose **Windows icons → Application**.
 
-You can also choose a PNG or JPG up to 5 MB, or an ICO on Windows. Glass saves a copy, so you can move the original. **Reset tray** restores the Glass name and icon.
+Choose a PNG or JPG up to 5 MB, or an ICO on Windows. Glass saves a copy, so you can move the original. **Reset** restores the Glass name and icon. The executable keeps its original name.
+
+## Manage memory use
+
+<p align="center">
+  <img src="docs/readme/performance.png" width="43%" alt="Performance settings with Balanced selected and five processes running">
+</p>
+
+Open **Settings → Controls → Performance** to see how many processes Glass is running. The count varies with your operating system, open panels and audio sessions.
+
+| Mode | How it works |
+| --- | --- |
+| **Balanced** | Glass loads each panel the first time you open it and keeps it ready. This is the default. |
+| **Save memory** | Glass frees memory three seconds after you close an empty panel. Reopening it may take a little longer. |
+| **Fast switching** | Glass loads every panel in advance. Panels open faster and use more memory. |
+
+You can switch modes during a call. Glass keeps your audio session running and retains your drafts and answers. It remembers your choice the next time you start the app.
 
 ## Keyboard shortcuts
 

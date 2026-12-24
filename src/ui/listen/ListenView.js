@@ -116,7 +116,8 @@ export class ListenView extends LitElement {
         try {
             const [options, keys] = await Promise.all([api.options(), window.api.settingsView.getCurrentShortcuts()]);
             if (this.phase !== 'setup' || this.latest !== request) return;
-            if (!keep || !this.options || this.options.local !== options.local) {
+            const reset = !keep || !this.options || this.options.local !== options.local;
+            if (reset) {
                 this.mode = options.mode;
                 this.source = options.source;
                 this.model = options.model;
@@ -130,10 +131,22 @@ export class ListenView extends LitElement {
             if (!options.presets.some(p => p.id === this.presetId)) this.presetId = '';
             this.options = options;
             this.keys = keys;
+            if (reset) this.savedSetup = JSON.stringify(this.setupState());
         } catch { this.error = 'Could not load audio settings. Reopen Listen.'; }
     }
 
+    setupState() {
+        return [this.mode, this.source, this.model, this.effort, this.noiseReduction, this.presetId, this.language, this.displayId];
+    }
+
+    getReleaseState() {
+        if (!this.options && !this.error) return { canRelease: false, retry: true };
+        return { canRelease: this.phase === 'setup' && Boolean(this.options) && !this.error && !this.preview &&
+            !this.working && this.savedSetup === JSON.stringify(this.setupState()) };
+    }
+
     setPhase({ phase, error }) {
+        const previous = this.phase;
         this.phase = phase;
         this.preview = null;
         this.working = '';
@@ -141,7 +154,7 @@ export class ListenView extends LitElement {
         this.updatingFilter = null;
         this.filterError = '';
         clearInterval(this.timer);
-        if (phase === 'setup') this.load(Boolean(error));
+        if (phase === 'setup') this.load(previous === 'setup' || Boolean(error));
         if (phase === 'connecting') {
             this.muted = {};
             this.responses = [];

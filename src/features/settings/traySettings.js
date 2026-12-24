@@ -81,7 +81,7 @@ function save(settings) {
         internalBridge.emit('tray:appearance-changed');
         return { success: true };
     } catch {
-        return { success: false, error: 'Could not save tray settings. Try again.' };
+        return { success: false, error: 'Could not save appearance. Try again.' };
     }
 }
 
@@ -98,7 +98,7 @@ async function chooseIcon(parent) {
     choosing = true;
     try {
         const options = {
-            title: 'Choose tray icon',
+            title: 'Choose app icon',
             properties: ['openFile'],
             filters: [{ name: 'Images', extensions }],
         };

@@ -75,6 +75,9 @@ export class PickleGlassApp extends LitElement {
         super.connectedCallback();
         
         if (window.api) {
+            this.stopLifecycle = window.api.pickleGlassApp.onPanelLifecycle(
+                () => this.getReleaseState(), state => this.restoreWindowState(state)
+            );
             window.api.pickleGlassApp.onClickThroughToggled((_, isEnabled) => {
                 this._isClickThrough = isEnabled;
             });
@@ -82,6 +85,7 @@ export class PickleGlassApp extends LitElement {
     }
 
     disconnectedCallback() {
+        this.stopLifecycle?.();
         super.disconnectedCallback();
         if (window.api) {
             window.api.pickleGlassApp.removeAllClickThroughListeners();
@@ -121,6 +125,18 @@ export class PickleGlassApp extends LitElement {
         if (window.api) {
             await window.api.common.quitApplication();
         }
+    }
+
+    async getReleaseState() {
+        await this.updateComplete;
+        const view = this.shadowRoot.querySelector('ask-view,listen-view,settings-view,shortcut-settings-view');
+        return view?.getReleaseState?.() || { canRelease: false };
+    }
+
+    async restoreWindowState(state) {
+        await this.updateComplete;
+        const view = this.shadowRoot.querySelector('settings-view');
+        await view?.restoreWindowState(state);
     }
 
 

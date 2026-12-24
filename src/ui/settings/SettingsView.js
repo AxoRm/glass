@@ -5,6 +5,11 @@ import '../GlassSelect.js';
 
 const api = window.api.settingsView;
 const panels = ['Models', 'Local', 'Providers', 'Controls'];
+const performanceModes = [
+    { id: 'balanced', name: 'Balanced', description: 'Open panels as needed and keep them ready.' },
+    { id: 'memory', name: 'Save memory', description: 'Unload empty panels 3 seconds after closing.' },
+    { id: 'fast', name: 'Fast switching', description: 'Load all panels at startup to open them faster.' },
+];
 
 export class SettingsView extends LitElement {
     static properties = {
@@ -68,14 +73,33 @@ export class SettingsView extends LitElement {
         [type=checkbox] {width:17px; min-height:17px; margin:0; accent-color:#abf2da}
         kbd {font:12px system-ui; color:#c1cada}
         .keys {margin-bottom:20px;display:grid;gap:8px}
-        .tray {border-top:1px solid #343946; padding-top:16px; margin-top:18px}
+        .tray,.performance {border-top:1px solid #343946; padding-top:16px; margin-top:18px}
+        .performance .row {flex-wrap:wrap; margin-bottom:10px}
+        .performance h2 {margin:0}
+        .count {font-size:12px; color:#c1cada; font-variant-numeric:tabular-nums}
+        .modes {display:grid; gap:5px}
+        .modes label {grid-template-columns:16px minmax(0,1fr); gap:1px 10px; align-items:start;
+            border:1px solid transparent; border-radius:10px; padding:8px 10px; cursor:pointer; margin:0}
+        .modes label:hover {background:#232735}
+        .modes label:has(:checked) {background:#203933; border-color:#518d7c; color:#b6f5df}
+        .modes input {grid-row:1/3; margin:calc(.725em - 8px) 0 0; width:16px; height:16px; accent-color:#abf2da;
+            padding:0; cursor:pointer; min-height:0}
+        .modes .muted {font-weight:400; font-size:.94em}
+        .modes label:has(:checked) .muted {color:#c6ddd6}
+        .modes label:has(:focus-visible) {outline:2px solid #abf2da; outline-offset:1px}
+        .modes input:focus-visible {outline:none}
+        .performance p {margin:10px 0 0}
+        .tray button {max-width:100%; overflow-wrap:anywhere}
         h2 {font-size:14px; margin:0 0 12px}
         .tray .row {justify-content:flex-start; flex-wrap:wrap}
         .tray img {width:40px;height:40px;object-fit:contain;flex-shrink:0;
             background:#0f1119; padding:6px; border:1px solid #404657;border-radius:9px}
         .tray form {margin-bottom:15px}
         .tray form label {margin-bottom:6px}
-        .tray form .row {flex-wrap:nowrap}
+        .tray form .row input {flex:1 1 9em}
+        .keys .row {flex-wrap:wrap}
+        .proxy {flex-wrap:wrap}
+        .proxy input {flex:1 1 9em!important}
         .tray p {margin:8px 0 14px}
         .system-icons {border:0; padding:0}
         .system-icons summary {color:#abf2da; font-weight:550}
@@ -93,6 +117,8 @@ export class SettingsView extends LitElement {
         super();
         this.tab = '';
         this.reload = () => this.load();
+        this.onShow = () => { this.visible = true; this.watchProcesses(); };
+        this.onHide = () => { this.visible = false; this.watchProcesses(); };
         this.escape = e => { if (e.key === 'Escape') api.hideSettingsWindow(); };
         this.report = (_event, data) => {
             if (this.busy && typeof data?.progress === 'number') this.progress = Math.round(data.progress) + '%';
@@ -102,6 +128,8 @@ export class SettingsView extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         window.addEventListener('keydown', this.escape);
+        window.addEventListener('glass-window-shown', this.onShow);
+        window.addEventListener('glass-window-hidden', this.onHide);
         for (const event of ['SettingsUpdated','ShortcutsUpdated','PresetsUpdated','UserStateChanged']) api['on' + event](this.reload);
         api.onLocalAIInstallProgress(this.report);
         this.load();
@@ -110,29 +138,99 @@ export class SettingsView extends LitElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         window.removeEventListener('keydown', this.escape);
+        window.removeEventListener('glass-window-shown', this.onShow);
+        window.removeEventListener('glass-window-hidden', this.onHide);
+        clearInterval(this.processTimer);
         for (const event of ['SettingsUpdated','ShortcutsUpdated','PresetsUpdated','UserStateChanged']) api['removeOn' + event](this.reload);
         api.removeOnLocalAIInstallProgress(this.report);
+    }
+
+    watchProcesses() {
+        clearInterval(this.processTimer);
+        if (!this.visible || this.tab !== 'Controls') return;
+        const refresh = async () => {
+            const data = this.data;
+            if (!data) return;
+            const current = await api.getProcessSettings().catch(() => null);
+            if (current && data === this.data && current.count !== data.processes.count) {
+                this.data = { ...data, processes: current };
+            }
+        };
+        refresh();
+        this.processTimer = setInterval(refresh, 1500);
+    }
+
+    updated(changed) {
+        if (changed.has('tab')) this.watchProcesses();
+    }
+
+    async changeMode(event) {
+        const input = event.target;
+        await this.run(() => api.setResourceMode(input.value));
+        await this.updateComplete;
+        if (!input.isConnected) return;
+        const saved = this.shadowRoot.querySelector('.modes input[value="' + this.data.processes.mode + '"]');
+        if (saved) {
+            saved.checked = true;
+            if (!this.shadowRoot.activeElement) saved.focus({ preventScroll: true });
+        }
     }
 
     async load() {
         const request = this.latest = Symbol();
         try {
-            const [state, presets, preset, effort, proxy, protect, keys, user, tray] = await Promise.all([
+            const [state, presets, preset, effort, proxy, protect, keys, user, tray, processes] = await Promise.all([
                 api.getModelSettings(), api.getPresets(), api.getSelectedPresetId(), api.getReasoningEffort(),
                 api.getAiProxyUrl(), api.getContentProtectionStatus(), api.getCurrentShortcuts(), api.getCurrentUser(),
                 api.getTraySettings(),
+                api.getProcessSettings(),
             ]);
             if (!state.success) throw new Error();
             if (this.latest === request) {
                 const entered = state.data.device?.enabled && !this.data?.device?.enabled;
-                this.data = { ...state.data, presets, preset, effort, proxy, protect, keys, user, tray };
+                this.data = { ...state.data, presets, preset, effort, proxy, protect, keys, user, tray, processes };
                 this.tab ||= this.hasModels ? 'Models' : 'Controls';
                 if (entered) {
                     this.tab = 'Local';
                     if (!this.busy) this.scan();
                 }
+                if (this.pendingResume) await this.applyResume();
             }
         } catch { this.error = 'Could not load settings. Try again.'; }
+    }
+
+    getReleaseState() {
+        if (this.error || this.removing) return { canRelease: false };
+        if (!this.data || this.busy || this.systemIconsLoading || this.data.device?.downloading) return { canRelease: false, retry: true };
+        const inputs = [...this.shadowRoot.querySelectorAll('input:not([type=checkbox]):not([type=radio])')];
+        const dirty = inputs.some(input => input.name === 'trayName' ? input.value !== this.data.tray.name
+            : input.name === 'proxy' ? input.value !== (this.data.proxy || '') : input.value.length > 0);
+        return { canRelease: !dirty, resume: {
+            tab: this.tab,
+            scroll: this.shadowRoot.querySelector('main').scrollTop,
+            expanded: [...this.shadowRoot.querySelectorAll('details')].map((el, i) => el.open ? i : -1).filter(i => i >= 0),
+            voice: this.voice,
+            whisper: this.whisper,
+        } };
+    }
+
+    async restoreWindowState(state) {
+        this.pendingResume = state;
+        if (this.data) await this.applyResume();
+    }
+
+    async applyResume() {
+        const state = this.pendingResume;
+        this.pendingResume = null;
+        if (panels.includes(state.tab)) this.tab = state.tab;
+        this.voice = state.voice;
+        this.whisper = state.whisper;
+        await this.updateComplete;
+        const details = [...this.shadowRoot.querySelectorAll('details')];
+        for (const index of state.expanded || []) if (details[index]) details[index].open = true;
+        if (this.shadowRoot.querySelector('.system-icons[open]')) await this.loadSystemIcons();
+        await this.updateComplete;
+        this.shadowRoot.querySelector('main').scrollTop = Number.isFinite(state.scroll) ? state.scroll : 0;
     }
 
     async run(task, notice = '', busy = 'Saving…') {
@@ -344,7 +442,7 @@ export class SettingsView extends LitElement {
     }
 
     controls() {
-        const { keys, proxy, protect, user, tray } = this.data;
+        const { keys, proxy, protect, user, tray, processes } = this.data;
         return html`
             <div class="keys">
                 <div class="row">Show or hide Glass <kbd>${keys.toggleVisibility || 'Off'}</kbd></div>
@@ -361,12 +459,26 @@ export class SettingsView extends LitElement {
                 this.run(() => api.setAiProxyUrl(e.target.elements.proxy.value), 'Proxy settings saved.');
             }}>
                 <label>OpenAI proxy
-                    <span class="row"><input type="url" name="proxy" placeholder="Direct connection" .value=${proxy}>
+                    <span class="row proxy"><input type="url" name="proxy" placeholder="Direct connection" .value=${proxy}>
                     <button ?disabled=${!!this.busy}>Save</button></span>
                 </label>
             </form>
+            <div class="performance">
+                <div class="row"><h2 id="performance-heading">Performance</h2>
+                    <span class="count">${processes.count} ${processes.count === 1 ? 'process' : 'processes'}</span></div>
+                <div class="modes" role="radiogroup" aria-labelledby="performance-heading">
+                    ${performanceModes.map(mode => html`<label>
+                        <input type="radio" name="performance" value=${mode.id} .checked=${processes.mode === mode.id}
+                            aria-labelledby=${'mode-' + mode.id} aria-describedby=${'mode-hint-' + mode.id}
+                            ?disabled=${!!this.busy} @change=${this.changeMode}>
+                        <span id=${'mode-' + mode.id}>${mode.name}</span>
+                        <span class="muted" id=${'mode-hint-' + mode.id}>${mode.description}</span>
+                    </label>`)}
+                </div>
+                <p class="muted">You can switch modes during a call. Your drafts and answers stay open.</p>
+            </div>
             <div class="tray" role="region" aria-labelledby="tray-heading">
-                <h2 id="tray-heading">Tray icon</h2>
+                <h2 id="tray-heading">Icon</h2>
                 <form @submit=${e => {
                     e.preventDefault();
                     const input = e.target.elements.trayName;
@@ -374,23 +486,23 @@ export class SettingsView extends LitElement {
                         const result = await api.setTrayName(input.value);
                         if (result.success) input.value = input.value.trim();
                         return result;
-                    }, 'Tray name saved.');
+                    }, 'App name saved.');
                 }}>
-                    <label for="tray-name">Tray name</label>
+                    <label for="tray-name">App name</label>
                     <div class="row"><input id="tray-name" name="trayName" required maxlength="64" autocomplete="off" .value=${tray.name}>
                         <button ?disabled=${!!this.busy}>Save name</button></div>
                 </form>
                 <div class="row">
-                    <img src=${tray.iconDataUrl} alt="Tray icon preview">
+                    <img src=${tray.iconDataUrl} alt="App icon preview">
                     <button ?disabled=${!!this.busy} @click=${() => this.run(async () => {
                         const result = await api.chooseTrayIcon();
                         if (result.canceled) return;
-                        return result.success ? 'Tray icon saved.' : result;
+                        return result.success ? 'App icon saved.' : result;
                     }, '', 'Choosing image…')}>Choose image…</button>
                     <button ?disabled=${!!this.busy || (!tray.customIcon && tray.name === 'Glass')}
-                        @click=${() => this.run(() => api.resetTray(), 'Default tray restored.')}>Reset tray</button>
+                        @click=${() => this.run(() => api.resetTray(), 'Default name and icon restored.')}>Reset</button>
                 </div>
-                <p class="muted">The name appears on hover and in the tray menu. ${window.api.platform.isWindows ? 'PNG, JPG or ICO' : 'PNG or JPG'} up to 5 MB. Glass keeps a copy of the image.</p>
+                <p class="muted">Updates the tray and window titles. ${window.api.platform.isWindows ? 'PNG, JPG or ICO' : 'PNG or JPG'} up to 5 MB. Glass keeps a copy.</p>
                 ${window.api.platform.isWindows ? html`
                     <details class="system-icons" @toggle=${e => { if (e.target.open) this.loadSystemIcons(); }}>
                         <summary>Windows icons</summary>
@@ -399,7 +511,7 @@ export class SettingsView extends LitElement {
                             <button ?disabled=${!!this.busy} @click=${() => this.loadSystemIcons()}>Try again</button>` : ''}
                         ${this.systemIcons ? html`<div class="icon-grid" role="group" aria-label="Windows icons">
                             ${this.systemIcons.map(icon => html`<button type="button" aria-pressed=${tray.systemIconId === icon.id}
-                                ?disabled=${!!this.busy} @click=${() => this.run(() => api.setSystemTrayIcon(icon.id), 'Tray icon saved.')}>
+                                ?disabled=${!!this.busy} @click=${() => this.run(() => api.setSystemTrayIcon(icon.id), 'App icon saved.')}>
                                 <img src=${icon.iconDataUrl} alt=""><span>${icon.label}</span></button>`)}
                         </div>` : ''}
                     </details>` : ''}
