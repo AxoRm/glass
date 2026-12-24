@@ -35,6 +35,20 @@ These builds are unsigned. Windows or macOS may show a warning. Download from th
 
 </details>
 
+## What you can do with Glass
+
+- **Ask about your screen.** Open **Ask**, leave **Screen** checked and type or paste a question like “Which month had the most orders?”
+- **Ask out loud.** In **Listen → Realtime**, choose **Microphone** to ask a question yourself or **System audio** to get answers to questions you hear on a call.
+- **Read and reuse the answer.** Read it right above your work. Click **Copy answer** and paste it into a chat or document with **Ctrl + V** or **⌘ + V**. **Ask** copies the question and answer together. **Realtime** copies the latest answer.
+
+## Screen capture and privacy
+
+With protection on, Glass windows stay out of screenshots, screen and window captures, and screen recordings in [supported apps](https://www.electronjs.org/docs/latest/api/browser-window#winsetcontentprotectionenable-macos-windows). Turn protection on or off in **Settings → Controls → Hide Glass from supported screen captures**.
+
+**If someone can see your monitor**, click **Hide** to take the overlay off your screen. Press **Ctrl + Alt + H** on Windows or Linux, or **⌘ + ⌥ + H** on Mac, to bring it back. You can also choose **Show Glass** in the tray.
+
+**Hiding the overlay keeps an active audio session running.** Use **Stop** to end it. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
+
 ## First launch
 
 Select **Skip for now** to explore Glass without a key. You can set shortcuts, choose a tray icon and edit instructions. Glass remembers your choice.
@@ -43,12 +57,6 @@ When you want answers, select **Connect a model** or open the **⋮** menu and g
 
 - **Local answers** — Start Ollama, select **Ollama**, enter the model name and click **Load**. Glass downloads the model if needed.
 - **Cloud answers** — Add a provider’s API key. Under **Settings → Models**, choose separate models for answers and speech recognition. OpenAI Realtime uses its own model in **Listen**.
-
-## Hide and restore Glass
-
-Click **Hide** to clear the overlay. Press **Ctrl + Alt + H** on Windows or Linux, or **⌘ + ⌥ + H** on Mac, to bring it back. You can also choose **Show Glass** in the tray.
-
-**Hiding the overlay keeps an active audio session running.** Use **Stop** to end it. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
 
 ## Live answers during a call
 
