@@ -1,0 +1,13 @@
+# Start Glass in the tray
+
+Open Glass once and either connect a model or select **Skip for now**. After that, the `--background` option starts Glass in the tray even without an API key.
+
+- **Windows** — Add a space and `--background` after the closing quote in the shortcut’s **Target** field. From the repository, you can also double-click [Start-Glass-Hidden.vbs](../Start-Glass-Hidden.vbs). It checks `dist/win-unpacked` first, then looks for a portable build in `dist`.
+- **macOS** — Run `open -a Glass --args --background`.
+- **Linux** — Launch the AppImage with `--background`. Tray and global shortcut support depend on your desktop environment.
+
+Press **Ctrl + Alt + H** on Windows or Linux, **⌘ + ⌥ + H** on Mac, or choose **Show Glass** in the tray. Hiding Glass keeps an active audio session running. Use the tray menu to mute either source, stop the session or quit.
+
+Choose the tray name and icon in **Settings → Controls → Tray icon**. On Windows, **Windows icons → Application** uses the generic window icon. **Reset tray** restores the original name and icon. The tray name is separate from the process name. Glass remains visible in the system’s process monitor.
+
+[Back to Glass](../README.md)

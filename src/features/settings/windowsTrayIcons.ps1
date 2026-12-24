@@ -45,7 +45,7 @@ public static class GlassStockIcons {
     }
 }
 '@
-$icons = @(0, 3, 22, 71, 72, 94, 17, 79) | ForEach-Object {
+$icons = @(2, 0, 3, 22, 71, 72, 94, 17, 79) | ForEach-Object {
     @{ id = [string]$_; iconDataUrl = [GlassStockIcons]::Read($_) }
 }
 ConvertTo-Json -InputObject @($icons) -Compress

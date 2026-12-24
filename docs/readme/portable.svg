@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="62" viewBox="0 0 216 62" role="img" aria-labelledby="title">
+  <title id="title">Windows x64 · Portable.exe</title>
+  <defs>
+    <linearGradient id="surface" x2="1" y2="1"><stop stop-color="#202b39"/><stop offset="1" stop-color="#141c28"/></linearGradient>
+  </defs>
+  <rect x="2.5" y="2.5" width="211" height="57" rx="14" fill="url(#surface)" stroke="#425064"/>
+  <g transform="translate(32 31) scale(.84)" fill="#a2ecd4">
+    <path d="M-13-13h12v12h-12zM1-13h12v12H1zM-13 1h12v12h-12zM1 1h12v12H1z"/>
+  </g>
+  <g font-family="'Segoe UI',Arial,'Liberation Sans',sans-serif">
+    <text x="58" y="28" font-size="16" font-weight="650" fill="#f3f8fa">Windows</text>
+    <text x="58" y="46" font-size="12.5" font-weight="500" fill="#c3d0dd">x64 · Portable.exe</text>
+  </g>
+  <g transform="translate(188 31)" stroke="#a2ecd4"><path d="M0 -9v12m-5-5 5 5 5-5m-13 6v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V4" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>

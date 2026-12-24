@@ -118,11 +118,16 @@ async function check() {
                 const size = nativeImage.createFromDataURL(saved.iconDataUrl).getSize();
                 if (process.platform === 'win32') {
                     const system = await settings.getSystemIcons();
-                    if (!system.success || system.icons.length !== 8) throw new Error('Windows icons did not load');
-                    const selected = await settings.setSystemIcon('3');
-                    const current = settings.getSettings();
-                    if (!selected.success || current.systemIconId !== '3' || current.name !== name || !current.customIcon) {
-                        throw new Error('Windows icon was not saved');
+                    if (!system.success || !system.icons.some(icon => icon.id === '2' && icon.label === 'Application')) {
+                        throw new Error('Windows application icon did not load');
+                    }
+                    for (const id of ['3', '2']) {
+                        const selected = await settings.setSystemIcon(id);
+                        const current = settings.getSettings();
+                        const icon = system.icons.find(item => item.id === id);
+                        if (!selected.success || current.systemIconId !== id || current.name !== name || current.iconDataUrl !== icon?.iconDataUrl) {
+                            throw new Error('Windows icon was not saved');
+                        }
                     }
                 }
                 settings.reset();

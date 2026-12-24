@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 420" role="img" aria-labelledby="title description">
+  <title id="title">Glass · Realtime</title>
+  <desc id="description">A question comes through system audio. Muting the microphone stops its waveform. The answer keeps appearing in Glass.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2=".6"><stop stop-color="#0d1930"/><stop offset="1" stop-color="#174254"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#8ef8da" stop-opacity=".42"/><stop offset="1" stop-color="#86f7d8" stop-opacity="0"/></radialGradient>
+    <clipPath id="frame"><rect width="1040" height="420" rx="26"/></clipPath>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#020d22" flood-opacity=".37"/></filter>
+    <g id="sound">
+      <path id="shape0" d="M0 -4v8M40 -22v44M80 -6v12M120 -8v16M160 -10v20M200 -13v26M240 -5.5v11M280 -19v38M320 -6v12"/>
+      <path id="shape1" d="M10 -9v18M50 -11.5v23M90 -15v30M130 -12v24M170 -18v36M210 -19v38M250 -11v22M290 -15.5v31M330 -4v8"/>
+      <path id="shape2" d="M20 -7v14M60 -5v10M100 -27.5v55M140 -9v18M180 -12.5v25M220 -23.5v47M260 -5v10M300 -8v16"/>
+      <path id="shape3" d="M30 -12v24M70 -7v14M110 -17v34M150 -5v10M190 -5.5v11M230 -12v24M270 -11.5v23M310 -14v28"/>
+    </g>
+    <style>
+      text{font-family:'Segoe UI',Arial,'Liberation Sans',sans-serif;font-size:18px;fill:#f4f8fc}
+      .hint{font-size:16px;fill:#c4cbd8}
+      .live{fill:#abf2da}
+      .wave{animation:bounce 1s ease-in-out infinite}
+      .w1{animation-delay:-.25s}.w2{animation-delay:-.42s}.w3{animation-delay:-.7s}
+      .open{opacity:0;animation:on 10s infinite}
+      .mute{animation:off 10s infinite}
+      .signal{opacity:0;animation:quiet 10s infinite}
+      .click{opacity:0;animation:tap 10s infinite}
+      .line{animation:print 10s linear infinite}
+      @keyframes bounce{0%,100%{transform:scaleY(.38)}45%{transform:scaleY(1)}}
+      @keyframes on{0%,25%,93%,100%{opacity:1}26%,92%{opacity:0}}
+      @keyframes off{0%,25%,93%,100%{opacity:0}26%,92%{opacity:1}}
+      @keyframes quiet{0%,24%,94%,100%{opacity:1;transform:scaleY(1)}26%,92%{opacity:0;transform:scaleY(.04)}}
+      @keyframes tap{0%,21%,32%,89%,98%,100%{opacity:0}24%,27%,92%,94%{opacity:1}}
+      @keyframes print{0%,14%,83%,100%{opacity:1;clip-path:inset(0)}19%,26%{opacity:0;clip-path:inset(0)}27%{opacity:1;clip-path:inset(0 100% 0 0)}54%{opacity:1;clip-path:inset(0)}}
+      @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+    </style>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path d="M0 0H1040V420H0Z" fill="url(#background)"/>
+    <ellipse cx="550" cy="391" rx="560" ry="355" fill="url(#light)"/>
+    <g fill="none" stroke="#62dbc4" stroke-width="1" opacity=".17">
+      <path d="M-20 354Q230 500 559 326T1100 31"/><path d="M-20 368Q218 493 548 345T1100 67"/>
+      <path d="M-20 382Q218 497 538 362T1100 99"/><path d="M-20 396Q218 502 528 377T1100 130"/>
+    </g>
+    <g transform="translate(52 0)">
+      <g transform="translate(1 66)" fill="none" stroke="#9bedda" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M0-6h5l7-6v23L5 5H0Z M17-6q6 6 0 12m4-16q10 10 0 20"/>
+      </g>
+      <text x="42" y="73" class="live" font-size="21" font-weight="600">System audio</text>
+      <g transform="translate(3 125)" stroke="#91f1d7" stroke-width="5.6" stroke-linecap="round"><use class="wave w0" href="#shape0"/><use class="wave w1" href="#shape1"/><use class="wave w2" href="#shape2"/><use class="wave w3" href="#shape3"/></g>
+      <text y="198" style="font-size:27px;font-weight:600;letter-spacing:-.7px">“What does a cache do?”</text>
+      <path d="M0 239H346" stroke="#476277"/>
+      <g transform="translate(14 287)" stroke="#cdc3ff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <rect x="-5" y="-14" width="10" height="18" rx="5"/><path d="M-10-2a10 10 0 0 0 20 0M0 9v5m-5 0H5"/>
+        <path class="mute" d="M-14-13 13 14" stroke="#ffacbe" stroke-width="3"/>
+      </g>
+      <text x="42" y="294" style="fill:#d7ceff;font-weight:600">Microphone</text>
+      <text x="342" y="294" text-anchor="end" class="mute" style="fill:#ffc0cc">Muted</text>
+      <g transform="translate(3 347)">
+        <g class="signal" stroke="#c1b6ff"><g transform="translate(330 0) scale(-1 .82)" stroke-width="5.6" stroke-linecap="round"><use class="wave w0" href="#shape0"/><use class="wave w1" href="#shape1"/><use class="wave w2" href="#shape2"/><use class="wave w3" href="#shape3"/></g></g>
+        <path class="mute" d="M0 0H335" stroke="#adbfcc" stroke-linecap="round" stroke-width="4" stroke-dasharray="1 9"/>
+      </g>
+    </g>
+    <g transform="translate(447 35)" filter="url(#shadow)">
+      <rect width="553" height="350" rx="22" fill="#171c27" stroke="#527180"/>
+      <text x="26" y="46" style="font-size:24px;font-weight:650">Realtime</text>
+      <circle cx="256" cy="38" r="4.5" fill="#a2edd6"/><text x="269" y="45" class="live" font-weight="600">00:17</text>
+      <rect x="463" y="18" width="64" height="40" rx="11" fill="#2c303e" stroke="#484e60"/>
+      <text x="495" y="44" text-anchor="middle" style="fill:#ffb6ba">Stop</text>
+      <text x="26" y="89" class="open hint">Microphone on · System audio on</text>
+      <text x="26" y="89" class="mute hint">Microphone muted · System audio on</text>
+      <text x="26" y="138" class="hint">Noise filter</text>
+      <rect x="167" y="110" width="360" height="41" rx="10" fill="#2c303e" stroke="#484e60"/>
+      <text x="182" y="137" style="font-size:17px">Headset or close mic</text>
+      <path d="m499 129 6 6 6-6" fill="none" stroke="#bdc8d3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M26 170H527" stroke="#3c4250"/>
+      <text x="26" y="207" style="font-size:21px">A cache keeps a copy of data nearby.</text>
+      <g transform="translate(26 239)"><text class="line" style="font-size:21px;transform-box:fill-box">The next request can use that copy.</text></g>
+      <g transform="translate(26 268)" text-anchor="middle">
+        <g class="open"><rect width="139" height="61" rx="11" fill="#2c303e" stroke="#484e60"/><text x="69" y="25" style="font-size:16px">Mute mic</text></g>
+        <g class="mute"><rect width="139" height="61" rx="11" fill="#603549" stroke="#a2516e"/><text x="69" y="25" style="font-size:16px">Unmute mic</text></g>
+        <text x="69" y="47" class="hint" style="font-size:14px">Ctrl+Alt+V</text>
+        <rect class="click" x="-3" y="-3" width="145" height="67" rx="13" fill="none" stroke="#ffb5c3" stroke-width="2"/>
+        <rect x="149" width="192" height="61" rx="11" fill="#2c303e" stroke="#484e60"/>
+        <text x="245" y="25" style="font-size:16px">Mute system audio</text>
+        <text x="245" y="47" class="hint" style="font-size:14px">Ctrl+Alt+N</text>
+        <rect x="351" width="150" height="61" rx="11" fill="#2c303e" stroke="#484e60"/>
+        <text x="426" y="37" style="font-size:16px">Copy answer</text>
+      </g>
+    </g>
+  </g>
+</svg>

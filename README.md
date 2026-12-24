@@ -1,79 +1,129 @@
-# Glass
+<p align="center">
+  <strong>English</strong> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a>
+</p>
 
-**Вопрос звучит в разговоре, ответ появляется поверх рабочего окна.** Glass умеет слушать микрофон и звук компьютера, разбирать снимок экрана и работать с вашими инструкциями.
+<h1 align="center"><img src="docs/preview.svg" width="100%" alt="Glass"></h1>
 
-![Демонстрация Realtime. После отключения микрофона Glass продолжает выводить ответ на вопрос о кэше.](docs/preview.svg)
+<p align="center">
+  <strong>Ask about your screen or get live answers during a call.</strong><br>Glass puts the answer in a small overlay above your work.
+</p>
 
-[Скачать Glass 0.3.3](https://github.com/AxoRm/glass/releases/tag/v0.3.3)　·　[Все версии](https://github.com/AxoRm/glass/releases)　·　[Сообщить об ошибке](https://github.com/AxoRm/glass/issues)
+<p align="center">
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
+  <br>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
+</p>
 
-## Скачать
+<p align="center">
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.3.4">Glass 0.3.4</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases">All releases</a>
+</p>
 
-| Система | Установка | Другой вариант |
-| --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Windows-x64-Setup.exe) | [Portable.exe без установки](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Windows-x64-Portable.exe) |
-| macOS | [DMG для Apple Silicon](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-macOS-arm64.dmg) | [DMG для Intel](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-macOS-x64.dmg) |
-| Linux x64 | [DEB для Debian и Ubuntu](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Linux-x64.deb) | [AppImage](https://github.com/AxoRm/glass/releases/download/v0.3.3/Glass-0.3.3-Linux-x64.AppImage) |
+<details>
+<summary><strong>Which file should I download?</strong></summary>
 
-У сборок нет издательской подписи. macOS и Windows могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте [контрольные суммы SHA-256](https://github.com/AxoRm/glass/releases/download/v0.3.3/SHA256SUMS.txt). Для AppImage разрешите запуск файла в его свойствах.
+- **Windows x64** — Use **Setup.exe** to install Glass or **Portable.exe** to run it without installing.
+- **macOS** — Choose the DMG for your Mac. In **About This Mac**, an Apple M-series chip means **Apple silicon**. An Intel processor means **Intel**.
+- **Linux x64** — Use **DEB** on Debian or Ubuntu. To run **AppImage**, allow the file to run as a program in its properties.
 
-## Первый запуск без ключа
+These builds are unsigned. Windows or macOS may show a warning. Download from this repository and compare the file’s SHA-256 hash with the checksums above.
 
-Нажмите **Skip for now** на стартовом экране или в форме подключения. Откроется **Settings → Controls**. Здесь можно настроить горячие клавиши и значок трея. В **Models** можно выбрать и отредактировать инструкции. При следующем запуске Glass сразу покажет панель.
+</details>
 
-Для ответов без облачного ключа запустите Ollama и откройте **Settings → Providers → Ollama**. Введите название локальной модели и нажмите **Load**. Если модели ещё нет на компьютере, Glass начнёт её загрузку. Ollama также можно выбрать сразу через **Connect a model**.
+## First launch
 
-## Как получить ответ во время разговора
+Select **Skip for now** to explore Glass without a key. You can set shortcuts, choose a tray icon and edit instructions. Glass remembers your choice.
 
-1. Нажмите **Connect a model**, выберите **OpenAI** и введите свой ключ API. Если Glass уже настроен, ключ можно добавить в **Settings → Providers**.
-2. Откройте **Listen → Realtime** и выберите модель. Для **GPT Realtime 2** и **2.1** в поле **Reasoning effort** можно задать уровень рассуждения. Начните с **Low**. Более высокий уровень может увеличить время ответа.
-3. В **Audio source** укажите **Microphone + system audio**, чтобы слышать обе стороны. Если нужны только вопросы собеседника, выберите **System audio**.
-4. В **Instruction** выберите **Live answers** и нажмите **Start Realtime**. После паузы в речи Glass начнёт печатать ответ. Если вы заговорите, уже начатый ответ продолжит выводиться.
-5. Во время разговора **Mute mic** отключает микрофон в Glass, а **Mute system audio** убирает из потока весь звук компьютера, включая голос собеседника. Оба источника можно включить обратно. **Stop** завершает сессию.
+When you want answers, select **Connect a model** or open the **⋮** menu and go to **Settings → Providers**.
 
-Чтобы приглушить фоновый шум и оставить речь, используйте **Noise filter**. Для гарнитуры выберите **Headset or close mic**, для встроенного микрофона ноутбука — **Laptop or room mic**. **Off** отключает фильтр OpenAI. Фильтр работает на стороне провайдера с общим аудиопотоком. Его можно менять во время разговора.
+- **Local answers** — Start Ollama, select **Ollama**, enter the model name and click **Load**. Glass downloads the model if needed.
+- **Cloud answers** — Add a provider’s API key. Under **Settings → Models**, choose separate models for answers and speech recognition. OpenAI Realtime uses its own model in **Listen**.
 
-> Аудио передаётся выбранному провайдеру только после запуска сессии. В режиме Realtime это OpenAI. Нужен доступ к Realtime API, за использование может взиматься плата. Получите согласие участников. Отключение микрофона в Glass не меняет настройки приложения для звонков. **Hide** скрывает окна, при этом запущенная сессия продолжается.
+## Hide and restore Glass
 
-На macOS разрешите доступ к микрофону и записи экрана с системным звуком. В Linux для системного звука нужен `parec` из пакета `pulseaudio-utils` и работающий монитор выхода PulseAudio или PipeWire с совместимостью PulseAudio. Если звук собеседника попадает в микрофон дважды, используйте наушники.
+Click **Hide** to clear the overlay. Press **Ctrl + Alt + H** on Windows or Linux, or **⌘ + ⌥ + H** on Mac, to bring it back. You can also choose **Show Glass** in the tray.
 
-## Вопросы по экрану и заметки
+**Hiding the overlay keeps an active audio session running.** Use **Stop** to end it. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
 
-| Действие | Где найти |
+## Live answers during a call
+
+<img src="docs/readme/realtime.svg" width="100%" alt="Realtime example. Muting the microphone stops its waveform. System audio stays on and Glass finishes the answer about caching.">
+
+1. Add an OpenAI API key in **Settings → Providers**. Open **Listen → Realtime** and pick a model.
+2. Choose **System audio** for the other side of a call or **Microphone + system audio** for both sides.
+3. Pick **Live answers** under **Instruction**, then click **Start Realtime**. Glass starts writing after a pause and finishes the answer even if you start speaking.
+
+**Mute mic** stops your microphone input to Glass. **Mute system audio** stops all computer audio going to Glass, including the other person’s voice. Neither button changes the call app.
+
+> Get everyone’s permission before starting. Realtime sends the selected audio to OpenAI. Your key needs Realtime API access and usage may incur charges.
+
+<details>
+<summary><strong>Noise filtering, reasoning and audio setup</strong></summary>
+
+- **Noise filter** — Choose **Headset or close mic** or **Laptop or room mic**. OpenAI applies the filter to the combined audio stream. You can change it during a session or select **Off**.
+- **Reasoning effort** — For GPT Realtime 2 and 2.1, start with **Low**. Higher levels may take longer. The setting for **Ask** and summaries is separate under **Settings → Models** and depends on the selected model.
+- **macOS** — Allow microphone and screen recording access with system audio.
+- **Linux** — System audio needs `parec` from `pulseaudio-utils` and an output monitor in PulseAudio or a PulseAudio-compatible PipeWire setup.
+
+If you hear an echo, try headphones to keep speaker audio out of the microphone.
+
+</details>
+
+For a record of the call, open **Listen → Transcript** and choose a language and audio source. Glass saves the transcript and sends the text to your selected model for a summary.
+
+## Ask about your screen
+
+<img src="docs/readme/ask.svg" width="100%" alt="Ask example. With Screen checked, Glass compares 80 orders in March with 100 in April and calculates a 25% increase.">
+
+Open **Ask** and type a question. Leave **Screen** checked to send a screenshot to a model that supports images. Clear **Screen** to send just the text. Check what’s visible before you submit.
+
+## Write your own instructions
+
+Open **Edit instructions** in **Listen** or **Settings → Models**. The library opens in your browser. Keep Glass running while you edit.
+
+![An editable copy of the Live answers template named Short answers in the Glass instruction library.](docs/readme/instructions-en.png)
+
+Search by name or by a phrase in the prompt. Select **Use a copy** to change a template or **New instruction** to start from scratch. Save it, then choose it in **Settings → Models → Instruction for Ask** or in **Listen** before the next session.
+
+## Providers and tray icons
+
+<p align="center">
+  <img src="docs/readme/providers.png" width="43%" alt="Providers with the local Ollama model field open">
+  <img src="docs/readme/tray.png" width="43%" alt="Windows icons with the generic Application icon selected">
+</p>
+
+In **Settings → Controls → Tray icon**, enter a name and click **Save name**. The name appears in the tray menu and tooltip. On Windows, choose **Windows icons → Application** for the standard window icon. This changes the tray icon only. Glass stays listed in Task Manager.
+
+You can also choose a PNG or JPG up to 5 MB, or an ICO on Windows. Glass saves a copy, so you can move the original. **Reset tray** restores the Glass name and icon.
+
+## Keyboard shortcuts
+
+Hold **Ctrl + Alt** on Windows and Linux or **⌘ + ⌥** on Mac, then press a key below.
+
+| Key | Action |
 | --- | --- |
-| Задать вопрос по окну или документу | Нажмите **Ask**, введите вопрос и оставьте **Screen** включённым. Glass отправит снимок экрана модели. |
-| Отправить только текст | Снимите флажок **Screen** перед отправкой. |
-| Записать разговор и получить конспект | В **Listen → Transcript** выберите язык и источник. Расшифровка сохраняется, для конспекта используется модель из **Settings → Models**. |
-| Выбрать модель | В **Settings → Providers** подключите провайдера. В **Models** выберите отдельные модели для ответов и расшифровки. |
-| Изменить уровень рассуждения | В **Settings → Models → Reasoning effort** выберите уровень для Ask и конспектов. Список зависит от выбранной модели OpenAI. В Realtime уровень задаётся отдельно. |
+| <kbd>H</kbd> | Hide or restore Glass |
+| <kbd>V</kbd> | Mute or unmute your microphone in Glass |
+| <kbd>N</kbd> | Mute or unmute computer audio in Glass |
+| <kbd>L</kbd> | Open Listen or stop the session |
+| <kbd>A</kbd> | Ask with a screenshot |
+| <kbd>S</kbd> | Open settings |
 
-## Свои инструкции
+Change a shortcut in **Settings → Controls → Edit shortcuts**. Click **Edit**, press the new combination and save. During a session the mute shortcuts for active sources also work with Glass hidden.
 
-Откройте **Edit instructions** в Listen или в настройках. В браузере появится библиотека. Оставьте Glass запущенным. Найдите шаблон по названию или фрагменту текста, нажмите **Use a copy**, измените инструкцию и сохраните. Для новой инструкции с нуля нажмите **New instruction**.
+## Configuration and development
 
-![Библиотека инструкций Glass с шаблоном Live answers](docs/instructions.png)
+<details>
+<summary><strong>Refresh model lists and add model IDs</strong></summary>
 
-Для **Ask** выберите инструкцию в **Settings → Models**. Для **Listen** выберите её перед началом сессии. Изменения применятся при следующем запуске сессии.
+Glass fetches model lists from OpenAI, Gemini, Anthropic and Deepgram when you connect. It refreshes them every 24 hours by default. Choose **Settings → Models → Refresh models** to check sooner. If a provider is offline, Glass uses the last saved list or built-in options. Model access depends on your account.
 
-## Горячие клавиши
-
-| Действие | Windows и Linux | Mac |
-| --- | --- | --- |
-| Выключить или включить микрофон в Glass | `Ctrl+Alt+V` | `⌘⌥V` |
-| Выключить или включить звук компьютера в Glass | `Ctrl+Alt+N` | `⌘⌥N` |
-| Скрыть или вернуть окна | `Ctrl+Alt+H` | `⌘⌥H` |
-| Открыть Listen или остановить сессию | `Ctrl+Alt+L` | `⌘⌥L` |
-| Быстрый запрос со снимком экрана | `Ctrl+Alt+A` | `⌘⌥A` |
-| Открыть настройки | `Ctrl+Alt+S` | `⌘⌥S` |
-
-В **Settings → Controls → Tray icon** можно задать своё название и выбрать значок трея. Название видно при наведении и в меню значка. Поддерживаются PNG и JPG до 5 МБ, в Windows — также ICO и набор стандартных значков из **Windows icons**. Glass сохраняет копию изображения, поэтому исходный файл можно переместить. Изменения применяются сразу и сохраняются после перезапуска. **Reset tray** возвращает название Glass и исходный значок.
-
-Комбинации меняются в **Settings → Controls → Edit shortcuts**. Нажмите **Edit**, введите сочетание и сохраните. Во время сессии клавиши выбранных источников работают и при скрытой панели. В трее можно вернуть панель, отключить любой источник или остановить прослушивание. [Запуск в трее](docs/HIDDEN-LAUNCH-RU.md).
-
-## Как обновляются модели
-
-Glass запрашивает каталоги OpenAI, Gemini, Anthropic и Deepgram при подключении и обновляет их по расписанию. По умолчанию список хранится 24 часа. **Refresh models** запускает проверку вручную. При сбое сети остаётся последний сохранённый список или встроенные варианты. Доступ к модели зависит от ключа и тарифа провайдера.
-
-Для своего интервала и дополнительных моделей скопируйте [config.example.json](config.example.json) в `~/.pickleglass/config.json` (Windows — `%USERPROFILE%\.pickleglass\config.json`). Укажите точные идентификаторы моделей и перезапустите Glass. Пример для проверки раз в шесть часов приведён ниже.
+Copy [config.example.json](config.example.json) to `~/.pickleglass/config.json` or `%USERPROFILE%\.pickleglass\config.json` on Windows. Use exact model IDs and restart Glass. This example checks every six hours.
 
 ```json
 {
@@ -86,12 +136,14 @@ Glass запрашивает каталоги OpenAI, Gemini, Anthropic и Deepg
 }
 ```
 
-В конфиге нет ключей. Вводите их в приложении. Не публикуйте папку профиля, базу данных и журналы Glass. Для сохранения ключей нужно доступное системное хранилище. В Linux подойдёт Secret Service или KWallet. Для OpenAI в **Settings → Controls** можно задать HTTP или HTTPS прокси.
+Enter keys in Glass and keep them out of the config file. Key storage requires the operating system’s credential store, such as Secret Service or KWallet on Linux. Keep your profile, database and logs private. You can set an HTTP or HTTPS proxy for OpenAI in **Settings → Controls**.
+
+</details>
 
 <details>
-<summary><b>Сборка из исходников</b></summary>
+<summary><strong>Build from source</strong></summary>
 
-Используйте Node.js 20, npm, Git и Python 3.11. Для нативных модулей могут потребоваться Visual Studio Build Tools с C++ на Windows, Xcode Command Line Tools на Mac или `build-essential` и `libsecret-1-dev` на Linux.
+Use Node.js 20, npm, Git and Python 3.11. Native modules may require Visual Studio Build Tools with C++ on Windows, Xcode Command Line Tools on macOS, or `build-essential` and `libsecret-1-dev` on Linux.
 
 ```sh
 git clone https://github.com/AxoRm/glass.git
@@ -102,10 +154,10 @@ npm run build:web
 npm start
 ```
 
-Проверки — `npm test` и `npm run lint`. На соответствующей ОС соберите приложение командой `npm run build:win`, `npm run build:mac` или `npm run build:linux`. Готовые файлы появятся в `dist`. Команда `node scripts/check-package.js` запускает упакованное приложение во временном профиле и проверяет библиотеку инструкций.
+Run `npm test` and `npm run lint`. Build on the target OS with `npm run build:win`, `npm run build:mac` or `npm run build:linux`. Packages appear in `dist`. Run `node scripts/check-package.js` to test the packaged app in a temporary profile.
 
-[GitHub Actions](.github/workflows/build.yml) собирает четыре варианта для трёх платформ и формирует `SHA256SUMS.txt`.
+[GitHub Actions](.github/workflows/build.yml) builds for all three platforms and generates `SHA256SUMS.txt`.
 
 </details>
 
-Glass основан на [pickle-com/glass](https://github.com/pickle-com/glass). [Лицензия GPL-3.0](LICENSE) · [Участие в проекте](CONTRIBUTING.md)
+Glass is based on [pickle-com/glass](https://github.com/pickle-com/glass). [GPL-3.0](LICENSE) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/AxoRm/glass/issues)

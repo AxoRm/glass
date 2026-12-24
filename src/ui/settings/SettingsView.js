@@ -70,11 +70,13 @@ export class SettingsView extends LitElement {
         .tray p {margin:8px 0 14px}
         .system-icons {border:0; padding:0}
         .system-icons summary {color:#abf2da; font-weight:550}
-        .icon-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,6em),1fr));
+        .icon-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7em),1fr));
             gap:8px; margin:8px 0 12px; font-size:12px}
         .icon-grid button {display:flex; flex-direction:column; align-items:center; gap:5px;
             min-width:0; padding:8px 3px; font:inherit}
-        .icon-grid button[aria-pressed=true] {border-color:#abf2da; background:#243d37; color:#cefaeb}
+        .icon-grid button[aria-pressed=true] {position:relative; border-color:#abf2da; background:#243d37; color:#cefaeb}
+        .icon-grid button[aria-pressed=true]::after {content:""; position:absolute; top:7px; right:10px;
+            width:5px; height:10px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg)}
         .icon-grid img {width:28px; height:28px; padding:0; border:0; border-radius:0; background:transparent}
     `;
 

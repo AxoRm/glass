@@ -11,8 +11,9 @@ const defaultIcon = () => nativeImage.createFromPath(path.join(__dirname, '../..
 let choosing = false;
 const extensions = process.platform === 'win32' ? ['png', 'jpg', 'jpeg', 'ico'] : ['png', 'jpg', 'jpeg'];
 const systemChoices = [
-    ['0', 'Document'], ['3', 'Folder'], ['22', 'Search'], ['71', 'Audio'],
-    ['72', 'Pictures'], ['94', 'Computer'], ['17', 'Network'], ['79', 'Information'],
+    ['2', 'Application'], ['0', 'Document'], ['3', 'Folder'],
+    ['22', 'Search'], ['71', 'Audio'], ['72', 'Pictures'],
+    ['94', 'Computer'], ['17', 'Network'], ['79', 'Information'],
 ];
 let systemIconsRequest;
 

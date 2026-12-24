@@ -1,111 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="498" viewBox="0 0 1160 498" role="img" aria-labelledby="name description">
-  <title id="name">Glass · Realtime</title>
-  <desc id="description">Собеседник спрашивает, зачем нужен кэш. В Glass появляется текст ответа. Микрофон выключается, а системный звук и вывод текста продолжаются.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 350" role="img" aria-labelledby="name description">
+  <title id="name">Glass</title>
+  <desc id="description">Clicking Hide clears the desktop. Ctrl + Alt + H brings the Glass toolbar back.</desc>
   <defs>
-    <linearGradient id="sky" x2="1" y2="1">
-      <stop stop-color="#131a2d"/><stop offset=".55" stop-color="#123340"/><stop offset="1" stop-color="#527a79"/>
+    <linearGradient id="sky" x2="0.13" y2="1">
+      <stop stop-color="#070f25"/><stop offset=".45" stop-color="#133458"/>
+      <stop offset=".78" stop-color="#499697"/><stop offset="1" stop-color="#b0eed1"/>
     </linearGradient>
-    <radialGradient id="light"><stop stop-color="#79eace" stop-opacity=".36"/><stop offset="1" stop-color="#5ca5b0" stop-opacity="0"/></radialGradient>
-    <linearGradient id="slope" x2="0" y2="1"><stop stop-color="#6fccc0" stop-opacity=".45"/><stop offset="1" stop-color="#092b35" stop-opacity=".55"/></linearGradient>
-    <clipPath id="frame"><rect width="1160" height="498" rx="26"/></clipPath>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="13" stdDeviation="22" flood-color="#051b24" flood-opacity=".38"/></filter>
+    <radialGradient id="mist"><stop stop-color="#8ef0d3" stop-opacity=".85"/><stop offset="1" stop-color="#80dbdb" stop-opacity="0"/></radialGradient>
+    <linearGradient id="aurora" x2=".12" y2="1">
+      <stop stop-color="#74f9ee" stop-opacity="0"/><stop offset=".72" stop-color="#68fbd0" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#c1ffdf" stop-opacity=".83"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#60a7ad"/><stop offset=".25" stop-color="#1c596c"/><stop offset="1" stop-color="#091a32"/></linearGradient>
+    <linearGradient id="lens" x2=".28" y2="1">
+      <stop stop-color="#eafff8"/><stop offset=".14" stop-color="#6fcbc9"/><stop offset=".4" stop-color="#254864"/>
+      <stop offset=".73" stop-color="#16334e"/><stop offset=".94" stop-color="#5ab4b4"/><stop offset="1" stop-color="#b5fbe4"/>
+    </linearGradient>
+    <radialGradient id="rim"><stop offset=".65" stop-color="#ecffff" stop-opacity="0"/><stop offset=".92" stop-color="#bcfff4" stop-opacity=".24"/>
+      <stop offset=".96" stop-color="#194c5b" stop-opacity=".67"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></radialGradient>
+    <filter id="blur" x="-60%" y="-80%" width="220%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+    <filter id="lift" x="-30%" y="-70%" width="160%" height="270%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#020d22" flood-opacity=".45"/></filter>
+    <clipPath id="frame"><rect width="1120" height="350" rx="26"/></clipPath>
+    <path id="pine" d="M0-55l-4 17 2-1-5 12 3-1-7 14 4-2-7 14h12v7h4v-7h12L7-16l4 2-7-14 3 1-5-12 2 1z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 1) scale(.8)"/><use href="#pine" transform="translate(10 5) scale(.56)"/>
+      <use href="#pine" transform="translate(22 3) scale(1.13)"/><use href="#pine" transform="translate(32 1) scale(.68)"/>
+      <use href="#pine" transform="translate(46 0) scale(.92)"/><use href="#pine" transform="translate(55 2) scale(.54)"/>
+      <use href="#pine" transform="translate(65 4) scale(.73)"/>
+    </g>
+    <g id="stars" stroke="#dcfff7" stroke-width="1.7" stroke-linecap="round">
+      <path d="M0 10h.1m21 52h.1m13-42h.1m49 17h.1m32-26h.1m58 22h.1m31 62h.1m8-74h.1m12 54h.1m34-37h.1m30 7h.1"/>
+      <path opacity=".6" d="M17 49h.1m15 43h.1m26-35h.1m5-48h.1m54 60h.1m29-46h.1m15 36h.1m100 7h.1m10-64h.1"/>
+    </g>
     <style>
-      text {font-family:"Segoe UI",Arial,sans-serif;fill:#f4f8fa;font-size:19px}
-      .accent {fill:#abf2da}
-      .muted {fill:#c4cdd9;font-size:16px}
-      .wave rect {transform-box:fill-box;transform-origin:center;animation:pulse 1.1s ease-in-out infinite alternate}
-      .answer {animation:reply 8s ease-in-out infinite}
-      .part {animation:part 8s ease-in-out infinite}
-      .off {animation:off 8s ease-in-out infinite}
-      .on {opacity:0;animation:on 8s ease-in-out infinite}
-      @keyframes pulse {0%{transform:scaleY(.28)}100%{transform:scaleY(1)}}
-      @keyframes reply {0%,19%,100%{opacity:0;transform:translateY(7px)}26%,93%{opacity:1;transform:translateY(0)}}
-      @keyframes part {0%,50%,100%{opacity:0;transform:translateY(7px)}58%,93%{opacity:1;transform:translateY(0)}}
-      @keyframes on {0%,35%,100%{opacity:1}38%,96%{opacity:0}}
-      @keyframes off {0%,37%,100%{opacity:0}40%,95%{opacity:1}}
-      @media (prefers-reduced-motion:reduce){.wave rect,.answer,.part,.on,.off{animation:none}}
+      text{font-family:'Segoe UI',Arial,'Liberation Sans',sans-serif;fill:#f6fafc}
+      .bar{animation:hide 9s infinite}
+      .pointer{opacity:0;animation:move 9s ease-in-out infinite}
+      .hover{opacity:0;animation:highlight 9s infinite}
+      .command{opacity:0;animation:showKeys 9s infinite}
+      .key{fill:#151d2b;stroke:#84b0bb;animation:press 9s infinite}
+      .ribbon{animation:float 9s ease-in-out infinite}
+      @keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(28px,-14px)}}
+      @keyframes move{0%,15%,100%{opacity:0;transform:translate(864px,313px)}21%{opacity:1}32%,35%{opacity:1;transform:translate(735px,237px)}36.4%{opacity:1;transform:translate(735px,237px) scale(.8)}38%{opacity:1;transform:translate(735px,237px)}46%,99%{opacity:0;transform:translate(788px,293px)}}
+      @keyframes highlight{0%,26%,41%,100%{opacity:0}29%,38%{opacity:1}}
+      @keyframes hide{0%,36%,77%,100%{opacity:1;transform:translateY(0)}40%,73%{opacity:0;transform:translateY(8px)}}
+      @keyframes showKeys{0%,49%,74%,100%{opacity:0;transform:translateY(6px)}53%,71%{opacity:1;transform:translateY(0)}}
+      @keyframes press{0%,62%,71%,100%{stroke:#84b0bb;fill:#151d2b;transform:translateY(0)}64%,68%{fill:#18635d;stroke:#aaffdf;transform:translateY(3px)}}
+      @media (prefers-reduced-motion:reduce){*{animation:none!important}}
     </style>
   </defs>
   <g clip-path="url(#frame)">
-    <path fill="url(#sky)" d="M0 0h1160v498H0z"/>
-    <ellipse cx="842" cy="216" rx="570" ry="380" fill="url(#light)"/>
-    <path fill="url(#slope)" d="M0 458Q200 346 385 407T738 350T1160 154V498H0Z"/>
-    <path fill="#102535" opacity=".6" d="M0 404Q204 520 520 408T883 369T1160 318V498H0Z"/>
-    <path fill="#112636" opacity=".8" d="M0 453Q243 380 441 464T896 438T1160 400V498H0Z"/>
-    <g transform="translate(66 0)">
-      <text y="136" style="font-size:76px;font-weight:650;letter-spacing:-4px">Glass</text>
-      <text y="182" class="accent" style="font-size:23px">Ответы во время разговора</text>
-      <g transform="translate(0 270)"><g class="wave" fill="#abf2da">
-      <rect x="0" y="-14" width="5" height="28" rx="2.5" style="animation-delay:-0.00s"/>
-      <rect x="10" y="-27.5" width="5" height="55" rx="2.5" style="animation-delay:-0.14s"/>
-      <rect x="20" y="-11.5" width="5" height="23" rx="2.5" style="animation-delay:-0.27s"/>
-      <rect x="30" y="-9" width="5" height="18" rx="2.5" style="animation-delay:-0.41s"/>
-      <rect x="40" y="-25" width="5" height="50" rx="2.5" style="animation-delay:-0.55s"/>
-      <rect x="50" y="-15" width="5" height="30" rx="2.5" style="animation-delay:-0.69s"/>
-      <rect x="60" y="-5" width="5" height="10" rx="2.5" style="animation-delay:-0.82s"/>
-      <rect x="70" y="-5" width="5" height="10" rx="2.5" style="animation-delay:-0.96s"/>
-      <rect x="80" y="-14" width="5" height="28" rx="2.5" style="animation-delay:-1.10s"/>
-      <rect x="90" y="-8" width="5" height="16" rx="2.5" style="animation-delay:-1.23s"/>
-      <rect x="100" y="-10.5" width="5" height="21" rx="2.5" style="animation-delay:-1.37s"/>
-      <rect x="110" y="-29" width="5" height="58" rx="2.5" style="animation-delay:-1.51s"/>
-      <rect x="120" y="-18" width="5" height="36" rx="2.5" style="animation-delay:-1.64s"/>
-      <rect x="130" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-1.78s"/>
-      <rect x="140" y="-18" width="5" height="36" rx="2.5" style="animation-delay:-1.92s"/>
-      <rect x="150" y="-14" width="5" height="28" rx="2.5" style="animation-delay:-2.06s"/>
-      <rect x="160" y="-4.5" width="5" height="9" rx="2.5" style="animation-delay:-2.19s"/>
-      <rect x="170" y="-7.5" width="5" height="15" rx="2.5" style="animation-delay:-2.33s"/>
-      <rect x="180" y="-20" width="5" height="40" rx="2.5" style="animation-delay:-2.47s"/>
-      <rect x="190" y="-13.5" width="5" height="27" rx="2.5" style="animation-delay:-2.60s"/>
-      <rect x="200" y="-7" width="5" height="14" rx="2.5" style="animation-delay:-2.74s"/>
-      <rect x="210" y="-26" width="5" height="52" rx="2.5" style="animation-delay:-2.88s"/>
-      <rect x="220" y="-23" width="5" height="46" rx="2.5" style="animation-delay:-3.01s"/>
-      <rect x="230" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-3.15s"/>
-      <rect x="240" y="-10.5" width="5" height="21" rx="2.5" style="animation-delay:-3.29s"/>
-      <rect x="250" y="-9" width="5" height="18" rx="2.5" style="animation-delay:-3.43s"/>
-      <rect x="260" y="-6.5" width="5" height="13" rx="2.5" style="animation-delay:-3.56s"/>
-      <rect x="270" y="-6.5" width="5" height="13" rx="2.5" style="animation-delay:-3.70s"/>
-      <rect x="280" y="-23" width="5" height="46" rx="2.5" style="animation-delay:-3.84s"/>
-      <rect x="290" y="-21" width="5" height="42" rx="2.5" style="animation-delay:-3.97s"/>
-      <rect x="300" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-4.11s"/>
-      <rect x="310" y="-19" width="5" height="38" rx="2.5" style="animation-delay:-4.25s"/>
-      <rect x="320" y="-24" width="5" height="48" rx="2.5" style="animation-delay:-4.38s"/>
-      <rect x="330" y="-7.5" width="5" height="15" rx="2.5" style="animation-delay:-4.52s"/>
-      <rect x="340" y="-6" width="5" height="12" rx="2.5" style="animation-delay:-4.66s"/>
-      <rect x="350" y="-8" width="5" height="16" rx="2.5" style="animation-delay:-4.79s"/>
-      <rect x="360" y="-11.5" width="5" height="23" rx="2.5" style="animation-delay:-4.93s"/>
-      <rect x="370" y="-5.5" width="5" height="11" rx="2.5" style="animation-delay:-5.07s"/>
-      <rect x="380" y="-21.5" width="5" height="43" rx="2.5" style="animation-delay:-5.21s"/>
-      </g></g>
-      <text y="348" style="font-size:25px;font-weight:500">«Зачем приложению кэш?»</text>
-      <text y="380" class="muted">Системный звук</text>
+    <path fill="url(#sky)" d="M0 0h1120v350H0z"/>
+    <ellipse cx="860" cy="214" rx="300" ry="182" fill="url(#mist)" opacity=".55"/>
+    <ellipse cx="242" cy="221" rx="439" ry="125" fill="url(#mist)" opacity=".48"/>
+    <g class="ribbon" filter="url(#blur)">
+      <path fill="url(#aurora)" d="M-65 30Q164 161 293-130L610-95C412-26 406 29 269 56S123 219-68 100Z"/>
+      <path fill="url(#aurora)" d="M588 176C811 59 887 80 898-90H1200V38C1006-3 1005 89 889 86S673 126 588 176Z"/>
+      <path fill="url(#aurora)" opacity=".65" d="M642 198C904 55 983 188 1045-54L1235 18V58C1014 196 982 92 642 198Z"/>
     </g>
-    <g transform="translate(559 48)" filter="url(#shadow)">
-      <rect width="535" height="57" rx="28.5" fill="#151822" stroke="#71878c"/>
-      <g fill="#8898a8"><circle cx="23" cy="22" r="1.5"/><circle cx="29" cy="22" r="1.5"/><circle cx="23" cy="28" r="1.5"/><circle cx="29" cy="28" r="1.5"/><circle cx="23" cy="34" r="1.5"/><circle cx="29" cy="34" r="1.5"/></g>
-      <rect x="44" y="9" width="106" height="39" rx="19" fill="#8c3047"/>
-      <text x="66" y="34" style="font-size:17px">Stop</text><rect x="117" y="24" width="9" height="9" rx="1" fill="white"/>
-      <rect x="157" y="9" width="161" height="39" rx="19" fill="#abf2da"/>
-      <text x="182" y="34" style="font-size:17px;fill:#14281f">Ask&#160;&#160;Ctrl+Alt+A</text>
-      <text x="342" y="34" style="font-size:17px">Hide&#160;&#160;Ctrl+Alt+H</text>
-      <g fill="#c6ced7"><circle cx="506" cy="22" r="2"/><circle cx="506" cy="29" r="2"/><circle cx="506" cy="36" r="2"/></g>
-      <rect x="12" y="72" width="511" height="330" rx="23" fill="#151822" stroke="#607679"/>
-      <text x="41" y="120" style="font-size:23px;font-weight:600">Realtime</text>
-      <text x="239" y="119" class="accent">● 00:17</text>
-      <text x="449" y="119" style="font-size:16px;fill:#ffb6bd">Stop</text>
-      <g class="on"><text x="41" y="156" class="muted">Microphone + system audio</text>
-        <rect x="41" y="336" width="191" height="41" rx="10" fill="#2c303e"/><text x="57" y="362" style="font-size:16px">Mute mic&#160;&#160;Ctrl+Alt+V</text></g>
-      <g class="off"><text x="41" y="156" class="muted">Microphone muted · System audio on</text>
-        <rect x="41" y="336" width="210" height="41" rx="10" fill="#623649" stroke="#9e5469"/><text x="57" y="362" style="font-size:16px">Unmute mic&#160;&#160;Ctrl+Alt+V</text></g>
-      <path d="M41 178H494" stroke="#404454"/>
-      <g class="answer">
-        <text x="41" y="215">Кэш хранит копии данных под рукой,</text>
-        <text x="41" y="242">поэтому приложение отвечает быстрее.</text>
+    <g opacity=".66"><use href="#stars" x="30" y="12"/><use href="#stars" x="308" y="1"/><use href="#stars" x="620" y="9"/><use href="#stars" x="890" y="28"/></g>
+    <path fill="#44788e" d="M70 257l149-77 18 2 41-28 42 21 17-5 38 27 15-1 48 27 42-7 35 13 32-19 76 16 79-47 41 13 20-9 48 22 142-72 167 88v76H70Z"/>
+    <path fill="#92d0cc" opacity=".8" d="m237 182 41-28 42 21-25-6-4 3-15-10-9 11 2-6zm430 18 35-21 41 13-27-4-7 3-9-5-13 9 2-4z"/>
+    <path fill="#28536d" d="M0 131l38 23 24-2 86 43 23-5 17 9 26-7 39 9 95 50 126 8 126-9 110-26 93-47 35 8 66-44 62 17 80-31 94 27v141H0Z"/>
+    <path fill="#1a425b" d="M0 181L65 170 165 220 205 218 272 241 386 264 652 272 722 258 847 218 905 222 1027 179 1120 153V291H0Z"/>
+    <path fill="url(#water)" d="M0 262H1120V350H0z"/>
+    <ellipse cx="550" cy="264" rx="367" ry="67" fill="url(#mist)" opacity=".84"/>
+    <path fill="#18374d" d="M0 269H378l-121 10-49 14-50 1L0 327zm1120-5H763l74 15 76 4 109 33 98 7z" opacity=".72"/>
+    <path stroke="#baf8de" fill="none" stroke-linecap="round" opacity=".57" d="M222 266h202m10 0h58m49 4h229m-468 5h61m9 0h76m224 2h64m-288 5h160m-193 5h61m54 1h82m34-2h49m75 5h69m-622 5h94m207 3h83m-108 5h50m-185-4h39m-6 10h69m-18 17h66m87-12h63m-206 26h119"/>
+    <g fill="#102c42">
+      <path d="M0 157Q164 244 376 263L0 275zm1120 16Q1022 226 752 263l368 14z"/>
+      <use href="#grove" transform="translate(30 201) scale(.8)"/><use href="#grove" transform="translate(84 221) scale(.83)"/>
+      <use href="#grove" transform="translate(134 236) scale(.6)"/><use href="#grove" transform="translate(174 241) scale(.49)"/>
+      <use href="#grove" transform="translate(910 239) scale(.65)"/><use href="#grove" transform="translate(947 231) scale(.93)"/>
+      <use href="#grove" transform="translate(1004 214) scale(1.17)"/>
+    </g>
+    <g fill="#091929">
+      <path d="M0 225L155 269 290 304 180 314 102 350H0zm1120-12-139 64-106 19-64 18 127 17 46 19h136z"/>
+      <use href="#grove" transform="translate(-8 260) scale(2.2)"/><use href="#grove" transform="translate(118 286) scale(1.24)"/>
+      <use href="#grove" transform="translate(190 298) scale(.78)"/><use href="#pine" transform="translate(18 226) scale(2.85)"/>
+      <use href="#grove" transform="translate(1115 248) scale(-2.33 2.33)"/><use href="#grove" transform="translate(996 285) scale(-1.35 1.35)"/>
+      <use href="#grove" transform="translate(918 300) scale(-.84 .84)"/><use href="#pine" transform="translate(1075 212) scale(2.5)"/>
+    </g>
+    <g filter="url(#lift)">
+      <g transform="translate(443 118)">
+        <circle r="43" fill="url(#lens)" stroke="#d3fff2" stroke-width="1.5"/>
+        <path d="M-38-2Q-8 22 36 7Q20 11-2 6T-38-2" fill="#b5ffdf" opacity=".87"/>
+        <path d="M-37 5C-21 42 27 38 36 10Q32 37 2 40Q-31 38-37 5" fill="#74e6ce"/>
+        <circle r="42" fill="url(#rim)"/>
+        <path d="M-36-11Q-27-38 2-37Q-24-30-36-11" fill="white"/>
+        <ellipse cx="26" cy="23" rx="11" ry="2.6" transform="rotate(-49 26 23)" fill="white" opacity=".87"/>
       </g>
-      <g class="part">
-        <text x="41" y="282">Например, при повторном открытии карты</text>
-        <text x="41" y="309">можно не загружать её заново.</text>
+      <text x="501" y="149" font-size="94" font-weight="650" letter-spacing="-4">Glass</text>
+    </g>
+    <g class="bar">
+      <g transform="translate(237 199)" filter="url(#lift)">
+        <rect x=".5" y=".5" width="645" height="66" rx="33" fill="#161b27" stroke="#526074"/>
+        <path d="M21 23h.1m7 0h.1M21 30h.1m7 0h.1M21 37h.1m7 0h.1M21 44h.1m7 0h.1" stroke="#9eacbd" stroke-width="3" stroke-linecap="round"/>
+        <rect x="43" y="9" width="124" height="49" rx="25" fill="#373e4c"/>
+        <text x="66" y="40" font-weight="600" font-size="19">Listen</text>
+        <path d="M132 30v7m5-11v15m5-11v7" stroke="#f1fafb" stroke-width="3" stroke-linecap="round"/>
+        <rect x="174" y="9" width="206" height="49" rx="25" fill="#abf2da"/>
+        <text x="207" y="40" font-size="19" font-weight="600" style="fill:#12342c">Ask</text>
+        <text x="254" y="40" font-size="17" style="fill:#2b574e">Ctrl+Alt+A</text>
+        <rect class="hover" x="388" y="9" width="198" height="49" rx="25" fill="#394151"/>
+        <text x="417" y="40" font-size="19" font-weight="600">Hide</text>
+        <text x="471" y="40" font-size="17" opacity=".8">Ctrl+Alt+H</text>
+        <path d="M611 24v.1m0 9v.1m0 9v.1" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
       </g>
-      <rect x="355" y="336" width="139" height="41" rx="10" fill="#2c303e"/><text x="373" y="362" style="font-size:16px">Copy answer</text>
+    </g>
+    <path class="pointer" d="M0 0 1 32l8-8 7 14 7-4-7-13h12Z" stroke="#132332" stroke-width="2" fill="white" stroke-linejoin="round"/>
+    <g class="command" font-size="22" font-weight="600" text-anchor="middle">
+      <g filter="url(#lift)">
+        <rect class="key" x="430" y="204" width="84" height="58" rx="12"/><text x="472" y="241">Ctrl</text>
+        <rect class="key" x="525" y="204" width="78" height="58" rx="12"/><text x="564" y="241">Alt</text>
+        <rect class="key" x="614" y="204" width="74" height="58" rx="12"/><text x="651" y="241">H</text>
+      </g>
     </g>
   </g>
 </svg>
