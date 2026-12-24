@@ -58,6 +58,31 @@ test('Local screen comparison ignores the moving Glass panels on a left-hand dis
     assert.equal(changed(original, updated), true);
 });
 
+test('Guide chooses inline text contrast at the suggested line without capturing another frame', async t => {
+    const sample = Buffer.alloc(160 * 90 * 4);
+    let captures = 0;
+    const qa = fixture(t, {
+        capture: async () => {
+            captures++;
+            return { displayId: '7', base64: 'abcd', sample: Buffer.from(sample) };
+        },
+        ask: async () => JSON.stringify({ hint: 'Complete the sentence.', box: [500, 300, 840, 340], text: 'next', font: 'sans' }),
+    });
+    const { guide } = qa;
+    guide.start();
+    await next();
+    assert.equal(qa.draws[0].step.darkText, false);
+    assert.equal(qa.draws[0].step.font, 'sans');
+    sample.fill(255, (28 * 160 + 80) * 4, (28 * 160 + 92) * 4);
+    guide.check();
+    await next();
+    assert.equal(qa.draws[1].step.darkText, true);
+    assert.equal(captures, 4);
+    assert.equal(qa.states.at(-1).step.text, 'next');
+    assert.equal(parseStep(result).font, 'mono');
+    assert.equal(parseStep('{"hint":"Test","font":"untrusted"}').font, 'mono');
+});
+
 test('The guide pins the display, remembers the task and debounces automatic but not explicit checks', async t => {
     const qa = fixture(t);
     const { guide } = qa;

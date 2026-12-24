@@ -67,7 +67,12 @@ async function check() {
         await button(listen, 'Close Listen').click();
         await app.evaluate(({ app, BrowserWindow }) => {
             const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
-            global.qa = { req, captures: 0, requests: [], color: 0, speech: null, ignored: false };
+            global.qa = { req, captures: 0, requests: [], color: 0, speech: null, ignored: false, protection: [] };
+            const protect = BrowserWindow.prototype.setContentProtection;
+            BrowserWindow.prototype.setContentProtection = function (enabled) {
+                if (this.getTitle() === 'Glass Live guide') global.qa.protection.push([enabled, this.isVisible()]);
+                return protect.call(this, enabled);
+            };
             const original = BrowserWindow.prototype.setIgnoreMouseEvents;
             BrowserWindow.prototype.setIgnoreMouseEvents = function (flag, ...args) {
                 if (this.getTitle() === 'Glass Live guide') global.qa.ignored = flag;
@@ -117,14 +122,28 @@ async function check() {
         if (process.argv.includes('--layout')) await checkLayout(app, listen, save, 'active');
         const overlay = app.windows().find(page => page.url().endsWith('/overlay.html'));
         assert.ok(overlay);
-        await overlay.getByText('Glass · Type here').waitFor();
+        await overlay.locator('#line').waitFor();
         assert.equal(await overlay.locator('#line').textContent(), 'return sum(prices)');
-        const bounds = await overlay.locator('#target').evaluate(async element => {
-            await Promise.all(element.getAnimations().map(animation => animation.finished));
-            const target = element.getBoundingClientRect();
-            return [Math.round(target.x + 4 - .16 * innerWidth), Math.round(target.y + 4 - .62 * innerHeight)];
+        assert.equal(await overlay.locator('#target').isHidden(), true);
+        assert.equal(await overlay.locator('#label').isHidden(), true);
+        const line = await overlay.locator('#line').evaluate(element => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return {
+                offset: [rect.x - .16 * innerWidth, rect.y + rect.height / 2 - .6385 * innerHeight],
+                background: style.backgroundColor, border: style.borderWidth, shadow: style.boxShadow,
+            };
         });
-        assert.ok(bounds.every(x => Math.abs(x) <= 1), JSON.stringify(bounds));
+        assert.ok(line.offset.every(x => Math.abs(x) <= 1), JSON.stringify(line));
+        assert.equal(line.background, 'rgba(0, 0, 0, 0)');
+        assert.equal(line.border, '0px');
+        assert.equal(line.shadow, 'none');
+        const protection = () => app.evaluate(() => global.qa.protection);
+        const toggle = () => header.evaluate(() => window.api.settingsView.toggleContentProtection());
+        assert.deepEqual(await protection(), [[true, false]]);
+        assert.equal(await toggle(), false);
+        assert.equal(await toggle(), true);
+        assert.deepEqual(await protection(), [[true, false], [false, true], [true, true]]);
         const getOverlay = () => app.evaluate(({ BrowserWindow, screen }) => {
             const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('/overlay.html'));
             return win ? {
@@ -158,6 +177,12 @@ async function check() {
         await button(listen, 'Copy step').waitFor({ timeout: 12000 });
         await overlay.getByText('Glass · Next step').waitFor();
         assert.equal(await overlay.locator('#line').isHidden(), true);
+        const bounds = await overlay.locator('#target').evaluate(async element => {
+            await Promise.all(element.getAnimations().map(animation => animation.finished));
+            const target = element.getBoundingClientRect();
+            return [target.x - Math.max(4, .88 * innerWidth - 4), target.y - Math.max(4, .005 * innerHeight - 4)];
+        });
+        assert.ok(bounds.every(x => Math.abs(x) <= 1), JSON.stringify(bounds));
         assert.equal(await app.evaluate(() => global.qa.requests.at(-1).task), 'Add prices');
         assert.equal(await overlay.evaluate(() => {
             const label = document.getElementById('label').getBoundingClientRect();
@@ -171,6 +196,8 @@ async function check() {
         assert.equal(await getOverlay(), null);
         await save('stopped');
         await button(listen, 'Done').click();
+        assert.equal(await toggle(), false);
+        assert.equal((await protection()).length, 3);
         await app.evaluate(() => {
             global.qa.speech = 'whisper-tiny';
             const { WhisperProvider } = global.qa.req('./src/features/common/ai/providers/whisper');
@@ -190,6 +217,9 @@ async function check() {
         if (process.argv.includes('--layout')) await checkLayout(app, listen, save, 'voice');
         await start();
         await button(listen, 'Copy step').waitFor();
+        assert.deepEqual((await protection()).at(-1), [false, false]);
+        assert.equal(await toggle(), true);
+        assert.deepEqual((await protection()).at(-1), [true, true]);
         await button(listen, 'Mute mic').click();
         await button(listen, 'Unmute mic').click();
         await app.evaluate(() => {
@@ -208,7 +238,7 @@ async function check() {
         assert.equal(await getOverlay(), null);
         assert.equal(await app.evaluate(() => !!global.qa.req('./src/features/listen/listenService').active), false);
         assert.deepEqual(errors, []);
-        console.log('Passed Live guide consent, screen, focus, copy, pause, auto updates, manual check, speech context, mute, stop and hide.');
+        console.log('Passed Live guide capture protection, inline text, highlight, focus, copy, pause, screen updates, voice, mute, stop and hide.');
     } catch (error) {
         console.error(errors, output.slice(-8).join('').slice(-1000));
         if (listen && !listen.isClosed()) await save('error').catch(() => {});

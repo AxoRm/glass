@@ -3,6 +3,7 @@ const Store = require('electron-store');
 const authService = require('../common/services/authService');
 const settingsRepository = require('./repositories');
 const { normalizeEffort } = require('../common/ai/reasoning');
+const contentProtection = require('../../window/contentProtection');
 const getWindowPool = () => require('../../window/windowManager').windowPool;
 
 // New imports for common services
@@ -453,12 +454,7 @@ async function updateContentProtection(enabled) {
         const settings = await getSettings();
         settings.contentProtection = enabled;
         
-        // Update content protection in main window
-        const { app } = require('electron');
-        const mainWindow = getWindowPool().get('header');
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.setContentProtection(enabled);
-        }
+        contentProtection.setEnabled(enabled);
         
         return await saveSettings(settings);
     } catch (error) {

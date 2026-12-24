@@ -1,5 +1,6 @@
 const { BrowserWindow, screen } = require('electron');
 const path = require('node:path');
+const contentProtection = require('./contentProtection');
 
 class GuideOverlay {
     constructor() {
@@ -22,6 +23,7 @@ class GuideOverlay {
                     preload: path.join(__dirname, '../ui/guide/preload.js'),
                 },
             });
+            contentProtection.register(win);
             win.setIgnoreMouseEvents(true);
             win.setAlwaysOnTop(true, 'floating');
             win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -38,14 +40,15 @@ class GuideOverlay {
         const t = y + top * height / 1000;
         const r = x + right * width / 1000;
         const b = y + bottom * height / 1000;
-        this.regions = [
+        this.regions = step.text ? [
+            { x: l - 3, y: t - 3, width: Math.min(x + width - l, step.text.length * 14 + 6), height: Math.max(24, b - t + 6) },
+        ] : [
             { x: l - 10, y: t - 10, width: r - l + 20, height: 20 },
             { x: l - 10, y: b - 10, width: r - l + 20, height: 20 },
             { x: l - 10, y: t, width: 20, height: b - t },
             { x: r - 10, y: t, width: 20, height: b - t },
             { x: Math.min(l - 8, x + width - 160), y: t - y > 42 ? t - 44 : b, width: 160, height: 46 },
         ];
-        if (step.text) this.regions.push({ x: l - 8, y: t - 4, width: step.text.length * 13 + 20, height: 36 });
         this.win.webContents.send('guide:draw', step);
         this.win.showInactive();
     }

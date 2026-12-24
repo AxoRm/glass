@@ -9,6 +9,7 @@ const permissionRepository = require('../features/common/repositories/permission
 const appearance = require('../features/settings/traySettings');
 const processSettings = require('../features/settings/processSettings');
 const PanelResources = require('./panelResources');
+const contentProtection = require('./contentProtection');
 
 /* ────────────────[ GLASS BYPASS ]─────────────── */
 let liquidGlass;
@@ -31,7 +32,6 @@ if (shouldUseLiquidGlass) {
 }
 /* ────────────────[ GLASS BYPASS ]─────────────── */
 
-let isContentProtectionOn = true;
 let lastVisibleWindows = new Set(['header']);
 
 let currentHeaderState = 'apikey';
@@ -53,6 +53,7 @@ const panelResources = new PanelResources({
 });
 
 function registerWindow(name, win) {
+    contentProtection.register(win);
     windowPool.set(name, win);
     win.requestedVisible = false;
     applyWindowAppearance(win);
@@ -456,23 +457,8 @@ async function handleWindowVisibilityRequest(windowPool, layoutManager, movement
 }
 
 
-const setContentProtection = (status) => {
-    isContentProtectionOn = status;
-    console.log(`[Protection] Content protection toggled to: ${isContentProtectionOn}`);
-    windowPool.forEach(win => {
-        if (win && !win.isDestroyed()) {
-            win.setContentProtection(isContentProtectionOn);
-        }
-    });
-};
-
-const getContentProtectionStatus = () => isContentProtectionOn;
-
-const toggleContentProtection = () => {
-    const newStatus = !getContentProtectionStatus();
-    setContentProtection(newStatus);
-    return newStatus;
-};
+const getContentProtectionStatus = contentProtection.isEnabled;
+const toggleContentProtection = () => contentProtection.setEnabled(!getContentProtectionStatus());
 
 
 const openLoginPage = () => {
@@ -515,7 +501,6 @@ function createFeatureWindows(header, namesToCreate) {
                     ...commonChildOptions, width:428, height:456, minWidth:400,maxWidth:900,
                     maxHeight:900,
                 });
-                listen.setContentProtection(isContentProtectionOn);
                 listen.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
                 if (process.platform === 'darwin') {
                     listen.setWindowButtonVisibility(false);
@@ -548,7 +533,6 @@ function createFeatureWindows(header, namesToCreate) {
             // ask
             case 'ask': {
                 const ask = new BrowserWindow({ ...commonChildOptions, width:600, height:64 });
-                ask.setContentProtection(isContentProtectionOn);
                 ask.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
                 if (process.platform === 'darwin') {
                     ask.setWindowButtonVisibility(false);
@@ -587,7 +571,6 @@ function createFeatureWindows(header, namesToCreate) {
                     settings.readyForSettings = true;
                     if (settings.showWhenReady) internalBridge.emit('window:requestVisibility', { name: 'settings', visible: true });
                 });
-                settings.setContentProtection(isContentProtectionOn);
                 settings.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
                 if (process.platform === 'darwin') {
                     settings.setWindowButtonVisibility(false);
@@ -630,7 +613,6 @@ function createFeatureWindows(header, namesToCreate) {
                     titleBarOverlay: false,
                 });
 
-                shortcutEditor.setContentProtection(isContentProtectionOn);
                 shortcutEditor.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
                 if (process.platform === 'darwin') {
                     shortcutEditor.setWindowButtonVisibility(false);
@@ -787,7 +769,6 @@ function createWindows() {
         preloadFeatureWindows();
     }
 
-    header.setContentProtection(isContentProtectionOn);
     header.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     
     // Open DevTools in development

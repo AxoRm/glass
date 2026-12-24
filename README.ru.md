@@ -6,22 +6,22 @@
 
 <p align="center">
   <strong>Задавайте вопросы по экрану и получайте ответы во время разговора.</strong><br>
-  Новое в 0.4.4 · <a href="#live-guide">Live guide</a> показывает, куда нажать и что ввести.
+  <a href="#live-guide">Live guide</a> показывает, куда нажать и что ввести.
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.4/Glass-0.4.4-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.4/Glass-0.4.4-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.4/Glass-0.4.4-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.4/Glass-0.4.4-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.4/Glass-0.4.4-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.4/Glass-0.4.4-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.4">Glass 0.4.4</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.4/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.5">Glass 0.4.5</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -48,7 +48,7 @@
 1. Откройте **Listen → Live guide**. Выберите [локальную модель с поддержкой изображений](#без-интернета) или [GPT Realtime](#через-api). В поле **Screen** укажите монитор и закройте на нём окна с личными данными.
 2. Для работы без звука оставьте **Screen only**. Чтобы спросить вслух, выберите **Microphone** в поле **Audio source**. Чтобы Glass услышал собеседника, с согласия участников выберите **System audio** или **Microphone + system audio**.
 3. Откройте условие. При желании укажите цель в **Goal**, например «Помоги дописать функцию total». Нажмите **Start Live guide**. Если выбрали микрофон, теперь можно задать вопрос. Дождитесь надписи **Screen read** и перейдите в редактор.
-4. Нажимайте кнопки прямо сквозь подсветку. Проверьте подсказку и наберите строку сами или нажмите **Copy text** и вставьте её. Кнопка **Hide highlight** убирает текущую рамку. Сеанс продолжается.
+4. Код и текст появляются прямо в строке без рамки. Проверьте подсказку и наберите текст сами или нажмите **Copy text** и вставьте его. Кнопки Glass выделяет рамкой, через которую можно нажимать. **Hide highlight** убирает текущую подсказку с экрана. Сеанс продолжается.
 
 <details>
 <summary><strong>Как выглядят настройки, ответ и подсветка в Glass</strong></summary>
@@ -83,7 +83,7 @@
 
 ## Запись экрана и приватность
 
-Подсветка Live guide может попасть на снимок или запись. При включённой защите основные окна Glass не видны на скриншотах, при захвате экрана или отдельного окна и на видеозаписи экрана в [поддерживаемых приложениях](https://www.electronjs.org/docs/latest/api/browser-window#winsetcontentprotectionenable-macos-windows). Включить или выключить защиту можно в **Settings → Controls → Hide Glass from supported screen captures**.
+В **Settings → Controls** переключатель **Hide Glass from supported screen captures** управляет защитой окон Glass, включая текст и рамки Live guide. Настройку можно менять во время сеанса. В [поддерживаемых приложениях](https://www.electronjs.org/docs/latest/api/browser-window#winsetcontentprotectionenable-macos-windows) защита исключает окна Glass из снимков и записей экрана. Результат зависит от системы и способа захвата. Перед демонстрацией проверьте короткую запись.
 
 **Если кто-то смотрит на ваш монитор**, нажмите **Hide**, чтобы убрать панель с экрана. Вернуть её можно через **Ctrl + Alt + H** в Windows и Linux или **⌘ + ⌥ + H** на Mac. В трее выберите **Show** с именем приложения. По умолчанию это **Show Glass**.
 

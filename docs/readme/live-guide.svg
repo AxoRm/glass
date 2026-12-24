@@ -81,11 +81,7 @@
   <text x="103" y="135" class="mono"><tspan fill="#d2a4ff">def </tspan><tspan fill="#91d2ff">total</tspan>(prices):</text>
   <text x="103" y="269" class="mono"><tspan fill="#91d2ff">print</tspan>(total([<tspan fill="#ffc689">12</tspan>, <tspan fill="#ffc689">30</tspan>]))</text>
   <g class="hint">
-    <rect x="139" y="156" width="401" height="42" rx="10" stroke="#63f4c2" stroke-opacity=".22" stroke-width="9" fill="none"/>
-    <rect x="139" y="156" width="401" height="42" rx="10" class="outline"/>
-    <rect x="366" y="114" width="174" height="33" rx="8" fill="#152b27" stroke="#75eac1"/>
-    <text x="453" y="136" class="tag">Glass · Type here</text>
-    <text x="103" y="184" class="mono" style="fill:#cdfff2;opacity:.85" xml:space="preserve">    <tspan fill="#cdfff2">return </tspan><tspan fill="#cdfff2">sum</tspan>(prices)</text>
+    <text x="103" y="184" class="mono" style="fill:#f4f6fb;opacity:.9" xml:space="preserve">    <tspan>return </tspan><tspan>sum</tspan>(prices)</text>
   </g>
   <g class="entered">
     <text x="103" y="184" class="mono" xml:space="preserve">    <tspan fill="#d2a4ff">return </tspan><tspan fill="#91d2ff">sum</tspan>(prices)</text>
