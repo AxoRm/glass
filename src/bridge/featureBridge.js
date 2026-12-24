@@ -137,7 +137,11 @@ module.exports = {
     ipcMain.handle('listen:sendMicAudio', (_, data) => listenService.receive('mic', data));
     ipcMain.handle('listen:sendSystemAudio', (_, data) => listenService.receive('system', data));
     ipcMain.handle('listen:options', () => listenService.getOptions());
-    ipcMain.handle('listen:start', (_, options) => listenService.start(options));
+    ipcMain.handle('listen:start', (event, options) => {
+        const win = require('../window/windowManager').windowPool.get('listen');
+        if (win?.webContents === event.sender && win.isVisible()) return listenService.start(options);
+        throw new Error('Open Listen to start a session.');
+    });
     ipcMain.handle('listen:stop', () => listenService.closeSession());
     ipcMain.handle('listen:screen', (event, action, id, questionId) => {
         const win = require('../window/windowManager').windowPool.get('listen');

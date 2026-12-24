@@ -1,0 +1,223 @@
+const { launch, close, panel } = require('./check-package');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function checkLayout(app, page, save, name) {
+    const change = factor => app.evaluate(({ BrowserWindow }, zoom) => {
+        const panel = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('view=listen'));
+        panel.webContents.setZoomFactor(zoom);
+    }, factor);
+    const session = await page.context().newCDPSession(page);
+    const tree = await session.send('Accessibility.getFullAXTree');
+    const controls = tree.nodes.filter(n => n.role?.value === 'button' || n.role?.value === 'combobox');
+    assert.ok(controls.length >= 4 && controls.every(n => n.name?.value), 'Unnamed guide control');
+    await session.detach();
+    for (const factor of [1, 1.25, 1.35, 2]) {
+        await change(factor);
+        await pause(140);
+        const layout = await page.locator('listen-view').evaluate(host => {
+            const root = host.shadowRoot;
+            const section = root.querySelector('section');
+            const overflow = section.scrollWidth - section.clientWidth;
+            const clipped = [...root.querySelectorAll('button, .guide-note, .guide-head, .guide-body')]
+                .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.innerText);
+            return { width: innerWidth, height: innerHeight, overflow, clipped, scroll: section.scrollHeight - section.clientHeight };
+        });
+        assert.ok(layout.overflow <= 1 && !layout.clipped.length, JSON.stringify(layout));
+        if (factor === 1) assert.ok(layout.scroll < 2, JSON.stringify(layout));
+        if (factor !== 1) await save(name + '-' + factor);
+    }
+    await change(1);
+    await pause(100);
+}
+
+async function check() {
+    const { app, errors, profile, output } = await launch(process.argv.includes('--dev'));
+    let listen, header;
+    const save = async name => {
+        if (!process.argv.includes('--snapshots')) return;
+        fs.mkdirSync('output/screens', { recursive: true });
+        const page = await app.browserWindow(listen);
+        const bytes = await page.evaluate(async win => (await win.webContents.capturePage()).toPNG().toString('base64'));
+        fs.writeFileSync(path.resolve('output/screens', name + '.png'), Buffer.from(bytes, 'base64'));
+        await page.dispose();
+    };
+    const activate = async () => {
+        await button(header, 'Listen').click();
+        listen = await panel(app, 'listen');
+        await button(listen, 'Live guide').click();
+        await button(listen, 'Start Live guide').waitFor();
+    };
+    const start = () => button(listen, 'Start Live guide').click();
+    const choose = async option => {
+        await listen.getByRole('combobox', { name: 'Audio source' }).click();
+        await listen.getByRole('option', { name: option, exact: true }).click();
+    };
+    try {
+        header = await app.firstWindow();
+        await button(header, 'Skip for now').click({ timeout: 20000 });
+        const settings = await panel(app, 'settings');
+        await button(settings, 'Close settings').click();
+        await activate();
+        assert.equal(await button(listen, 'Start Live guide').isDisabled(), true);
+        await save('empty');
+        await button(listen, 'Close Listen').click();
+        await app.evaluate(({ app, BrowserWindow }) => {
+            const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+            global.qa = { req, captures: 0, requests: [], color: 0, speech: null, ignored: false };
+            const original = BrowserWindow.prototype.setIgnoreMouseEvents;
+            BrowserWindow.prototype.setIgnoreMouseEvents = function (flag, ...args) {
+                if (this.getTitle() === 'Glass Live guide') global.qa.ignored = flag;
+                return original.call(this, flag, ...args);
+            };
+            const device = req('./src/features/settings/deviceSettings');
+            device.enabled = () => true;
+            device.models = () => [{ id: 'lmstudio:qa', name: 'Local vision', vision: true }, { id: 'lmstudio:text', name: 'Text only' }];
+            req('./src/features/common/services/modelStateService').getSelectedModels = async () => ({ llm: 'lmstudio:qa', stt: global.qa.speech });
+            const capture = req('./src/features/common/services/screenCapture');
+            const displays = capture.displays;
+            capture.displays = () => displays().map((display, i) => ({ ...display, name: 'Display ' + (i + 1) }));
+            capture.captureScreen = async id => {
+                global.qa.captures++;
+                return { displayId: id, base64: 'YWJj', sample: Buffer.alloc(160 * 90 * 4, global.qa.color) };
+            };
+            req('./src/features/common/ai/providers/device').answer = async function* (opts, messages) {
+                const data = messages[1].content;
+                if (opts.model !== 'lmstudio:qa' || data[1].image_url.url !== 'data:image/jpeg;base64,YWJj') throw Error('Wrong model or frame');
+                global.qa.requests.push(JSON.parse(data[0].text));
+                const step = global.qa.color === 0 ? {
+                    hint: 'Use sum to add the prices. Type this line inside the function.',
+                    box: [160, 620, 480, 657], text: 'return sum(prices)', task: 'Add prices',
+                } : { hint: 'Run the function to check the total.', box: [880, 5, 996, 65], text: '', task: 'Check the total' };
+                yield JSON.stringify(step);
+            };
+        });
+        await activate();
+        await listen.getByText('Local vision', { exact: true }).first().waitFor();
+        await choose('Microphone');
+        assert.equal(await button(listen, 'Start Live guide').isDisabled(), true);
+        await save('missing-speech');
+        await choose('Screen only');
+        assert.equal(await app.evaluate(() => global.qa.captures), 0);
+        await listen.getByLabel('Goal (optional)').fill('Help me finish the total function');
+        await listen.keyboard.press('Shift+Tab');
+        assert.equal(await listen.getByRole('combobox', { name: 'Audio source' }).evaluate(el => el.matches(':focus-visible')), true);
+        await listen.keyboard.press('Tab');
+        await listen.keyboard.press('End');
+        await listen.getByLabel('Goal (optional)').blur();
+        await save('setup');
+        if (process.argv.includes('--layout')) await checkLayout(app, listen, save, 'setup');
+        await listen.evaluate(() => { navigator.clipboard.writeText = async value => { window.qaCopied = value; }; });
+        await start();
+        await button(listen, 'Copy text').waitFor();
+        await save('active');
+        if (process.argv.includes('--layout')) await checkLayout(app, listen, save, 'active');
+        const overlay = app.windows().find(page => page.url().endsWith('/overlay.html'));
+        assert.ok(overlay);
+        await overlay.getByText('Glass · Type here').waitFor();
+        assert.equal(await overlay.locator('#line').textContent(), 'return sum(prices)');
+        const bounds = await overlay.evaluate(() => {
+            const target = document.querySelector('#target').getBoundingClientRect();
+            return [Math.round(target.x + 4 - .16 * innerWidth), Math.round(target.y + 4 - .62 * innerHeight)];
+        });
+        assert.ok(bounds.every(x => Math.abs(x) <= 1));
+        const getOverlay = () => app.evaluate(({ BrowserWindow, screen }) => {
+            const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('/overlay.html'));
+            return win ? {
+                visible: win.isVisible(), focus: win.isFocused(), ignored: global.qa.ignored,
+                display: screen.getPrimaryDisplay().bounds, bounds: win.getBounds(),
+            } : null;
+        });
+        const state = await getOverlay();
+        assert.equal(state.focus, false);
+        assert.equal(state.ignored, true);
+        assert.equal(state.visible, true);
+        for (const key of ['x', 'y', 'width', 'height']) {
+            assert.ok(Math.abs(state.bounds[key] - state.display[key]) <= 1, JSON.stringify(state));
+        }
+        assert.equal(await app.evaluate(() => global.qa.requests[0].goal), 'Help me finish the total function');
+        await button(listen, 'Copy text').click();
+        await button(listen, 'Copied').waitFor();
+        assert.equal(await listen.evaluate(() => window.qaCopied), 'return sum(prices)');
+        await button(listen, 'Hide highlight').click();
+        assert.equal((await getOverlay()).visible, false);
+        await button(listen, 'Pause screen').click();
+        await button(listen, 'Resume screen').waitFor();
+        const count = () => app.evaluate(() => global.qa.captures);
+        const paused = await count();
+        await save('paused');
+        await pause(1800);
+        assert.equal(await count(), paused);
+        await button(listen, 'Resume screen').click();
+        await button(listen, 'Hide highlight').waitFor();
+        await app.evaluate(() => { global.qa.color = 220; });
+        await button(listen, 'Copy step').waitFor({ timeout: 12000 });
+        await overlay.getByText('Glass · Next step').waitFor();
+        assert.equal(await overlay.locator('#line').isHidden(), true);
+        assert.equal(await app.evaluate(() => global.qa.requests.at(-1).task), 'Add prices');
+        assert.equal(await overlay.evaluate(() => {
+            const label = document.getElementById('label').getBoundingClientRect();
+            return label.right <= innerWidth && label.bottom <= innerHeight && label.top >= 0;
+        }), true);
+        await save('next');
+        await listen.getByRole('button', { name: /Check now/ }).click();
+        await listen.getByText(/4 snapshots/).waitFor();
+        await button(listen, 'Stop').click();
+        await button(listen, 'Done').waitFor();
+        assert.equal(await getOverlay(), null);
+        await save('stopped');
+        await button(listen, 'Done').click();
+        await app.evaluate(() => {
+            global.qa.speech = 'whisper-tiny';
+            const { WhisperProvider } = global.qa.req('./src/features/common/ai/providers/whisper');
+            WhisperProvider.prototype.createSTT = async ({ callbacks }) => {
+                global.qa.callbacks = callbacks;
+                return { sendRealtimeInput() {}, close() {} };
+            };
+        });
+        await activate();
+        await choose('Microphone');
+        await listen.evaluate(() => {
+            const audio = new AudioContext();
+            navigator.mediaDevices.getUserMedia = async () => audio.createMediaStreamDestination().stream;
+        });
+        assert.equal(await listen.getByLabel('Goal (optional)').inputValue(), '');
+        await save('mic-setup');
+        if (process.argv.includes('--layout')) await checkLayout(app, listen, save, 'voice');
+        await start();
+        await button(listen, 'Copy step').waitFor();
+        await button(listen, 'Mute mic').click();
+        await button(listen, 'Unmute mic').click();
+        await app.evaluate(() => {
+            global.qa.callbacks.onspeech('q');
+            global.qa.callbacks.onmessage({ id: 'q', text: 'Which button should I use?' });
+        });
+        await listen.getByText(/2 snapshots/).waitFor({ timeout: 12000 });
+        assert.deepEqual(await app.evaluate(() => global.qa.requests.at(-1).speech), ['Which button should I use?']);
+        await save('voice-active');
+        await button(listen, 'Pause screen').click();
+        await listen.getByText('Audio continues while the screen is paused.').waitFor();
+        await button(listen, 'Resume screen').click();
+        await button(listen, 'Copy step').waitFor();
+        await header.locator('.hide').click();
+        await pause(250);
+        assert.equal(await getOverlay(), null);
+        assert.equal(await app.evaluate(() => !!global.qa.req('./src/features/listen/listenService').active), false);
+        assert.deepEqual(errors, []);
+        console.log('Passed Live guide consent, screen, focus, copy, pause, auto updates, manual check, speech context, mute, stop and hide.');
+    } catch (error) {
+        console.error(errors, output.slice(-8).join('').slice(-1000));
+        if (listen && !listen.isClosed()) await save('error').catch(() => {});
+        throw error;
+    } finally {
+        await close(app);
+        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    }
+}
+check().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});

@@ -202,7 +202,7 @@ contextBridge.exposeInMainWorld('api', {
     setNoiseFilter: value => ipcRenderer.invoke('listen:noiseFilter', value),
     close: () => ipcRenderer.invoke('listen:changeSession', 'Done'),
     subscribe: callback => {
-      const channels = ['listen:state', 'listen:answer', 'listen:notice', 'listen:screen', 'listen:working', 'listen:muted', 'shortcuts-updated'];
+      const channels = ['listen:state', 'listen:answer', 'listen:notice', 'listen:screen', 'listen:guide', 'listen:working', 'listen:muted', 'shortcuts-updated'];
       const subscriptions = channels.map(channel => {
         const listener = (_, data) => callback(channel, data);
         ipcRenderer.on(channel, listener);

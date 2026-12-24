@@ -28,7 +28,7 @@ function answerRequest(id, image, eventId, scoped = false) {
     return { type: 'response.create', event_id: eventId, response };
 }
 
-function sessionConfig({ model, instructions, language, transcribe, reasoningEffort, noiseReduction, manualResponses, questionsOnly = !instructions }) {
+function sessionConfig({ model, instructions, language, transcribe, reasoningEffort, noiseReduction, manualResponses, guide, questionsOnly = !instructions }) {
     const input = {
         format: { type: 'audio/pcm', rate: 24000 },
         turn_detection: { type: 'server_vad', threshold: 0.45, prefix_padding_ms: 300, silence_duration_ms: silenceDurationMs },
@@ -47,7 +47,7 @@ function sessionConfig({ model, instructions, language, transcribe, reasoningEff
         output_modalities: ['text'],
         ...(effort ? { reasoning: { effort } } : {}),
         audio: { input },
-        instructions: [
+        instructions: guide ? 'You are Glass Live guide. Use the instructions for each screenshot request.' : [
             'You are Glass, a live conversation assistant. Listen to the microphone and system audio.',
             questionsOnly ? [
                 'You listen to an interview. The speakers are talking to each other. Your only task is to write a short answer for the person being interviewed.',
@@ -113,7 +113,7 @@ function connect(options, Socket = require('ws')) {
             if (closed || ws.readyState !== Socket.OPEN) return;
             if (ws.bufferedAmount <= 256000) imageBytes = 0;
             if (ws.bufferedAmount > 256000 + imageBytes) return fail('Audio connection is too slow. Reconnect to continue.');
-            if (event.type === 'response.create') imageBytes = event.response.input?.[1]?.content?.[1]?.image_url?.length || 0;
+            if (event.type === 'response.create') imageBytes = event.response.input?.at(-1)?.content?.[1]?.image_url?.length || 0;
             ws.send(JSON.stringify(event));
         };
         const setNoiseFilter = value => {
@@ -161,6 +161,17 @@ function connect(options, Socket = require('ws')) {
                     requestAnswer: (id, image, scoped) => {
                         pendingAnswer = require('node:crypto').randomUUID();
                         send(answerRequest(id, image, pendingAnswer, scoped));
+                    },
+                    requestGuide: ({ turns, image, context, instructions }) => {
+                        pendingAnswer = require('node:crypto').randomUUID();
+                        const input = turns.map(id => ({ type: 'item_reference', id }));
+                        input.push({ type: 'message', role: 'user', content: [
+                            { type: 'input_text', text: context },
+                            { type: 'input_image', image_url: 'data:image/jpeg;base64,' + image },
+                        ] });
+                        send({ type: 'response.create', event_id: pendingAnswer, response: {
+                            conversation: 'none', instructions, input, output_modalities: ['text'],
+                        } });
                     },
                     setNoiseFilter,
                     keepAlive: () => {

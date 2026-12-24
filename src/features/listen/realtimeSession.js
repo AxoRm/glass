@@ -1,5 +1,6 @@
 const { connect, silenceDurationMs, supportsScreen, sessionConfig } = require('../common/ai/providers/realtime');
 const { QuestionQueue } = require('./questionQueue');
+const { guideInstructions } = require('./liveGuide');
 
 const bytesPerChunk = 4800;
 const chunkDurationMs = 100;
@@ -43,10 +44,13 @@ class RealtimeSession {
 
     async start(options, Socket) {
         this.local = options.local;
+        this.guide = options.guide;
+        this.model = options.model;
         this.questionsOnly = options.questionsOnly ?? !options.instructions;
         if (this.local && this.questionsOnly) this.pauseMs = questionPauseMs;
         this.vision = options.local ? !!options.vision : supportsScreen(options.model);
-        if (this.local || this.vision) {
+        if (this.guide && !this.vision) throw new Error('Choose a model that can read images.');
+        if (!this.guide && (this.local || this.vision)) {
             this.questions = new QuestionQueue(async (turn, image) => {
                 const showProgress = image || !this.questionsOnly;
                 if (showProgress) this.working(image ? 'Reading screenshot…' : 'Preparing answer…');
@@ -59,6 +63,7 @@ class RealtimeSession {
             }, this.notice);
         }
         if (this.local) {
+            if (this.guide && options.screenOnly) return;
             const { WhisperProvider } = require('../common/ai/providers/whisper');
             this.connection = await new WhisperProvider().createSTT({
                 model: options.speechModel,
@@ -66,8 +71,8 @@ class RealtimeSession {
                 silenceDurationMs: this.pauseMs,
                 joinLongTurns: this.questionsOnly,
                 callbacks: {
-                    onspeech: id => this.questions.begin(id),
-                    onmessage: ({ id, text }) => this.questions.commit(id, text),
+                    onspeech: id => this.guide ? this.guide.speech() : this.questions.begin(id),
+                    onmessage: ({ id, text }) => (this.guide || this.questions).commit(id, text),
                     onerror: this.fail,
                 },
             });
@@ -93,11 +98,39 @@ class RealtimeSession {
         });
     }
 
+    async guideStep(request) {
+        this.controller.signal.throwIfAborted();
+        if (!this.guide || !this.vision) throw new Error('Start Live guide first.');
+        if (!this.local) {
+            return new Promise((resolve, reject) => {
+                this.pending = { resolve, reject, timer: setTimeout(() => {
+                    this.fail(new Error('Live guide timed out. Start a new session.'));
+                }, 90000) };
+                this.connection.requestGuide({ ...request, instructions: guideInstructions });
+            });
+        }
+        const { answer } = require('../common/ai/providers/device');
+        const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(120000)]);
+        const messages = [
+            { role: 'system', content: guideInstructions },
+            { role: 'user', content: [
+                { type: 'text', text: request.context },
+                { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + request.image } },
+            ] },
+        ];
+        let text = '';
+        for await (const part of answer({ model: this.model, signal, temperature: 0.1, maxTokens: 700 }, messages)) {
+            signal.throwIfAborted();
+            text += part;
+        }
+        return text;
+    }
+
     finishCloud(error) {
         if (!this.pending) return;
         clearTimeout(this.pending.timer);
         if (error) this.pending.reject(error);
-        else this.pending.resolve();
+        else this.pending.resolve(this.text);
         this.pending = null;
     }
 
@@ -173,12 +206,12 @@ class RealtimeSession {
                 this.pauseMs = semanticTimeoutMs;
                 this.silenceTicks = Math.ceil(this.pauseMs / chunkDurationMs) + 1;
             }
-            return this.questions?.begin(event.item_id);
+            return this.guide ? this.guide.speech() : this.questions?.begin(event.item_id);
         }
         if (event.type === 'input_audio_buffer.committed' || event.type === 'input_audio_buffer.speech_stopped') {
             this.pauseMs = silenceDurationMs;
             this.silenceTicks = 0;
-            if (event.type === 'input_audio_buffer.committed') this.questions?.commit(event.item_id);
+            if (event.type === 'input_audio_buffer.committed') (this.guide || this.questions)?.commit(event.item_id);
             return;
         }
         if (event.type === 'response.rejected') return this.finishCloud(new Error('OpenAI could not answer this question. Try again.'));
@@ -189,10 +222,17 @@ class RealtimeSession {
         if (!this.responseId || (event.response_id || event.response?.id) !== this.responseId) return;
         if (event.type === 'response.output_text.delta') {
             this.text += event.delta;
-            this.publish(this.text, false);
+            if (!this.guide) this.publish(this.text, false);
         }
         if (event.type === 'response.output_text.done') this.text = event.text || this.text;
         if (event.type === 'response.done') {
+            if (this.guide) {
+                if (event.response.status && event.response.status !== 'completed') {
+                    this.responseId = null;
+                    return this.finishCloud(new Error('Live guide could not finish this step. Resume to try again.'));
+                }
+                this.text ||= event.response.output?.flatMap(item => item.content || []).map(part => part.text || '').join('') || '';
+            }
             if (event.response.status === 'failed') {
                 const error = new Error('OpenAI could not answer. Check your account limits and try again.');
                 this.responseId = null;
@@ -200,7 +240,7 @@ class RealtimeSession {
                 else this.fail(error);
                 return;
             }
-            this.publish(this.text.trim(), true);
+            if (!this.guide) this.publish(this.text.trim(), true);
             this.responseId = null;
             this.finishCloud();
         }

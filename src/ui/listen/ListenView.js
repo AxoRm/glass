@@ -16,6 +16,7 @@ export class ListenView extends LitElement {
         model: {state:true}, effort: {state:true}, noiseReduction: {state:true}, presetId: {state:true}, language: {state:true},
         updatingFilter: {state:true}, filterError: {state:true},
         preview: {state:true}, displayId: {state:true}, working: {state:true},
+        guide: {state:true}, guideSource: {state:true}, guideModel: {state:true}, goal: {state:true}, dismissed: {state:true},
         showSummary: {state:true}, copied: {state:true}, elapsed: {state:true},
     };
     static styles = css`
@@ -35,6 +36,42 @@ export class ListenView extends LitElement {
         button:focus-visible {outline:2px solid #a2dcff;outline-offset:2px}
         button:disabled {opacity:.55;cursor:default}
         .modes {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+        .modes.choose {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+        .choose button {padding:7px 3px;white-space:normal;overflow-wrap:anywhere}
+        .guide-goal {display:grid;gap:5px;color:#d9dce6}
+        .guide-goal input {font:inherit;color:inherit;min-width:0;background:#252938;border:1px solid #495064;
+            border-radius:9px;padding:8px 10px}
+        .guide-goal input::placeholder {color:#bfc7da}
+        .guide-goal input:focus-visible {outline:2px solid #a2dcff;outline-offset:2px}
+        .guide-note {color:#c5cfdf;font-size:13px;overflow-wrap:anywhere}
+        .guide-head {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+        .guide-head span:first-child {color:#abf2da;font-weight:600;overflow-wrap:anywhere}
+        .guide-head span:last-child {color:#c1cada;font-variant-numeric:tabular-nums;font-size:12px}
+        .guide-body {min-height:84px;flex:1;overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere}
+        .guide-body p {margin:5px 0;white-space:pre-wrap}
+        .guide-body .hint {color:#f5f7fb;font-size:16px;line-height:1.55}
+        .guide-body pre {font:14px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;
+            padding:10px 12px;border-radius:8px;color:#c0f7e6;background:#0d121c;margin:8px 0}
+        .guide-actions {display:flex;flex-wrap:wrap;gap:6px}
+        .guide-actions button {flex:1 1 100px;min-height:34px}
+        .guide-actions .primary {background:#abf2da;color:#152921;font-weight:600;border-color:#abf2da}
+        .guide-actions .primary:hover {background:#c9faea}
+        .guide-actions kbd {font:11px system-ui;color:inherit;overflow-wrap:anywhere}
+        .guide-setup {scroll-padding:12px}
+        .guide-setup .start {flex-shrink:0}
+        .guide-session > *:not(.guide-body) {flex-shrink:0}
+        .guide-session header {display:grid;grid-template-columns:1fr auto 1fr;gap:6px}
+        .guide-session header button {justify-self:end}
+        .guide-session .guide-head span {overflow-wrap:anywhere;min-width:0}
+        .guide-session .guide-actions:empty {display:none}
+        @media (max-height:405px) {
+            .guide-body {flex:none;min-height:auto;overflow:visible}
+            section.guide-session {scroll-padding:12px}
+        }
+        @container (max-width:275px) {
+            .guide-session header {display:flex}
+            .modes.choose {grid-template-columns:1fr}
+        }
         .fields {display:grid;gap:6px}
         glass-select {--field-columns:110px minmax(0,1fr);color:#d9dce6}
         .inputs {display:flex;flex-wrap:wrap;gap:7px;align-items:stretch}
@@ -76,6 +113,8 @@ export class ListenView extends LitElement {
         this.responses = [];
         this.keys = {};
         this.muted = {};
+        this.guideSource = 'none';
+        this.goal = '';
     }
 
     connectedCallback() {
@@ -85,6 +124,11 @@ export class ListenView extends LitElement {
             if (event === 'listen:muted') this.muted = data;
             if (event === 'listen:notice') this.error = data;
             if (event === 'listen:working') this.working = data;
+            if (event === 'listen:guide') {
+                this.guide = data;
+                this.copied = false;
+                if (data.state === 'ready') this.dismissed = false;
+            }
             if (event === 'listen:screen') {
                 const moveFocus = !data || this.preview?.id !== data.id || this.preview?.at !== data.at;
                 this.preview = data;
@@ -128,6 +172,10 @@ export class ListenView extends LitElement {
                 this.displayId = options.displayId;
             }
             if (!options.realtime.some(m => m.id === this.model)) this.model = options.realtime[0]?.id || '';
+            if (!options.realtime.some(m => m.id === this.guideModel && m.vision)) {
+                this.guideModel = options.realtime.find(m => m.id === this.model && m.vision)?.id
+                    || options.realtime.find(m => m.vision)?.id || '';
+            }
             if (!options.presets.some(p => p.id === this.presetId)) this.presetId = '';
             this.options = options;
             this.keys = keys;
@@ -142,7 +190,7 @@ export class ListenView extends LitElement {
     getReleaseState() {
         if (!this.options && !this.error) return { canRelease: false, retry: true };
         return { canRelease: this.phase === 'setup' && Boolean(this.options) && !this.error && !this.preview &&
-            !this.working && this.savedSetup === JSON.stringify(this.setupState()) };
+            !this.goal && !this.working && this.savedSetup === JSON.stringify(this.setupState()) };
     }
 
     setPhase({ phase, error }) {
@@ -154,8 +202,17 @@ export class ListenView extends LitElement {
         this.updatingFilter = null;
         this.filterError = '';
         clearInterval(this.timer);
-        if (phase === 'setup') this.load(previous === 'setup' || Boolean(error));
+        if (phase === 'setup') {
+            if (previous === 'stopped') {
+                this.goal = '';
+                this.guide = null;
+                this.guideSource = 'none';
+            }
+            this.load(previous === 'setup' || Boolean(error));
+        }
         if (phase === 'connecting') {
+            this.guide = null;
+            this.dismissed = false;
             this.muted = {};
             this.responses = [];
             this.showSummary = false;
@@ -173,11 +230,13 @@ export class ListenView extends LitElement {
 
     async start() {
         if (this.phase !== 'setup') return;
+        const guiding = this.mode === 'guide';
         const options = {
-            mode: this.mode, source: this.source, model: this.model, presetId: this.presetId, language: this.language,
-            reasoningEffort: resolveEffort(realtimeLevels(this.model), this.effort, 'low'),
+            mode: this.mode, source: guiding ? this.guideSource : this.source, model: guiding ? this.guideModel : this.model,
+            presetId: guiding ? '' : this.presetId, language: this.language, goal: guiding ? this.goal : undefined,
+            reasoningEffort: resolveEffort(realtimeLevels(guiding ? this.guideModel : this.model), this.effort, 'low'),
             noiseReduction: this.noiseReduction,
-            local: this.options.local, displayId: this.displayId,
+            local: this.options.local, displayId: this.displayId || (guiding ? this.options.primaryId : ''),
         };
         this.setPhase({phase:'connecting'});
         try { await api.start(options); }
@@ -186,7 +245,8 @@ export class ListenView extends LitElement {
 
     async copy() {
         try {
-            const text = this.mode === 'realtime' ? this.responses[0]?.text
+            const text = this.mode === 'guide' ? this.guide?.step?.text || this.guide?.step?.hint
+                : this.mode === 'realtime' ? this.responses[0]?.text
                 : this.showSummary ? this.shadowRoot.querySelector('summary-view')?.getSummaryText()
                 : this.shadowRoot.querySelector('stt-view')?.getTranscriptText();
             if (!text) return;
@@ -224,6 +284,78 @@ export class ListenView extends LitElement {
             ${this.filterError ? html`<p class="error" role="alert">${this.filterError}</p>` : ''}`;
     }
 
+    renderGuideSetup() {
+        const { local, realtime, stt, displays, primaryId } = this.options;
+        const models = realtime.filter(model => model.vision);
+        const audio = this.guideSource !== 'none';
+        const missing = !models.length ? local ? 'Choose a local vision model in Settings → Local.'
+            : 'Add an OpenAI key in Settings → Providers or choose a vision model in Settings → Local.'
+            : !displays.length ? 'No display available. Check your screen permissions.'
+            : local && audio && !stt ? 'Choose Screen only or install Whisper in Settings → Local.' : '';
+        return html`
+            <div class="fields">
+                <glass-select label=${local ? 'Local model' : 'Model'} .options=${models} .value=${this.guideModel}
+                    placeholder="No vision models" @pick=${e => this.guideModel = e.detail}></glass-select>
+                <glass-select label="Screen" .options=${displays} .value=${this.displayId || primaryId}
+                    @pick=${e => this.displayId = e.detail}></glass-select>
+                <glass-select label="Audio source" .options=${choices({none:'Screen only', ...sources})}
+                    .value=${this.guideSource} @pick=${e => this.guideSource = e.detail}></glass-select>
+                ${local && audio ? html`<glass-select label="Language" .value=${this.language}
+                    .options=${choices({auto:'Detect language', ...languages})}
+                    @pick=${e => this.language = e.detail}></glass-select>` : ''}
+            </div>
+            <label class="guide-goal">Goal (optional)
+                <input type="text" maxlength="480" autocomplete="off" placeholder="What are you trying to do?"
+                    .value=${this.goal} @input=${e => this.goal = e.target.value}>
+            </label>
+            ${missing ? html`<p class="error" role="status">${missing}</p>` : html`
+                <p class="guide-note">${local ? 'Your computer processes' : 'OpenAI receives'} screenshots${audio ? ' and audio' : ''}.
+                    Up to one automatic snapshot every 5 seconds.${local ? '' : ' API charges apply.'}
+                    ${audio ? 'Ask before listening.' : ''} Hiding Glass stops the guide.</p>`}
+            <button class="start" ?disabled=${!!missing} @click=${this.start}>Start Live guide</button>
+        `;
+    }
+
+    renderGuideSession() {
+        const stopped = this.phase === 'stopped';
+        const active = this.phase === 'active';
+        const { state, message, step, count = 0, display } = this.guide || {};
+        const paused = state === 'paused';
+        const status = stopped ? 'Stopped' : !active ? 'Connecting…' : paused ? 'Screen paused'
+            : state === 'ready' ? 'Screen read' : state === 'waiting' ? 'Screen changed' : 'Reading screen…';
+        const source = this.guideSource;
+        return html`
+            <header>Live guide <span class="live" role="timer">${this.elapsed}</span>
+                <button class=${stopped ? '' : 'stop'} @click=${() => stopped ? api.close() : api.stop()}>${stopped ? 'Done' : 'Stop'}</button>
+            </header>
+            <div class="guide-head"><span role="status">${status}</span>
+                <span>${display || ''} · ${count} ${count === 1 ? 'snapshot' : 'snapshots'}</span>
+            </div>
+            ${active ? html`<p>${this.inputStatus(source)} · ${this.options.local ? 'On device' : 'OpenAI'}</p>` : ''}
+            <div class="guide-body" tabindex="0" role="region" aria-label="Current step" aria-live="polite">
+                ${message && !stopped ? html`<p class="error" role="alert">${message}</p>` : ''}
+                ${step ? html`<p class="hint">${step.hint}</p>
+                    ${step.text ? html`<pre>${step.text}</pre>` : ''}` :
+                    html`<p>${stopped ? 'No steps this session.' : this.goal || 'Show the task on the selected screen.'}</p>`}
+                ${active && paused && source !== 'none' ? html`<p>Audio continues while the screen is paused.</p>` : ''}
+            </div>
+            ${active ? html`<div class="guide-actions">
+                <button class="primary" @click=${() => api.screen(paused ? 'resume' : 'pause')}>${paused ? 'Resume screen' : 'Pause screen'}</button>
+                <button ?disabled=${paused || state === 'reading'} @click=${() => api.screen('capture')}>Check now
+                    ${this.keys.manualScreenshot ? html`<kbd>${this.keys.manualScreenshot}</kbd>` : ''}</button>
+            </div>` : ''}
+            <div class="guide-actions">
+                ${active && state === 'ready' && step?.box && !this.dismissed ? html`
+                    <button @click=${() => { this.dismissed = true; api.screen('dismiss'); }}>Hide highlight</button>` : ''}
+                ${step ? html`<button @click=${this.copy}>${this.copied ? 'Copied' : step.text ? 'Copy text' : 'Copy step'}</button>` : ''}
+            </div>
+            ${active && source !== 'none' ? html`<footer class="inputs">
+                ${this.inputButton('mic', 'mic', this.keys.toggleMicrophone)}
+                ${this.inputButton('system', 'system audio', this.keys.toggleSystemAudio)}
+            </footer>` : ''}
+        `;
+    }
+
     renderSetup() {
         if (!this.options) return html`<p>Loading audio settings…</p>`;
         const { realtime, presets, stt, local, displays = [] } = this.options;
@@ -234,10 +366,12 @@ export class ListenView extends LitElement {
         const vision = live && realtime.find(m => m.id === this.model)?.vision;
         return html`
             <header>Listen <button class="close" aria-label="Close Listen" @click=${() => api.close()}>×</button></header>
-            <div class="modes">
+            <div class="modes choose" role="group" aria-label="Listen mode">
                 <button aria-pressed=${String(live)} @click=${() => this.mode = 'realtime'}>Realtime</button>
-                <button aria-pressed=${String(!live)} @click=${() => this.mode = 'transcript'}>Transcript</button>
+                <button aria-pressed=${String(this.mode === 'guide')} @click=${() => this.mode = 'guide'}>Live guide</button>
+                <button aria-pressed=${String(this.mode === 'transcript')} @click=${() => this.mode = 'transcript'}>Transcript</button>
             </div>
+            ${this.mode === 'guide' ? this.renderGuideSetup() : html`
             <div class="fields">
                 ${live ? html`<glass-select id="model" label=${local ? 'Local model' : 'Model'}
                     .options=${realtime} .value=${this.model} @pick=${e => this.model = e.detail}
@@ -271,20 +405,23 @@ export class ListenView extends LitElement {
                 : live ? 'OpenAI receives the selected audio and may charge for use. Ask everyone for permission before starting.'
                 : 'Glass saves transcripts and sends them to your model for summaries. Get permission before recording.'}</p>
             <button class="start" ?disabled=${!available} @click=${this.start}>${live ? 'Start Realtime' : 'Start transcript'}</button>
+            `}
         `;
     }
 
     inputButton(channel, name, key) {
-        if (this.source !== 'both' && this.source !== channel) return '';
+        const source = this.mode === 'guide' ? this.guideSource : this.source;
+        if (source !== 'both' && source !== channel) return '';
         const muted = this.muted[channel];
         const label = (muted ? 'Unmute ' : 'Mute ') + name;
         return html`<button class=${channel + (muted ? ' muted' : '')} aria-label=${label}
             @click=${() => api.toggleInput(channel)}>${label}${key ? html`<kbd>${key}</kbd>` : ''}</button>`;
     }
 
-    inputStatus() {
-        if (this.source === 'mic') return this.muted.mic ? 'Microphone muted' : 'Microphone on';
-        if (this.source === 'system') return this.muted.system ? 'System audio muted' : 'System audio on';
+    inputStatus(source = this.source) {
+        if (source === 'none') return 'Screen only';
+        if (source === 'mic') return this.muted.mic ? 'Microphone muted' : 'Microphone on';
+        if (source === 'system') return this.muted.system ? 'System audio muted' : 'System audio on';
         return (this.muted.mic ? 'Microphone muted' : 'Microphone on') + ' · ' + (this.muted.system ? 'System audio muted' : 'System audio on');
     }
 
@@ -308,6 +445,7 @@ export class ListenView extends LitElement {
     }
 
     renderSession() {
+        if (this.mode === 'guide') return this.renderGuideSession();
         const stopped = this.phase === 'stopped';
         const live = this.mode === 'realtime';
         return html`
@@ -344,7 +482,7 @@ export class ListenView extends LitElement {
     }
 
     render() {
-        return html`<section class=${this.phase === 'setup' ? 'setup' : ''}>${this.error ? html`<p class="error" role="alert">${this.error}</p>` : ''}
+        return html`<section class=${this.phase === 'setup' ? (this.mode === 'guide' ? 'setup guide-setup' : 'setup') : this.mode === 'guide' ? 'guide-session' : ''}>${this.error ? html`<p class="error" role="alert">${this.error}</p>` : ''}
             ${this.phase === 'setup' ? this.renderSetup() : this.renderSession()}
         </section>`;
     }

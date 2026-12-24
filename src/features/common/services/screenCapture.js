@@ -4,7 +4,7 @@ function displays() {
     return screen.getAllDisplays().map(({ id, label }, index) => ({ id: String(id), name: label || 'Display ' + (index + 1) }));
 }
 
-async function captureScreen(displayId) {
+async function captureScreen(displayId, sample = false) {
     if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') === 'denied') {
         throw new Error('Allow Screen Recording for Glass in System Settings, then reopen Glass.');
     }
@@ -19,9 +19,14 @@ async function captureScreen(displayId) {
     for (const width of [1920, 1440, 1080, 800]) {
         if (image.getSize().width > width) image = image.resize({ width, quality: 'best' });
         const base64 = image.toJPEG(78).toString('base64');
-        if (base64.length <= 640000) return { base64, displayId: source.display_id || id, ...image.getSize() };
+        if (base64.length <= 640000) return { base64, displayId: source.display_id || id, ...image.getSize(),
+            ...(sample ? { sample: image.resize({ width: 160, height: 90, quality: 'good' }).toBitmap() } : {}) };
     }
     throw new Error('The screenshot is too large. Try a smaller display.');
 }
 
-module.exports = { captureScreen, displays };
+function primaryId() {
+    return String(screen.getPrimaryDisplay().id);
+}
+
+module.exports = { captureScreen, displays, primaryId };

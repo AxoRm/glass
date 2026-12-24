@@ -1,6 +1,7 @@
 const SttService = require('./stt/sttService');
 const SummaryService = require('./summary/summaryService');
 const { RealtimeSession } = require('./realtimeSession');
+const { LiveGuide, ignorePanels } = require('./liveGuide');
 const { noiseFilter, supportsScreen } = require('../common/ai/providers/realtime');
 const device = require('../settings/deviceSettings');
 const screenCapture = require('../common/services/screenCapture');
@@ -70,7 +71,7 @@ class ListenService {
         const displays = screenCapture.displays();
         return {
             realtime,
-            local, displays, displayId: displays.find(d => d.id === preferences.audioDisplayId)?.id || '',
+            local, displays, primaryId: screenCapture.primaryId(), displayId: displays.find(d => d.id === preferences.audioDisplayId)?.id || '',
             connected: Boolean(key?.api_key),
             stt: models.stt,
             presets: presets.map(({ id, title }) => ({ id, title })),
@@ -84,7 +85,7 @@ class ListenService {
         };
     }
 
-    async start({ mode, model, presetId, source, language, reasoningEffort, noiseReduction, displayId, local }) {
+    async start({ mode, model, presetId, source, language, reasoningEffort, noiseReduction, displayId, local, goal }) {
         if (this.active || this.closing) return;
         const run = { mode, source, id: require('node:crypto').randomUUID(), seen: new Set(), muted: { mic: false, system: false } };
         this.active = run;
@@ -98,13 +99,52 @@ class ListenService {
             if (Boolean(local) !== options.local) throw new Error('Model source changed. Check Listen settings and try again.');
             run.displayId = displayId || '';
             if (run.displayId && !options.displays.some(d => d.id === run.displayId)) throw new Error('Choose an available display.');
-            if (!['both', 'mic', 'system'].includes(source)) throw new Error('Choose an audio source.');
+            const guide = mode === 'guide';
+            const screenOnly = guide && source === 'none';
+            if (!screenOnly && !['both', 'mic', 'system'].includes(source)) throw new Error('Choose an audio source.');
             if (!(local && language === 'auto') && !['en', 'ru', 'es', 'fr', 'de', 'ja', 'ko', 'zh', 'pt'].includes(language)) language = 'en';
             if (presetId && !options.presets.some(item => item.id === presetId)) throw new Error('Choose an available instruction.');
-            if (mode === 'realtime') {
+            if (mode === 'realtime' || guide) {
                 const choice = options.realtime.find(item => item.id === model);
                 if (!choice) throw new Error('Choose a Realtime model in the list.');
-                if (local && !options.stt) throw new Error('Choose Whisper in Settings → Local.');
+                if (local && !screenOnly && !options.stt) throw new Error('Choose Whisper in Settings → Local.');
+                if (guide) {
+                    if (!choice.vision) throw new Error('Choose a model that can read images.');
+                    const display = options.displays.find(item => item.id === (displayId || options.primaryId));
+                    const win = pool().get('listen');
+                    if (!display || !win?.isVisible()) throw new Error('Open Listen and choose an available screen.');
+                    const { app, powerMonitor, screen } = require('electron');
+                    const GuideOverlay = require('../../window/guideOverlay');
+                    const overlay = new GuideOverlay();
+                    run.guide = new LiveGuide({
+                        goal, display, language: app.getLocale(), overlay,
+                        capture: async id => {
+                            const bounds = screen.getAllDisplays().find(item => String(item.id) === id)?.bounds;
+                            if (!bounds) throw new Error('Display disconnected. Choose another display.');
+                            const panels = [win, pool().get('header')].filter(w => w && !w.isDestroyed() && w.isVisible());
+                            const regions = [...panels.map(w => w.getBounds()), ...overlay.regions];
+                            const frame = await screenCapture.captureScreen(id, true);
+                            ignorePanels(frame.sample, bounds, regions);
+                            return frame;
+                        },
+                        ask: request => run.realtime.guideStep(request),
+                        show: state => {
+                            if (this.active === run) this.sendToRenderer('listen:guide', state);
+                        },
+                    });
+                    const stop = () => { if (this.active === run) this.closeSession(); };
+                    const changed = (_event, target) => { if (String(target.id) === display.id) stop(); };
+                    const events = [
+                        [win, 'hide', stop], [win, 'closed', stop], [win.webContents, 'render-process-gone', stop],
+                        [win.webContents, 'did-start-loading', stop], [powerMonitor, 'lock-screen', stop],
+                        [powerMonitor, 'suspend', stop], [screen, 'display-removed', changed],
+                        [screen, 'display-metrics-changed', changed],
+                    ];
+                    for (const [emitter, event, fn] of events) emitter.on(event, fn);
+                    run.detachGuide = () => {
+                        for (const [emitter, event, fn] of events) emitter.removeListener(event, fn);
+                    };
+                }
                 const [key, presets, proxy] = await Promise.all([
                     local ? null : providerSettings.getByProvider('openai'),
                     settings.getPresets(),
@@ -123,10 +163,12 @@ class ListenService {
                 reasoningEffort = resolveEffort(realtimeLevels(model), reasoningEffort ?? options.reasoningEffort, 'low');
                 noiseReduction = noiseFilter(noiseReduction ?? options.noiseReduction);
                 await run.realtime.start({ model, apiKey: key?.api_key, instructions, proxy, reasoningEffort, noiseReduction,
-                    questionsOnly: !presetId || presetId === 'live-answers',
+                    guide: run.guide, screenOnly, questionsOnly: guide || !presetId || presetId === 'live-answers',
                     local, language, vision: choice.vision, speechModel: options.stt });
                 if (this.active !== run) return;
-                if (run.realtime.vision) {
+                if (run.guide) {
+                    internalBridge.emit('reregister-shortcuts');
+                } else if (run.realtime.vision) {
                     run.onHide = () => this.discardScreen(run);
                     run.realtime.questions.onBegin = ({ id, at }) => {
                         if (this.active === run && run.photo) {
@@ -150,7 +192,7 @@ class ListenService {
                 throw new Error('Choose a speech model in Settings.');
             }
             if (this.active !== run) return;
-            await settings.saveSettings({
+            if (!guide) await settings.saveSettings({
                 [local ? 'deviceListenMode' : 'listenMode']: mode,
                 audioPresetId: presetId,
                 audioSource: source,
@@ -161,6 +203,11 @@ class ListenService {
                 ...(mode === 'realtime' && !local && reasoningEffort ? { realtimeEffort: reasoningEffort } : {}),
             });
             if (this.active !== run) return;
+            if (screenOnly) {
+                this.sendToRenderer('listen:state', { phase: 'active' });
+                run.guide.start();
+                return;
+            }
             if (source !== 'mic' && process.platform !== 'win32') {
                 run.monitor = startSystemAudio(data => {
                     this.receive('system', { data, id: run.id });
@@ -188,6 +235,14 @@ class ListenService {
     async screen(action = 'capture', id, questionId) {
         const run = this.active;
         const visible = () => this.active === run && pool().get('listen')?.isVisible();
+        if (run?.guide && visible()) {
+            if (run.source !== 'none' && run.seen.size !== (run.source === 'both' ? 2 : 1)) return;
+            if (action === 'capture') run.guide.check();
+            if (action === 'pause') run.guide.pause();
+            if (action === 'resume') run.guide.start();
+            if (action === 'dismiss') run.guide.dismiss();
+            return;
+        }
         if (!run?.realtime?.vision || !visible() || run.seen.size !== (run.source === 'both' ? 2 : 1)) return;
         const queue = run.realtime.questions;
         if (action === 'retarget' && id && run.photo?.id === id && run.photo.base64 && questionId && run.photo.next?.id === questionId) {
@@ -261,6 +316,7 @@ class ListenService {
             if (run.seen.size === (run.source === 'both' ? 2 : 1)) {
                 clearTimeout(run.timeout);
                 this.sendToRenderer('listen:state', { phase: 'active' });
+                run.guide?.start();
             }
         } catch (error) {
             this.fail(run, error);
@@ -296,6 +352,8 @@ class ListenService {
         const run = this.active;
         if (!run) return this.closing || Promise.resolve();
         this.active = null;
+        run.detachGuide?.();
+        run.guide?.close();
         clearTimeout(run.timeout);
         if (run.onHide) pool().get('listen')?.removeListener('hide', run.onHide);
         clearTimeout(run.photo?.timer);

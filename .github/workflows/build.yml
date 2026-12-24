@@ -73,6 +73,9 @@ jobs:
       - name: Check Windows Task Manager appearance
         if: runner.os == 'Windows'
         run: node scripts/check-appearance.js
+      - name: Check Live guide in the Windows app
+        if: runner.os == 'Windows'
+        run: node scripts/check-guide.js
       - uses: actions/upload-artifact@v4
         with:
           name: glass-${{ matrix.target }}-${{ matrix.arch }}
