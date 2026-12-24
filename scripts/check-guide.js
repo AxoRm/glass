@@ -119,11 +119,12 @@ async function check() {
         assert.ok(overlay);
         await overlay.getByText('Glass · Type here').waitFor();
         assert.equal(await overlay.locator('#line').textContent(), 'return sum(prices)');
-        const bounds = await overlay.evaluate(() => {
-            const target = document.querySelector('#target').getBoundingClientRect();
+        const bounds = await overlay.locator('#target').evaluate(async element => {
+            await Promise.all(element.getAnimations().map(animation => animation.finished));
+            const target = element.getBoundingClientRect();
             return [Math.round(target.x + 4 - .16 * innerWidth), Math.round(target.y + 4 - .62 * innerHeight)];
         });
-        assert.ok(bounds.every(x => Math.abs(x) <= 1));
+        assert.ok(bounds.every(x => Math.abs(x) <= 1), JSON.stringify(bounds));
         const getOverlay = () => app.evaluate(({ BrowserWindow, screen }) => {
             const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('/overlay.html'));
             return win ? {

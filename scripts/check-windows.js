@@ -87,7 +87,9 @@ async function run() {
             await button(web, 'Save').click();
             await web.getByText('Saved', { exact: true }).waitFor();
             await web.getByLabel('Search instructions', { exact: true }).fill('interruptions');
-            assert.equal(await button(web, 'My audio prompt').count(), 1);
+            const result = button(web, 'My audio prompt');
+            await result.waitFor();
+            assert.equal(await result.count(), 1);
             await button(web, 'Clear search').click();
             await web.setViewportSize({ width: 380, height: 780 });
             await shot(web, 'mobile');
