@@ -1,4 +1,5 @@
-const { connect, silenceDurationMs } = require('../common/ai/providers/realtime');
+const { connect, silenceDurationMs, supportsScreen, sessionConfig } = require('../common/ai/providers/realtime');
+const { QuestionQueue } = require('./questionQueue');
 
 const bytesPerChunk = 4800;
 const chunkDurationMs = 100;
@@ -15,9 +16,11 @@ function mix(mic, system) {
 }
 
 class RealtimeSession {
-    constructor(update, fail) {
+    constructor(update, fail, notice = fail, working = () => {}) {
         this.update = update;
         this.fail = fail;
+        this.notice = notice;
+        this.working = working;
         this.queues = { mic: [], system: [] };
         this.controller = new AbortController();
         this.text = '';
@@ -25,15 +28,94 @@ class RealtimeSession {
         this.silenceTicks = 0;
     }
 
-    async start(options) {
-        this.connection = await connect({
-            ...options,
-            signal: this.controller.signal,
-            callbacks: { onmessage: event => this.handle(event), onerror: this.fail },
-        });
+    async start(options, Socket) {
+        this.local = options.local;
+        this.vision = options.local ? !!options.vision : supportsScreen(options.model);
+        if (this.local || this.vision) {
+            this.questions = new QuestionQueue(async (turn, image) => {
+                this.working(image ? 'Reading screenshot…' : 'Preparing answer…');
+                try {
+                    if (this.local) await this.answerLocal(turn, image, options);
+                    else await this.answerCloud(turn, image);
+                } finally {
+                    this.working('');
+                }
+            }, this.notice);
+        }
+        if (this.local) {
+            const { WhisperProvider } = require('../common/ai/providers/whisper');
+            this.connection = await new WhisperProvider().createSTT({
+                model: options.speechModel,
+                language: options.language,
+                callbacks: {
+                    onspeech: id => this.questions.begin(id),
+                    onmessage: ({ id, text }) => this.questions.commit(id, text),
+                    onerror: this.fail,
+                },
+            });
+        } else {
+            this.connection = await connect({
+                ...options,
+                manualResponses: this.vision,
+                signal: this.controller.signal,
+                callbacks: { onmessage: event => this.handle(event), onerror: this.fail },
+            }, Socket);
+        }
         if (this.controller.signal.aborted) return this.connection.close();
         this.timer = setInterval(() => this.tick(), chunkDurationMs);
-        this.heartbeat = setInterval(() => this.connection.keepAlive(), 20000);
+        if (!this.local) this.heartbeat = setInterval(() => this.connection.keepAlive(), 20000);
+    }
+
+    answerCloud(turn, image) {
+        return new Promise((resolve, reject) => {
+            this.pending = { resolve, reject, timer: setTimeout(() => {
+                this.fail(new Error('Timed out waiting for the Realtime answer. Start a new session.'));
+            }, 120000) };
+            this.connection.requestAnswer(turn.id, image, turn !== this.questions.latest);
+        });
+    }
+
+    finishCloud(error) {
+        if (!this.pending) return;
+        clearTimeout(this.pending.timer);
+        if (error) this.pending.reject(error);
+        else this.pending.resolve();
+        this.pending = null;
+    }
+
+    async answerLocal(turn, image, options) {
+        const { answer } = require('../common/ai/providers/device');
+        const content = [{ type: 'text', text: turn.text || 'Explain the screenshot.' }];
+        if (image) content.push({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } });
+        const messages = [
+            { role: 'system', content: sessionConfig(options).instructions },
+            ...(this.history || []),
+            { role: 'user', content },
+        ];
+        let text = '';
+        const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(180000)]);
+        for await (const piece of answer({ model: options.model, signal, maxTokens: 1024 }, messages)) {
+            signal.throwIfAborted();
+            text += piece;
+            this.publish(text, false);
+        }
+        signal.throwIfAborted();
+        if (!text.trim()) throw new Error('No text returned. Try a faster model or a shorter instruction.');
+        this.publish(text.trim(), true);
+        if (!image && text.trim() && text.trim() !== '[SKIP]') {
+            this.history = [{ role: 'user', content: turn.text.slice(-800) }, { role: 'assistant', content: text.slice(0, 1200) }];
+        }
+    }
+
+    publish(text, done) {
+        if (!text.trim() || '[SKIP]'.startsWith(text.trim())) return;
+        const turn = this.questions?.current;
+        if (!done && turn?.refining) return;
+        if (turn && !turn.writing) {
+            turn.writing = true;
+            this.working('');
+        }
+        this.update({ text, id: turn?.id || this.responseId, done, ...(turn?.withImage && { screen: true }) });
     }
 
     push(source, data) {
@@ -50,7 +132,7 @@ class RealtimeSession {
     }
 
     setNoiseFilter(value) {
-        return this.connection?.setNoiseFilter(value);
+        return this.connection?.setNoiseFilter?.(value);
     }
 
     tick() {
@@ -66,6 +148,9 @@ class RealtimeSession {
 
     handle(event) {
         if (this.controller.signal.aborted) return;
+        if (event.type === 'input_audio_buffer.speech_started') return this.questions?.begin(event.item_id);
+        if (event.type === 'input_audio_buffer.committed') return this.questions?.commit(event.item_id);
+        if (event.type === 'response.rejected') return this.finishCloud(new Error('OpenAI could not answer this question. Try again.'));
         if (event.type === 'response.created') {
             this.responseId = event.response.id;
             this.text = '';
@@ -73,25 +158,29 @@ class RealtimeSession {
         if (!this.responseId || (event.response_id || event.response?.id) !== this.responseId) return;
         if (event.type === 'response.output_text.delta') {
             this.text += event.delta;
-            if (this.text.trim() && !'[SKIP]'.startsWith(this.text.trim())) {
-                this.update({ text: this.text, id: this.responseId, done: false });
-            }
+            this.publish(this.text, false);
         }
         if (event.type === 'response.output_text.done') this.text = event.text || this.text;
         if (event.type === 'response.done') {
             if (event.response.status === 'failed') {
-                this.fail(new Error('OpenAI could not answer. Check your account limits and try again.'));
+                const error = new Error('OpenAI could not answer. Check your account limits and try again.');
+                this.responseId = null;
+                if (this.pending) this.finishCloud(error);
+                else this.fail(error);
                 return;
             }
-            const text = this.text.trim();
-            if (text && text !== '[SKIP]') this.update({ text, id: this.responseId, done: true });
+            this.publish(this.text.trim(), true);
             this.responseId = null;
+            this.finishCloud();
         }
     }
 
     close() {
         clearInterval(this.timer);
         clearInterval(this.heartbeat);
+        this.questions?.close();
+        this.finishCloud();
+        this.history = null;
         this.controller.abort();
         this.connection?.close();
         this.queues = { mic: [], system: [] };

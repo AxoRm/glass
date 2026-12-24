@@ -242,7 +242,6 @@ function createStreamingLLM({
             console.log('[Ollama Provider] Starting streaming request');
 
             const ollamaMessages = convertMessagesToOllamaFormat(messages);
-            console.log('[Ollama Provider] Converted messages for Ollama:', ollamaMessages);
 
             // Streaming requests have priority over queued requests
             return await requestQueue.addStreamingRequest(async () => {
@@ -339,4 +338,4 @@ module.exports = {
     createLLM,
     createStreamingLLM,
     convertMessagesToOllamaFormat
-}; 
+};

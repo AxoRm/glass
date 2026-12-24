@@ -36,7 +36,8 @@ async function getModelSettings() {
         ]);
         
         const connected = Object.keys(storedKeys).filter(id => storedKeys[id]);
-        return { success: true, data: { config, connected, availableLlm, availableStt, selectedModels } };
+        const device = await require('./deviceSettings').state();
+        return { success: true, data: { config, connected, availableLlm, availableStt, selectedModels, device } };
     } catch (error) {
         console.error('[SettingsService] Error getting model settings:', error);
         return { success: false, error: error.message };

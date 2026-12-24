@@ -63,7 +63,7 @@ class ApiKeyHeader extends LitElement {
             </label>
             ${this.error ? html`<small role="alert">${this.error}</small>` : html`<small>${local
                 ? 'Start Ollama first. Glass downloads the model if needed.'
-                : this.provider === 'openai' ? 'OpenAI also powers Realtime in Listen. API charges may apply.'
+                : this.provider === 'openai' ? 'OpenAI bills API use separately from a ChatGPT subscription.'
                 : 'You can add OpenAI for Realtime in Settings. API charges may apply.'}</small>`}
             <footer>
                 <button type="button" ?disabled=${disabled} @click=${this.backCallback}>Back</button>

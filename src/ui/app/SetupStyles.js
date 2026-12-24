@@ -14,6 +14,8 @@ export const setupStyles = css`
     header,footer { display:flex; align-items:center; justify-content:space-between; gap:12px }
     header { -webkit-app-region:drag; font-weight:600; color:#abf2da; font-size:16px }
     footer {margin-top:auto; flex-wrap:wrap}
+    .welcome {gap:6px}
+    .welcome button {font-size:13px;padding:6px 8px}
     h1 { font-size:23px; letter-spacing:-.7px; line-height:1.2; margin:0; font-weight:600 }
     p { margin:0; color:#c1c8d6 }
     label {display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font-size:13px}

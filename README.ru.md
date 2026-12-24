@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.3.4">Glass 0.3.4</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.0">Glass 0.4.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -53,22 +53,31 @@
 
 Нажмите **Skip for now**, чтобы открыть Glass без ключа. Можно настроить горячие клавиши, выбрать значок трея и отредактировать инструкции. Glass запомнит ваш выбор.
 
-Когда понадобятся ответы, нажмите **Connect a model** или откройте меню **⋮** и перейдите в **Settings → Providers**.
+При первом запуске **On device** открывает локальные модели, а **Connect a model** позволяет ввести ключ API. Эти настройки доступны и позже.
 
-- **Локальная модель** — Запустите Ollama, выберите **Ollama**, введите название модели и нажмите **Load**. Если модели нет на компьютере, Glass начнёт её загрузку.
-- **Облачная модель** — Добавьте ключ API провайдера. В **Settings → Models** выберите отдельные модели для ответов и распознавания речи. Модель OpenAI Realtime выбирается в **Listen**.
+### Без интернета
+
+1. Откройте [LM Studio](https://lmstudio.ai/download) или [Ollama](https://ollama.com/download) с загруженной моделью. В **Settings → Local** включите **Local only** и нажмите **Scan for models**. Для вопросов по экрану выберите модель с пометкой **Vision**.
+2. Для голосовых вопросов выберите **Whisper Tiny** (78 МБ) и нажмите **Download**. В Windows x64 Glass также установит программу распознавания. На Mac сначала выполните [`brew install whisper.cpp`](https://formulae.brew.sh/formula/whisper.cpp), в Linux добавьте [whisper-cli](https://github.com/ggml-org/whisper.cpp#quick-start) в PATH.
+3. В **Listen → Realtime** выберите модель для ответов на голосовые вопросы. Она может отличаться от модели для **Ask** и конспектов. Whisper распознаёт речь после паузы, затем локальная модель пишет ответ.
+
+Если у вас ещё нет моделей, запустите Ollama и откройте **Starter models** в разделе **Local**. Кнопка **Download both models** загружает Gemma 3 4B и Whisper Tiny (около 3,5 ГБ). После загрузки оставьте выбранное приложение запущенным. В режиме **Local only** Glass обрабатывает запросы на компьютере. Если локальный сервер недоступен, Glass покажет ошибку.
+
+### Через API
+
+Выключите **Local only**, добавьте ключ в **Settings → Providers** и выберите модели для ответов и распознавания речи в **Settings → Models**. [Подписка ChatGPT и использование OpenAI API оплачиваются отдельно](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
 
 ## Подсказки во время разговора
 
 <img src="docs/readme/realtime.svg" width="100%" alt="Пример Realtime. После отключения микрофона Glass продолжает слушать звук компьютера и дописывает ответ на вопрос о кэше.">
 
-1. Добавьте ключ API OpenAI в **Settings → Providers**. Откройте **Listen → Realtime** и выберите модель.
+1. Откройте **Listen → Realtime** и выберите локальную модель или GPT Realtime.
 2. Выберите **System audio**, чтобы Glass слышал собеседника, или **Microphone + system audio**, чтобы слышал обе стороны.
 3. В поле **Instruction** выберите **Live answers** и нажмите **Start Realtime**. После паузы Glass начнёт печатать ответ и допишет его, даже если вы заговорите.
 
 **Mute mic** отключает микрофон для Glass. **Mute system audio** отключает весь звук компьютера для Glass, включая голос собеседника. Обе кнопки оставляют звук в приложении для звонков без изменений.
 
-> Перед началом получите согласие участников. В режиме Realtime выбранные источники звука передаются OpenAI. Нужен доступ к Realtime API. За использование может взиматься плата.
+> Получите согласие участников перед началом. При выборе GPT Realtime выбранные источники звука и подтверждённые снимки передаются OpenAI. Нужен доступ к Realtime API.
 
 <details>
 <summary><strong>Фильтр шума, уровень рассуждения и настройка звука</strong></summary>
@@ -83,6 +92,21 @@
 </details>
 
 Для конспекта откройте **Listen → Transcript** и выберите язык и источник звука. Glass сохранит расшифровку и отправит текст выбранной модели для составления конспекта.
+
+### Добавить снимок к голосовому вопросу
+
+Пока собеседник говорит или когда ответ уже появился, нажмите **Attach screen** или **Ctrl + Alt + X** (на Mac **⌘ + ⌥ + X**). Если мониторов несколько, выберите нужный перед запуском в поле **Screenshot**.
+
+<p align="center">
+  <img src="docs/readme/attach.png" width="43%" alt="Предпросмотр снимка таблицы с заказами перед отправкой">
+  <img src="docs/readme/local-answer.png" width="43%" alt="Ответ локальной модели с числами 142 и 179 и темой записи">
+</p>
+
+В этом примере Whisper распознал речь из записи, а Gemma 4 прочитала таблицу. В инструкции попросили назвать количество заказов за оба месяца и тему записи.
+
+Проверьте кадр и время вопроса. Если уже прозвучал следующий вопрос, кнопка **Use newer question** перенесёт снимок к нему. Подтвердите через **Use screenshot** для локальной модели или **Send to OpenAI** для GPT Realtime. Чтобы отменить, нажмите **Esc** в предпросмотре. Скрытие панели также удаляет черновик.
+
+Кнопка доступна у моделей с поддержкой изображений. Уточнение обновляет ту же карточку ответа. При работе через API оно может тарифицироваться отдельно.
 
 ## Вопросы по экрану
 
@@ -118,6 +142,7 @@
 | <kbd>H</kbd> | Скрыть или вернуть окна Glass |
 | <kbd>V</kbd> | Выключить или включить микрофон в Glass |
 | <kbd>N</kbd> | Выключить или включить звук компьютера в Glass |
+| <kbd>X</kbd> | Добавить снимок к вопросу в Realtime |
 | <kbd>L</kbd> | Открыть Listen или остановить сессию |
 | <kbd>A</kbd> | Задать вопрос со снимком экрана |
 | <kbd>S</kbd> | Открыть настройки |

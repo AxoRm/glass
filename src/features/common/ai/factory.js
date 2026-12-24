@@ -60,6 +60,7 @@ function createSTT(provider, opts) {
 }
 
 function createLLM(provider, opts) {
+  if (provider === 'device') return require('./providers/device').createLLM(opts);
   if (provider === 'openai-glass') provider = 'openai';
 
   const handler = PROVIDERS[provider]?.handler();
@@ -73,6 +74,7 @@ function createLLM(provider, opts) {
 }
 
 function createStreamingLLM(provider, opts) {
+  if (provider === 'device') return require('./providers/device').createStreamingLLM(opts);
   if (provider === 'openai-glass') provider = 'openai';
   
   const handler = PROVIDERS[provider]?.handler();

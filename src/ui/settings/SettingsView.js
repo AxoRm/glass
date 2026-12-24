@@ -3,11 +3,11 @@ import { connectOllama } from '../app/connectOllama.js';
 import { labels, textLevels, resolveEffort } from '../../features/common/ai/reasoning.js';
 
 const api = window.api.settingsView;
-const panels = ['Models', 'Providers', 'Controls'];
+const panels = ['Models', 'Local', 'Providers', 'Controls'];
 
 export class SettingsView extends LitElement {
     static properties = {
-        tab: {}, data: {}, busy: {}, notice: {}, error: {}, progress: {}, removing: {},
+        tab: {}, data: {}, busy: {}, notice: {}, error: {}, progress: {}, removing: {}, voice: {},
         systemIcons: {}, systemIconsLoading: {}, systemIconsError: {},
     };
 
@@ -30,7 +30,17 @@ export class SettingsView extends LitElement {
         :disabled {opacity:.55;cursor:default}
         select,input,.full {width:100%}
         nav {padding:4px; background:#0f1119; border-radius:12px;gap:3px;flex-wrap:wrap}
-        nav button {flex:1 1 max-content; border:none; color:#bdc4d2; background:none}
+        nav button {flex:1 1 max-content; border:none; color:#bdc4d2; background:none; padding-inline:5px}
+        .local .row {flex-wrap:wrap; margin-bottom:10px}
+        .local .check {margin:0; font-size:15px}
+        .local button {max-width:100%; overflow-wrap:anywhere}
+        .local label {grid-template-columns:minmax(0,1fr);margin-bottom:10px}
+        .local .links {display:flex;gap:6px;flex-wrap:wrap}
+        .local .links button {flex:auto}
+        .local .ready {color:#abf2da}
+        .local .divider {margin:15px 0 10px;padding-top:12px;border-top:1px solid #343946}
+        .local .comment {margin:0 0 12px}
+        .local code {overflow-wrap:anywhere}
         nav button[aria-pressed=true],.primary {color:#152921; background:#abf2da}
         nav button[aria-pressed=true]:hover,.primary:hover {background:#c9faea}
         main {min-height:0; flex:1; overflow:auto; padding:3px; scrollbar-width:thin}
@@ -115,8 +125,13 @@ export class SettingsView extends LitElement {
             ]);
             if (!state.success) throw new Error();
             if (this.latest === request) {
+                const entered = state.data.device?.enabled && !this.data?.device?.enabled;
                 this.data = { ...state.data, presets, preset, effort, proxy, protect, keys, user, tray };
                 this.tab ||= this.hasModels ? 'Models' : 'Controls';
+                if (entered) {
+                    this.tab = 'Local';
+                    if (!this.busy) this.scan();
+                }
             }
         } catch { this.error = 'Could not load settings. Try again.'; }
     }
@@ -177,10 +192,18 @@ export class SettingsView extends LitElement {
     }
 
     modelChoices() {
+        if (this.data.device?.enabled) {
+            const { models, llm, speech, stt } = this.data.device;
+            return html`<div class="empty-models"><h2>Local only</h2>
+                <p>${models.find(m => m.id === llm)?.name || 'Choose a local model for answers.'}<br>
+                ${speech.find(m => m.id === stt && m.installed)?.name || 'Install Whisper for speech.'}</p>
+                <button @click=${() => this.selectTab('Local')}>Manage local models</button></div>`;
+        }
         if (!this.hasModels) return html`
             <div class="empty-models">
                 <h2>No model connected</h2>
-                <p>Use Ollama locally or add an API key to get answers. You can edit instructions without a model.</p>
+                <p>Use LM Studio or Ollama on this device, or connect a provider with an API key.</p>
+                <button @click=${() => this.selectTab('Local')}>On device</button>
                 <button class="primary" @click=${() => this.selectTab('Providers')}>Choose a provider</button>
             </div>`;
         const { availableLlm, availableStt, selectedModels, effort } = this.data;
@@ -210,7 +233,7 @@ export class SettingsView extends LitElement {
                 </select>
             </label>
             <div class="row"><button @click=${() => api.openPersonalizePage()}>Edit instructions ↗</button>
-                ${this.hasModels ? html`<button ?disabled=${!!this.busy} @click=${() => this.run(async () => {
+                ${this.hasModels && !this.data.device?.enabled ? html`<button ?disabled=${!!this.busy} @click=${() => this.run(async () => {
                     const { updated, failed } = await api.refreshModels();
                     if (failed.length) throw new Error('Using saved models for ' + failed.join(', ') + '. Check your connection or key.');
                     return updated ? 'Model list updated.' : 'Connect an online provider to update the list.';
@@ -220,7 +243,72 @@ export class SettingsView extends LitElement {
         `;
     }
 
+    scan() {
+        return this.run(() => api.scanDevice(), '', 'Looking for local models…');
+    }
+
+    local() {
+        const d = this.data.device;
+        if (!d) return html`<p>Local models unavailable. Reopen Settings.</p>`;
+        const scanned = d.ollama !== undefined;
+        const blocked = !!this.busy || d.downloading;
+        const voice = d.speech.find(m => m.id === (this.voice || d.stt)) || d.speech[0];
+        const chosen = d.models.find(m => m.id === d.llm);
+        const needsCli = scanned && !d.cli && !window.api.platform.isWindows;
+        return html`<div class="local">
+            <div class="row"><label class="check"><input type="checkbox" .checked=${d.enabled} ?disabled=${blocked}
+                @change=${e => {
+                    const enabled = e.target.checked;
+                    e.target.checked = d.enabled;
+                    this.run(() => api.configureDevice({ enabled }), enabled ? 'Using local models.' : 'Saved providers are available again.');
+                }}>Local only</label>
+                <button ?disabled=${blocked} @click=${this.scan}>Scan for models</button></div>
+            <p class="comment">${d.enabled ? 'Audio, screenshots and questions stay on this computer.'
+                : 'Turn on Local only to use these models. Your API settings will be saved.'}</p>
+            ${scanned ? html`<p class="muted">LM Studio · <span class=${d.lmstudio ? 'ready' : ''}>${d.lmstudio ? 'Running' : 'Offline'}</span>
+                &nbsp; / &nbsp; Ollama · <span class=${d.ollama ? 'ready' : ''}>${d.ollama ? 'Running' : 'Offline'}</span></p>` : ''}
+            ${d.models.length ? html`
+                <label>Answers and summaries
+                    <select id="device-model" ?disabled=${blocked} title=${chosen?.name || ''}
+                        @change=${e => this.run(() => api.configureDevice({ llm:e.target.value }))}>
+                        ${!chosen ? html`<option value="" disabled selected>Choose a model</option>` : ''}
+                        ${d.models.map(m => html`<option value=${m.id} .selected=${m.id === d.llm}>${m.vision ? 'Vision' : 'Text'} · ${m.name}</option>`)}
+                    </select>
+                </label>
+                <p class="muted">${chosen?.vision ? 'Vision models can read screenshots.' : 'Choose a vision model for screenshots.'} Pick the voice answer model in Listen.</p>`
+                : scanned ? html`<h2>No local models found</h2><p>Open LM Studio or Ollama, download a model and scan again.</p>
+                <div class="links"><button @click=${() => window.api.common.openExternal('https://lmstudio.ai/download')}>LM Studio ↗</button>
+                <button @click=${() => window.api.common.openExternal('https://ollama.com/download')}>Ollama ↗</button></div>` : ''}
+            ${needsCli ? html`<p>Install whisper-cli for voice input. ${window.api.platform.isMacOS
+                ? html`Run <code>brew install whisper.cpp</code> and scan again.` : html`Add it to PATH and reopen Glass.`}</p>
+                <button @click=${() => window.api.common.openExternal('https://github.com/ggml-org/whisper.cpp#quick-start')}>Whisper setup ↗</button>` : ''}
+            ${voice ? html`<label class="divider">Speech to text
+                <select id="device-speech" ?disabled=${blocked} @change=${e => this.voice = e.target.value}>
+                    ${d.speech.map(m => html`<option value=${m.id} .selected=${m.id === voice.id}>${m.name} · ${m.installed ? 'Installed' : m.size}</option>`)}
+                </select>
+            </label>
+            ${voice.id === d.stt && voice.installed && d.cli ? html`<p class="ready">Ready for Listen</p>`
+                : html`<button class="full primary" ?disabled=${blocked || needsCli}
+                    @click=${() => this.run(() => api.downloadDevice(voice.id), 'Whisper is ready.', 'Setting up Whisper…')}>
+                    ${voice.installed && d.cli ? 'Use ' + voice.name : 'Download ' + voice.name + ' · ' + voice.size}</button>`}` : ''}
+            ${scanned && !d.models.some(m => m.id === 'ollama:gemma3:4b') ? html`
+                <details ?open=${!d.models.length}><summary>Starter models · about 3.5 GB</summary>
+                <p>Gemma 3 4B reads screens and answers questions. Whisper Tiny transcribes speech.</p>
+                ${d.ollama ? html`<button class="full" ?disabled=${blocked || needsCli}
+                    @click=${() => this.run(async () => {
+                        const result = await api.downloadDevice('starter');
+                        if (result.success) this.voice = '';
+                        return result;
+                    }, 'Starter models ready.', 'Downloading models…')}>Download both models</button>`
+                    : html`<p>Start Ollama and scan again to download both models.</p>`}
+                </details>` : ''}
+        </div>`;
+    }
+
     providers() {
+        if (this.data.device?.enabled) return html`<h2>Local only is on</h2>
+            <p>Turn it off in Local to use your saved providers.</p>
+            <button @click=${() => this.selectTab('Local')}>Manage local models</button>`;
         const { config, connected } = this.data;
         return html`
             ${Object.entries(config).filter(([id]) => id !== 'openai-glass').map(([id, provider]) => {
@@ -275,6 +363,7 @@ export class SettingsView extends LitElement {
                 <div class="row">Show or hide Glass <kbd>${keys.toggleVisibility || 'Off'}</kbd></div>
                 <div class="row">Mute or unmute mic <kbd>${keys.toggleMicrophone || 'Off'}</kbd></div>
                 <div class="row">Mute or unmute system audio <kbd>${keys.toggleSystemAudio || 'Off'}</kbd></div>
+                <div class="row">Attach screen in Realtime <kbd>${keys.manualScreenshot || 'Off'}</kbd></div>
                 <button @click=${() => api.openShortcutSettingsWindow()}>Edit shortcuts</button>
             </div>
             <label class="check"><input type="checkbox" .checked=${protect} ?disabled=${!!this.busy}
@@ -334,6 +423,7 @@ export class SettingsView extends LitElement {
 
     selectTab(tab) {
         this.tab = tab;
+        if (tab === 'Local') this.scan();
         this.notice = this.error = this.removing = '';
         this.shadowRoot.querySelector('main').scrollTop = 0;
         this.shadowRoot.querySelectorAll('nav button')[panels.indexOf(tab)].focus();
@@ -346,7 +436,7 @@ export class SettingsView extends LitElement {
                 ${panels.map(tab => html`<button aria-pressed=${String(tab === this.tab)} @click=${() => this.selectTab(tab)}>${tab}</button>`)}
             </nav>
             <main class=${this.tab === 'Models' ? 'models' : ''}>${!this.data ? html`<button @click=${this.reload}>Reload settings</button>`
-                : this.tab === 'Models' ? this.models() : this.tab === 'Providers' ? this.providers() : this.controls()}</main>
+                : this.tab === 'Models' ? this.models() : this.tab === 'Local' ? this.local() : this.tab === 'Providers' ? this.providers() : this.controls()}</main>
             ${this.error ? html`<aside role="alert">${this.error}</aside>` : this.busy || this.notice
                 ? html`<aside role="status">${this.busy ? this.busy + ' ' + this.progress : this.notice}</aside>` : ''}
             <footer>

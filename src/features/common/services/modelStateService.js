@@ -7,6 +7,7 @@ const encryptionService = require('./encryptionService');
 const providerSettingsRepository = require('../repositories/providerSettings');
 const authService = require('./authService');
 const ollamaModelRepository = require('../repositories/ollamaModel');
+const device = require('../../settings/deviceSettings');
 
 class ModelStateService extends EventEmitter {
     constructor() {
@@ -36,6 +37,7 @@ class ModelStateService extends EventEmitter {
     }
 
     async _refreshRows(rows, options) {
+        if (device.enabled()) return { updated: 0, failed: [] };
         const results = await Promise.all(rows.map(row => this.catalog.refresh(row, options)));
         if (results.includes('updated')) this.emit('settings-updated');
         return {
@@ -153,10 +155,11 @@ class ModelStateService extends EventEmitter {
             stt: activeSettings.stt?.selected_stt_model || null
         };
         
-        return { apiKeys, selectedModels };
+        return { apiKeys, selectedModels: device.enabled() ? device.selected() : selectedModels };
     }
 
     async _autoSelectAvailableModels(forceReselectionForTypes = [], isInitialBoot = false) {
+        if (device.enabled()) return;
         console.log(`[ModelStateService] Running auto-selection. Force re-selection for: [${forceReselectionForTypes.join(', ')}]`);
         const { apiKeys, selectedModels } = await this.getLiveState();
         const types = ['llm', 'stt'];
@@ -234,6 +237,7 @@ class ModelStateService extends EventEmitter {
     }
 
     async setApiKey(provider, key) {
+        if (device.enabled() && key) return { success: false, error: 'Turn off Local only in Settings → Local to connect a provider.' };
         console.log(`[ModelStateService] setApiKey for ${provider}`);
         if (!Object.hasOwn(PROVIDERS, provider)) {
             throw new Error('Unknown provider');
@@ -340,6 +344,7 @@ class ModelStateService extends EventEmitter {
     }
 
     async getSelectedModels() {
+        if (device.enabled()) return device.selected();
         const active = await providerSettingsRepository.getActiveSettings();
         return {
             llm: active.llm?.selected_llm_model || null,
@@ -349,6 +354,7 @@ class ModelStateService extends EventEmitter {
     
     async setSelectedModel(type, modelId) {
         if (!['llm', 'stt'].includes(type)) return false;
+        if (device.enabled()) return (await device.configure({ [type]: modelId })).success;
         const provider = this.getProviderForModel(modelId, type);
         if (!provider) {
             console.warn(`[ModelStateService] No provider found for model ${modelId}`);
@@ -380,6 +386,7 @@ class ModelStateService extends EventEmitter {
     }
 
     async getAvailableModels(type) {
+        if (device.enabled()) return type === 'llm' ? device.models() : (await device.state()).speech.filter(m => m.installed);
         const allSettings = await providerSettingsRepository.getAll();
         const available = [];
         const modelListKey = type === 'llm' ? 'llmModels' : 'sttModels';
@@ -400,6 +407,7 @@ class ModelStateService extends EventEmitter {
     }
 
     async getCurrentModelInfo(type) {
+        if (device.enabled()) return device.info(type);
         const activeSetting = await providerSettingsRepository.getActiveProvider(type);
         if (!activeSetting) return null;
         
@@ -449,6 +457,7 @@ class ModelStateService extends EventEmitter {
     }
 
     async areProvidersConfigured() {
+        if (device.enabled()) return Boolean(device.info('llm'));
         if (this.isLoggedInWithFirebase() && process.env.PORTKEY_API_KEY) return true;
         const allSettings = await providerSettingsRepository.getAll();
         return allSettings.some(({ api_key, provider }) =>

@@ -16,111 +16,13 @@ const getWindowPool = () => {
 const sessionRepository = require('../common/repositories/session');
 const askRepository = require('./repositories');
 const { getSystemPrompt } = require('../common/prompts/promptBuilder');
-const path = require('node:path');
-const fs = require('node:fs');
-const os = require('os');
-const util = require('util');
-const execFile = util.promisify(require('child_process').execFile);
-const { desktopCapturer } = require('electron');
+const { captureScreen } = require('../common/services/screenCapture');
 const modelStateService = require('../common/services/modelStateService');
 const settingsService = require('../settings/settingsService');
 
-// Try to load sharp, but don't fail if it's not available
-let sharp;
-try {
-    sharp = require('sharp');
-    console.log('[AskService] Sharp module loaded successfully');
-} catch (error) {
-    console.warn('[AskService] Sharp module not available:', error.message);
-    console.warn('[AskService] Screenshot functionality will work with reduced image processing capabilities');
-    sharp = null;
-}
-let lastScreenshot = null;
 const VOICE_DRAFT_MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_CHAT_CONTEXT_MESSAGES = 12;
 const MAX_CHAT_CONTEXT_CHARS = 16000;
-
-async function captureScreenshot() {
-    if (process.platform === 'darwin') {
-        try {
-            const tempPath = path.join(os.tmpdir(), `screenshot-${Date.now()}.jpg`);
-
-            await execFile('screencapture', ['-x', '-t', 'jpg', tempPath]);
-
-            const imageBuffer = await fs.promises.readFile(tempPath);
-            await fs.promises.unlink(tempPath);
-
-            if (sharp) {
-                try {
-                    const resizedBuffer = await sharp(imageBuffer)
-                        .resize({ height: 384 })
-                        .jpeg({ quality: 80 })
-                        .toBuffer();
-
-                    const base64 = resizedBuffer.toString('base64');
-                    const metadata = await sharp(resizedBuffer).metadata();
-
-                    lastScreenshot = {
-                        base64,
-                        width: metadata.width,
-                        height: metadata.height,
-                        timestamp: Date.now(),
-                    };
-
-                    return { success: true, base64, width: metadata.width, height: metadata.height };
-                } catch (sharpError) {
-                    console.warn('Sharp module failed, falling back to basic image processing:', sharpError.message);
-                }
-            }
-
-            console.log('[AskService] Using fallback image processing (no resize/compression)');
-            const base64 = imageBuffer.toString('base64');
-
-            lastScreenshot = {
-                base64,
-                width: null,
-                height: null,
-                timestamp: Date.now(),
-            };
-
-            return { success: true, base64, width: null, height: null };
-        } catch (error) {
-            console.error('Failed to capture screenshot:', error);
-            return { success: false, error: error.message };
-        }
-    }
-
-    try {
-        const sources = await desktopCapturer.getSources({
-            types: ['screen'],
-            thumbnailSize: {
-                width: 1920,
-                height: 1080,
-            },
-        });
-
-        if (sources.length === 0) {
-            throw new Error('No screen sources available');
-        }
-        const source = sources[0];
-        const buffer = source.thumbnail.toJPEG(70);
-        const base64 = buffer.toString('base64');
-        const size = source.thumbnail.getSize();
-
-        return {
-            success: true,
-            base64,
-            width: size.width,
-            height: size.height,
-        };
-    } catch (error) {
-        console.error('Failed to capture screenshot using desktopCapturer:', error);
-        return {
-            success: false,
-            error: error.message,
-        };
-    }
-}
 
 /**
  * @class
@@ -212,6 +114,14 @@ class AskService {
                 this._broadcastState();
             }
         }
+    }
+
+    async changeModelSource() {
+        this.state.voiceDraft = this.state.voiceSpeaker = '';
+        this.state.voiceDraftTimestamp = 0;
+        await this.closeAskWindow();
+        await sessionRepository.endAllActiveSessions();
+        this.contextResetOffsets.clear();
     }
 
     async closeAskWindow () {
@@ -396,11 +306,12 @@ class AskService {
                 isStreaming: false,
                 needsModel,
                 currentQuestion: needsModel ? '' : effectivePrompt || '[Screen context]',
-                currentResponse: needsModel ? 'Connect Ollama or add an API key in Settings → Providers to use Ask.' : '',
+                currentResponse: needsModel ? 'Choose a model in Settings → Local or connect an API in Providers.' : '',
                 showTextInput: needsModel,
             };
             this._broadcastState();
             if (needsModel) return { success: false, needsModel, error: this.state.currentResponse };
+            if (includeScreen && modelInfo.vision === false) throw new Error('This model only reads text. Uncheck Screen or choose a vision model in Settings → Local.');
 
             const sessionId = await sessionRepository.getOrCreateActive('ask');
             const chatContextMessages = await this._getChatContextMessages(sessionId);
@@ -412,9 +323,9 @@ class AskService {
             console.log(`[AskService] Using model: ${modelInfo.model} for provider: ${modelInfo.provider}`);
 
             if (signal.aborted) return { success: false };
-            const screenshot = includeScreen ? await captureScreenshot() : null;
+            const screenshot = includeScreen ? await captureScreen() : null;
             if (signal.aborted) return { success: false };
-            const screenshotBase64 = screenshot?.success ? screenshot.base64 : null;
+            const screenshotBase64 = screenshot?.base64 || null;
             if (!effectivePrompt && !screenshotBase64) throw new Error('Type a question or enable screen capture.');
 
             const conversationHistory = this._formatConversationForPrompt(conversationHistoryRaw);
@@ -435,6 +346,7 @@ class AskService {
 
             const messages = this._buildMessages(systemPrompt, chatContextMessages, userRequest, screenshotBase64);
             
+            if (signal.aborted) return { success: false };
             const streamingLLM = createStreamingLLM(modelInfo.provider, {
                 apiKey: modelInfo.apiKey,
                 model: modelInfo.model,
@@ -468,7 +380,7 @@ class AskService {
 
             } catch (multimodalError) {
                 // 멀티모달 요청이 실패했고 스크린샷이 포함되어 있다면 텍스트만으로 재시도
-                if (screenshotBase64 && this._isMultimodalError(multimodalError)) {
+                if (modelInfo.provider !== 'device' && screenshotBase64 && this._isMultimodalError(multimodalError)) {
                     console.log(`[AskService] Multimodal request failed, retrying with text-only: ${multimodalError.message}`);
                     
                     // 텍스트만으로 메시지 재구성

@@ -10,6 +10,7 @@ const displayNameMap = {
     toggleMicrophone: 'Mute or unmute mic',
     toggleSystemAudio: 'Mute or unmute system audio',
     nextStep: 'Ask Anything',
+    manualScreenshot: 'Attach screen in Realtime',
     toggleListen: 'Open Listen or stop audio',
     toggleSettings: 'Toggle Settings',
     closeExtraWindows: 'Close Extra Windows',

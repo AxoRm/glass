@@ -404,11 +404,10 @@ class ShortcutsService {
                     callback = () => this._closeExtraWindowsToMainMenu();
                     break;
                 case 'manualScreenshot':
-                    callback = () => {
-                        if(mainWindow && !mainWindow.isDestroyed()) {
-                             mainWindow.webContents.executeJavaScript('window.captureManualScreenshot && window.captureManualScreenshot();');
-                        }
-                    };
+                    if (this.activeAudioSource && listenService.active?.realtime?.vision) {
+                        const ok = this._registerShortcutSafe(accelerator, () => listenService.screen(), action);
+                        if (!ok) sendToRenderer('listen:notice', 'Screen shortcut unavailable. Choose a different one in Settings.');
+                    }
                     break;
                 case 'previousResponse':
                     callback = () => sendToRenderer('navigate-previous-response');

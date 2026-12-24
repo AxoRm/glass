@@ -181,11 +181,12 @@ contextBridge.exposeInMainWorld('api', {
     options: () => ipcRenderer.invoke('listen:options'),
     start: options => ipcRenderer.invoke('listen:start', options),
     stop: () => ipcRenderer.invoke('listen:stop'),
+    screen: (action, id, questionId) => ipcRenderer.invoke('listen:screen', action, id, questionId),
     toggleInput: channel => ipcRenderer.invoke('listen:mute', channel),
     setNoiseFilter: value => ipcRenderer.invoke('listen:noiseFilter', value),
     close: () => ipcRenderer.invoke('listen:changeSession', 'Done'),
     subscribe: callback => {
-      const channels = ['listen:state', 'listen:answer', 'listen:notice', 'listen:muted', 'shortcuts-updated'];
+      const channels = ['listen:state', 'listen:answer', 'listen:notice', 'listen:screen', 'listen:working', 'listen:muted', 'shortcuts-updated'];
       const subscriptions = channels.map(channel => {
         const listener = (_, data) => callback(channel, data);
         ipcRenderer.on(channel, listener);
@@ -223,7 +224,10 @@ contextBridge.exposeInMainWorld('api', {
     startFirebaseAuth: () => ipcRenderer.invoke('start-firebase-auth'),
 
     // Model & Provider Management
-    getModelSettings: () => ipcRenderer.invoke('settings:get-model-settings'), // Facade call
+    getModelSettings: () => ipcRenderer.invoke('settings:get-model-settings'),
+    scanDevice: () => ipcRenderer.invoke('device:scan'),
+    configureDevice: change => ipcRenderer.invoke('device:configure', change),
+    downloadDevice: id => ipcRenderer.invoke('device:download', id),
     getProviderConfig: () => ipcRenderer.invoke('model:get-provider-config'),
     getAvailableModels: (type) => ipcRenderer.invoke('model:get-available-models', type),
     getSelectedModels: () => ipcRenderer.invoke('model:get-selected-models'),

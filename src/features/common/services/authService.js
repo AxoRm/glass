@@ -54,6 +54,7 @@ class AuthService {
         this.initializationPromise = new Promise((resolve) => {
             const auth = getFirebaseAuth();
             onAuthStateChanged(auth, async (user) => {
+                if (user && require('../../settings/deviceSettings').enabled()) user = null;
                 const previousUser = this.currentUser;
 
                 if (user) {
@@ -126,6 +127,7 @@ class AuthService {
     }
 
     async startFirebaseAuthFlow() {
+        if (require('../../settings/deviceSettings').enabled()) return { success: false, error: 'Turn off Local only before signing in.' };
         try {
             const webUrl = process.env.pickleglass_WEB_URL || 'http://localhost:3000';
             const authUrl = `${webUrl}/login?mode=electron`;
@@ -139,6 +141,7 @@ class AuthService {
     }
 
     async signInWithCustomToken(token) {
+        if (require('../../settings/deviceSettings').enabled()) throw new Error('Turn off Local only before signing in.');
         const auth = getFirebaseAuth();
         try {
             const userCredential = await signInWithCustomToken(auth, token);

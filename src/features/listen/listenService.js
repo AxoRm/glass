@@ -1,7 +1,9 @@
 const SttService = require('./stt/sttService');
 const SummaryService = require('./summary/summaryService');
 const { RealtimeSession } = require('./realtimeSession');
-const { noiseFilter } = require('../common/ai/providers/realtime');
+const { noiseFilter, supportsScreen } = require('../common/ai/providers/realtime');
+const device = require('../settings/deviceSettings');
+const screenCapture = require('../common/services/screenCapture');
 const { realtimeLevels, resolveEffort } = require('../common/ai/reasoning');
 const { startSystemAudio } = require('./systemAudio');
 const sessionRepository = require('../common/repositories/session');
@@ -50,29 +52,33 @@ class ListenService {
     }
 
     async getOptions() {
+        const local = device.enabled();
         const [models, preferences, presets, key] = await Promise.all([
             modelState.getSelectedModels(),
             settings.getSettings(),
             settings.getPresets(),
-            providerSettings.getByProvider('openai'),
+            local ? null : providerSettings.getByProvider('openai'),
         ]);
-        const realtime = key?.api_key ? modelState.getProviderConfig().openai.realtimeModels : [];
+        const realtime = local ? device.models() : key?.api_key
+            ? modelState.getProviderConfig().openai.realtimeModels.map(m => ({ ...m, vision: supportsScreen(m.id) })) : [];
+        const displays = screenCapture.displays();
         return {
             realtime,
+            local, displays, displayId: displays.find(d => d.id === preferences.audioDisplayId)?.id || '',
             connected: Boolean(key?.api_key),
             stt: models.stt,
             presets: presets.map(({ id, title }) => ({ id, title })),
             presetId: preferences.audioPresetId ?? '',
-            model: preferences.realtimeModel,
+            model: local ? preferences.deviceRealtimeModel || models.llm : preferences.realtimeModel,
             reasoningEffort: preferences.realtimeEffort || 'low',
             noiseReduction: noiseFilter(preferences.realtimeNoiseReduction),
-            mode: preferences.listenMode || (realtime.length ? 'realtime' : 'transcript'),
+            mode: local ? preferences.deviceListenMode || 'realtime' : preferences.listenMode || (realtime.length ? 'realtime' : 'transcript'),
             source: preferences.audioSource || 'both',
-            language: preferences.audioLanguage || 'en',
+            language: local ? preferences.deviceLanguage || 'auto' : preferences.audioLanguage || 'en',
         };
     }
 
-    async start({ mode, model, presetId, source, language, reasoningEffort, noiseReduction }) {
+    async start({ mode, model, presetId, source, language, reasoningEffort, noiseReduction, displayId, local }) {
         if (this.active || this.closing) return;
         const run = { mode, source, id: require('node:crypto').randomUUID(), seen: new Set(), muted: { mic: false, system: false } };
         this.active = run;
@@ -83,25 +89,47 @@ class ListenService {
         try {
             const options = await this.getOptions();
             if (this.active !== run) return;
+            if (Boolean(local) !== options.local) throw new Error('Model source changed. Check Listen settings and try again.');
+            run.displayId = displayId || '';
+            if (run.displayId && !options.displays.some(d => d.id === run.displayId)) throw new Error('Choose an available display.');
             if (!['both', 'mic', 'system'].includes(source)) throw new Error('Choose an audio source.');
-            if (!['en', 'ru', 'es', 'fr', 'de', 'ja', 'ko', 'zh', 'pt'].includes(language)) language = 'en';
+            if (!(local && language === 'auto') && !['en', 'ru', 'es', 'fr', 'de', 'ja', 'ko', 'zh', 'pt'].includes(language)) language = 'en';
             if (presetId && !options.presets.some(item => item.id === presetId)) throw new Error('Choose an available instruction.');
             if (mode === 'realtime') {
-                if (!options.realtime.some(item => item.id === model)) throw new Error('Choose a Realtime model in the list.');
+                const choice = options.realtime.find(item => item.id === model);
+                if (!choice) throw new Error('Choose a Realtime model in the list.');
+                if (local && !options.stt) throw new Error('Choose Whisper in Settings → Local.');
                 const [key, presets, proxy] = await Promise.all([
-                    providerSettings.getByProvider('openai'),
+                    local ? null : providerSettings.getByProvider('openai'),
                     settings.getPresets(),
-                    settings.getAiProxyUrl(),
+                    local ? null : settings.getAiProxyUrl(),
                 ]);
                 if (this.active !== run) return;
                 const instructions = presets.find(p => p.id === presetId)?.prompt;
                 if (presetId && !instructions) throw new Error('Could not load the audio instruction.');
                 run.realtime = new RealtimeSession(answer => {
                     if (this.active === run) this.sendToRenderer('listen:answer', answer);
-                }, fail);
+                }, fail, error => {
+                    if (this.active === run) this.sendToRenderer('listen:notice', error.message);
+                }, message => {
+                    if (this.active === run) this.sendToRenderer('listen:working', message);
+                });
                 reasoningEffort = resolveEffort(realtimeLevels(model), reasoningEffort ?? options.reasoningEffort, 'low');
                 noiseReduction = noiseFilter(noiseReduction ?? options.noiseReduction);
-                await run.realtime.start({ model, apiKey: key.api_key, instructions, proxy, reasoningEffort, noiseReduction });
+                await run.realtime.start({ model, apiKey: key?.api_key, instructions, proxy, reasoningEffort, noiseReduction,
+                    local, language, vision: choice.vision, speechModel: options.stt });
+                if (this.active !== run) return;
+                if (run.realtime.vision) {
+                    run.onHide = () => this.discardScreen(run);
+                    run.realtime.questions.onBegin = ({ id, at }) => {
+                        if (this.active === run && run.photo) {
+                            run.photo.next = { id, at };
+                            if (run.photo.base64) this.showScreen(run.photo);
+                        }
+                    };
+                    pool().get('listen')?.on('hide', run.onHide);
+                    internalBridge.emit('reregister-shortcuts');
+                }
             } else if (mode === 'transcript' && options.stt) {
                 run.sessionId = await sessionRepository.getOrCreateActive('listen');
                 if (this.active !== run) {
@@ -116,12 +144,14 @@ class ListenService {
             }
             if (this.active !== run) return;
             await settings.saveSettings({
-                listenMode: mode,
+                [local ? 'deviceListenMode' : 'listenMode']: mode,
                 audioPresetId: presetId,
                 audioSource: source,
-                audioLanguage: language,
-                ...(mode === 'realtime' ? { realtimeModel: model, realtimeNoiseReduction: noiseReduction } : {}),
-                ...(mode === 'realtime' && reasoningEffort ? { realtimeEffort: reasoningEffort } : {}),
+                [local ? 'deviceLanguage' : 'audioLanguage']: language,
+                ...(mode === 'realtime' && run.realtime.vision ? { audioDisplayId: run.displayId } : {}),
+                ...(mode === 'realtime' && local ? { deviceRealtimeModel: model } : {}),
+                ...(mode === 'realtime' && !local ? { realtimeModel: model, realtimeNoiseReduction: noiseReduction } : {}),
+                ...(mode === 'realtime' && !local && reasoningEffort ? { realtimeEffort: reasoningEffort } : {}),
             });
             if (this.active !== run) return;
             if (source !== 'mic' && process.platform !== 'win32') {
@@ -133,6 +163,62 @@ class ListenService {
             this.sendToRenderer('change-listen-capture-state', { status: 'start', source, id: run.id, muted: run.muted });
         } catch (error) {
             fail(error);
+        }
+    }
+
+    discardScreen(run) {
+        if (this.active !== run) return;
+        clearTimeout(run.photo?.timer);
+        run.photo = null;
+        run.realtime.questions.discardScreens();
+        this.sendToRenderer('listen:screen', null);
+    }
+
+    showScreen({ id, at, late, base64, display, next }) {
+        this.sendToRenderer('listen:screen', { id, late, at, display, next, url: 'data:image/jpeg;base64,' + base64 });
+    }
+
+    async screen(action = 'capture', id, questionId) {
+        const run = this.active;
+        const visible = () => this.active === run && pool().get('listen')?.isVisible();
+        if (!run?.realtime?.vision || !visible() || run.seen.size !== (run.source === 'both' ? 2 : 1)) return;
+        const queue = run.realtime.questions;
+        if (action === 'retarget' && id && run.photo?.id === id && run.photo.base64 && questionId && run.photo.next?.id === questionId) {
+            try {
+                Object.assign(run.photo, queue.reserve(questionId), { next: null });
+                this.showScreen(run.photo);
+            } catch (error) {
+                this.sendToRenderer('listen:notice', error.message);
+            }
+            return;
+        }
+        if (action === 'send' || action === 'cancel') {
+            if (!id || id !== run.photo?.id || !run.photo.base64) return;
+            clearTimeout(run.photo.timer);
+            queue.release(action === 'send' ? run.photo.base64 : null);
+            run.photo = null;
+            this.sendToRenderer('listen:screen', null);
+            return;
+        }
+        if (action !== 'capture' || run.photo) return;
+        let photo;
+        try {
+            const anchor = queue.reserve();
+            photo = run.photo = { ...anchor, id: require('node:crypto').randomUUID() };
+            photo.timer = setTimeout(() => {
+                if (this.active !== run || run.photo !== photo) return;
+                this.discardScreen(run);
+                this.sendToRenderer('listen:notice', 'Screenshot expired. Attach a new one to try again.');
+            }, 30000);
+            const { base64, displayId } = await screenCapture.captureScreen(run.displayId);
+            if (photo !== run.photo || !visible()) return;
+            photo.base64 = base64;
+            photo.display = screenCapture.displays().find(d => d.id === displayId)?.name || 'Screen';
+            this.showScreen(photo);
+        } catch (error) {
+            if (photo && photo !== run.photo || !visible()) return;
+            if (photo) this.discardScreen(run);
+            this.sendToRenderer('listen:notice', error.message);
         }
     }
 
@@ -204,6 +290,9 @@ class ListenService {
         if (!run) return this.closing || Promise.resolve();
         this.active = null;
         clearTimeout(run.timeout);
+        if (run.onHide) pool().get('listen')?.removeListener('hide', run.onHide);
+        clearTimeout(run.photo?.timer);
+        run.photo = null;
         run.realtime?.close();
         run.monitor?.stop();
         this.sendToRenderer('change-listen-capture-state', { status: 'stop', id: run.id });

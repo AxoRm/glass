@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/Glass-0.3.4-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/Glass-0.4.0-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.3.4">Glass 0.3.4</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.3.4/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.0">Glass 0.4.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.0/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">All releases</a>
 </p>
 
@@ -53,22 +53,31 @@ With protection on, Glass windows stay out of screenshots, screen and window cap
 
 Select **Skip for now** to explore Glass without a key. You can set shortcuts, choose a tray icon and edit instructions. Glass remembers your choice.
 
-When you want answers, select **Connect a model** or open the **⋮** menu and go to **Settings → Providers**.
+On first launch, **On device** opens local setup. **Connect a model** lets you add an API key. Both options are available later in Settings.
 
-- **Local answers** — Start Ollama, select **Ollama**, enter the model name and click **Load**. Glass downloads the model if needed.
-- **Cloud answers** — Add a provider’s API key. Under **Settings → Models**, choose separate models for answers and speech recognition. OpenAI Realtime uses its own model in **Listen**.
+### Work offline
+
+1. Start [LM Studio](https://lmstudio.ai/download) or [Ollama](https://ollama.com/download) with a downloaded model. Open **Settings → Local**, enable **Local only** and click **Scan for models**. Choose a **Vision** model for screenshots.
+2. For voice questions, select **Whisper Tiny** (78 MB) and click **Download**. On Windows x64, Glass also installs the speech engine. On Mac, run [`brew install whisper.cpp`](https://formulae.brew.sh/formula/whisper.cpp) first. On Linux, add [whisper-cli](https://github.com/ggml-org/whisper.cpp#quick-start) to your PATH.
+3. In **Listen → Realtime**, pick a model for spoken questions. It can be different from the one you use for **Ask** and summaries. After a pause, Whisper transcribes the speech and the local model writes a reply.
+
+Starting from scratch? Run Ollama and open **Starter models** under **Local**. Click **Download both models** for Gemma 3 4B and Whisper Tiny (about 3.5 GB). After setup, keep the selected app running. With **Local only** on, Glass processes requests on your computer. If the local server is unavailable, Glass shows an error.
+
+### Use an API
+
+Turn off **Local only**, add a key under **Settings → Providers** and choose your answer and speech recognition models under **Settings → Models**. [OpenAI bills API usage separately from a ChatGPT subscription](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
 
 ## Live answers during a call
 
 <img src="docs/readme/realtime.svg" width="100%" alt="Realtime example. Muting the microphone stops its waveform. System audio stays on and Glass finishes the answer about caching.">
 
-1. Add an OpenAI API key in **Settings → Providers**. Open **Listen → Realtime** and pick a model.
+1. Open **Listen → Realtime** and pick a local model or GPT Realtime.
 2. Choose **System audio** for the other side of a call or **Microphone + system audio** for both sides.
 3. Pick **Live answers** under **Instruction**, then click **Start Realtime**. Glass starts writing after a pause and finishes the answer even if you start speaking.
 
 **Mute mic** stops your microphone input to Glass. **Mute system audio** stops all computer audio going to Glass, including the other person’s voice. Neither button changes the call app.
 
-> Get everyone’s permission before starting. Realtime sends the selected audio to OpenAI. Your key needs Realtime API access and usage may incur charges.
+> Get everyone’s permission before starting. GPT Realtime sends your selected audio and confirmed screenshots to OpenAI. Your key needs Realtime API access.
 
 <details>
 <summary><strong>Noise filtering, reasoning and audio setup</strong></summary>
@@ -83,6 +92,21 @@ If you hear an echo, try headphones to keep speaker audio out of the microphone.
 </details>
 
 For a record of the call, open **Listen → Transcript** and choose a language and audio source. Glass saves the transcript and sends the text to your selected model for a summary.
+
+### Attach a screenshot to a spoken question
+
+While someone is speaking or after the answer appears, click **Attach screen** or press **Ctrl + Alt + X** (**⌘ + ⌥ + X** on Mac). If you have multiple monitors, pick one under **Screenshot** before starting.
+
+<p align="center">
+  <img src="docs/readme/attach.png" width="43%" alt="Preview of an order table before sending a screenshot">
+  <img src="docs/readme/local-answer.png" width="43%" alt="Local answer with the order counts 142 and 179 and the subject of the recording">
+</p>
+
+In this example, Whisper transcribed a recording and Gemma 4 read the table. The instruction asked for the two order counts and the topic of the recording.
+
+Check the image and the question time. If someone asks another question, **Use newer question** moves the screenshot to it. Confirm with **Use screenshot** for a local model or **Send to OpenAI** for GPT Realtime. Press **Esc** in the preview to cancel. Hiding Glass also clears the draft.
+
+This button is available on models that accept images. An update stays in the same answer card and may incur an additional API charge.
 
 ## Ask about your screen
 
@@ -118,6 +142,7 @@ Hold **Ctrl + Alt** on Windows and Linux or **⌘ + ⌥** on Mac, then press a k
 | <kbd>H</kbd> | Hide or restore Glass |
 | <kbd>V</kbd> | Mute or unmute your microphone in Glass |
 | <kbd>N</kbd> | Mute or unmute computer audio in Glass |
+| <kbd>X</kbd> | Attach a screenshot in Realtime |
 | <kbd>L</kbd> | Open Listen or stop the session |
 | <kbd>A</kbd> | Ask with a screenshot |
 | <kbd>S</kbd> | Open settings |

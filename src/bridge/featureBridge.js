@@ -13,6 +13,7 @@ const listenService = require('../features/listen/listenService');
 const permissionService = require('../features/common/services/permissionService');
 const encryptionService = require('../features/common/services/encryptionService');
 const traySettings = require('../features/settings/traySettings');
+const device = require('../features/settings/deviceSettings');
 
 module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
@@ -28,6 +29,28 @@ module.exports = {
     ipcMain.handle('settings:get-ai-proxy-url', async () => await settingsService.getAiProxyUrl());
     ipcMain.handle('settings:set-ai-proxy-url', async (event, value) => await settingsService.setAiProxyUrl(value));
     ipcMain.handle('settings:get-model-settings', async () => await settingsService.getModelSettings());
+    ipcMain.handle('device:scan', () => device.scan());
+    ipcMain.handle('device:configure', async (_, change) => {
+        if (typeof change.enabled === 'boolean' && (listenService.isSessionActive() || listenService.closing)) {
+            return { success: false, error: 'Stop Listen before switching model sources.' };
+        }
+        try {
+            if (typeof change.enabled === 'boolean' && change.enabled !== device.enabled()) {
+                if (change.enabled && authService.getCurrentUser().isLoggedIn) return { success: false, error: 'Sign out before switching to local storage and models.' };
+                await askService.changeModelSource();
+            }
+            return await device.configure(change);
+        } catch (error) { return { success: false, error: error.message }; }
+    });
+    ipcMain.handle('device:download', async (_, id) => {
+        try { return await device.download(id); }
+        catch (error) { return { success: false, error: error.message }; }
+    });
+    device.events.on('changed', async () => {
+        modelStateService.emit('settings-updated');
+        modelStateService.emit('state-updated', await modelStateService.getLiveState());
+    });
+    device.events.on('progress', data => localAIManager.emit('install-progress', 'ollama', data));
     ipcMain.handle('settings:has-completed-model-setup', async () => (await settingsService.getSettings()).modelSetupCompleted === true);
     ipcMain.handle('settings:complete-model-setup', () => settingsService.saveSettings({ modelSetupCompleted: true }));
     ipcMain.handle('settings:get-tray', () => traySettings.getSettings());
@@ -106,6 +129,10 @@ module.exports = {
     ipcMain.handle('listen:options', () => listenService.getOptions());
     ipcMain.handle('listen:start', (_, options) => listenService.start(options));
     ipcMain.handle('listen:stop', () => listenService.closeSession());
+    ipcMain.handle('listen:screen', (event, action, id, questionId) => {
+        const win = require('../window/windowManager').windowPool.get('listen');
+        if (win?.webContents === event.sender) return listenService.screen(action, id, questionId);
+    });
     ipcMain.handle('listen:mute', (_, channel = 'mic') => listenService.toggleInput(channel));
     ipcMain.handle('listen:noiseFilter', (_, value) => listenService.setNoiseFilter(value));
     ipcMain.on('listen:failed', (_, id, message) => listenService.captureFailed(id, message));

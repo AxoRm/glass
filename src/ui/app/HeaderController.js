@@ -36,6 +36,7 @@ class HeaderTransitionManager {
                 this.welcomeHeader.loginCallback = () => this.handleLoginOption();
                 this.welcomeHeader.apiKeyCallback = () => this.handleApiKeyOption();
                 this.welcomeHeader.skipCallback = () => this.skipModelSetup(this.welcomeHeader);
+                this.welcomeHeader.localCallback = () => this.skipModelSetup(this.welcomeHeader, true);
                 this.headerContainer.appendChild(this.welcomeHeader);
                 console.log('[HeaderController] ensureHeader: Header of type:', type, 'created.');
             } else if (type === 'apikey') {
@@ -152,11 +153,15 @@ class HeaderTransitionManager {
         return permissions.success ? this.transitionToMainHeader() : this.transitionToPermissionHeader();
     }
 
-    async skipModelSetup(step) {
+    async skipModelSetup(step, local = false) {
         if (!step || step.busy || step.skipping) return;
         step.skipping = true;
         step.error = '';
         try {
+            if (local) {
+                const config = await window.api.settingsView.configureDevice({ enabled: true });
+                if (!config.success) throw new Error(config.error);
+            }
             const result = await window.api.headerController.completeModelSetup();
             if (!result.success) throw new Error();
             if (!step.isConnected) return;
