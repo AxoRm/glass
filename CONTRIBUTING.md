@@ -91,3 +91,30 @@ npm run lint
 ```
 
 If you get errors, be sure to fix them before committing.
+
+## Testing Match cursor on Windows
+
+Use a Windows desktop with Edge and Chrome installed. Run `npm run build:all` after installing the project dependencies. The cursor tests open temporary Glass, editor and browser windows. They use separate profiles and Playwright mouse events. No provider key or signed-in browser profile is needed.
+
+| Command | Coverage |
+| --- | --- |
+| `npm run test:cursors` | Rebuild the renderer and Windows helper, then check the editor, native window edges, Edge and Chrome |
+| `npm run test:cursors -- --browser=msedge` | Check the editor and just Edge. Use `--browser=chrome` for Chrome |
+| `npm run test:cursors -- --scene=library --scene=dashboard` | Check the editor, game library and dashboard |
+| `npm run test:cursors -- --browser=chrome --scene=scroll --scene=horizontal-scroll --repeat=5` | Repeat both scrolling scenarios five times in Chrome |
+| `npm run test:cursors -- --public` | Also inspect the W3C button and slider examples and the MDN cursor reference over the network |
+| `npm run test:cursors -- --css` | Run the Glass Cursor content script on each fixture and check CSS cursor changes and cleanup |
+| `node scripts/check-cursor-extension.js` | Exercise the extension worker in an isolated Chromium profile after `npx playwright-core install chromium --no-shell` |
+| `npm run test:cursors -- --strict` | Fail on any difference, including the diagnostic samples |
+
+For a packaged Windows build, run `node scripts/check-browser-cursors.js` and `node scripts/check-pointer.js` from the directory containing `dist`. The Windows build workflow runs both checks without visiting public websites.
+
+The browser check measures each target in the browser, then moves over the corresponding point in Ask. It compares the computed cursor of the Glass element under the pointer with the page's CSS cursor. For `auto`, the test estimates the shape from text bounds and editability. It groups equivalent Windows resize directions. This checks the renderer and native lookup together. It does not sample the physical mouse pointer.
+
+The local pages include a game library with split buttons and overlapping menus, and a dashboard with a movable chart. The library check sweeps across the Play row in both directions, opens and closes a submenu, moves the sidebar divider and repeats the sweep. The dashboard check drags the chart by its title, resizes it from all four sides and corners, and verifies that the opposite edges stay fixed. These tests run without a game client or dashboard server.
+
+See `output/cursor-check/browsers/` for Markdown summaries and JSON measurements by browser. The Windows workflow saves them as the `cursor-reports` artifact. Required samples include button edges, gaps, links, disabled controls, text, scrolling and splitters before and after dragging. Public pages count as required when requested. The test browser uses English to prevent translation popups from covering the targets.
+
+The native run lists CSS-only cursors and grab states as diagnostic samples. With `--css`, the test runs the extension’s actual content script in temporary Edge and Chrome pages. Visible CSS shapes become required. For `cursor: none` the test requires a visible arrow and records the difference in the survey. Use `--strict` to count even that difference as a failure.
+
+The separate Chromium check loads a temporary copy of the extension. It grants the copy access to a single local test origin and invokes the toolbar handler from the worker. This tests style changes, removal of temporary classes and page reloads without clicking the browser toolbar. The distributed manifest requests only `activeTab` and `scripting`.

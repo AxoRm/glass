@@ -46,7 +46,10 @@ test('one request at a time sends only the window and point, and accepts only kn
     assert.equal(child.stdin.read().toString(), '4660 0 99999\n');
     child.stdout.write('text\r\n');
     assert.equal(await first, 'text');
-    for (const [value, expected] of [['pointer', 'pointer'], ['url(fake), pointer', 'default'], ['move', 'move']]) {
+    for (const [value, expected] of [
+        ['pointer', 'pointer'], ['url(fake), pointer', 'default'], ['move', 'move'], ['grabbing', 'grabbing'],
+        ['vertical-text', 'vertical-text'], ['zoom-in', 'zoom-in'], ['none', 'default'], ['bogus', 'default'],
+    ]) {
         const response = probe.lookup(win, 2, 5);
         child.stdout.write(value + '\n');
         assert.equal(await response, expected);
@@ -209,6 +212,7 @@ test('native edge refresh ignores stale positions, other windows, the panel inte
     const state = edgeFixture();
     state.refresh(win, NaN, 0, 'text');
     state.refresh(win, 0, 0, 'other');
+    state.refresh(win, 0, 0, 'zoom-in');
     state.refresh(win, 400, 0, 'text');
     state.refresh({ ...win, isVisible: () => false }, 0, 0, 'text');
     state.refresh({ ...win, isDestroyed: () => true }, 0, 0, 'text');

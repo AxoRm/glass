@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.6">Glass 0.4.6</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.5.0">Glass 0.5.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -36,7 +36,7 @@
 
 </details>
 
-**Новое в 0.4.6** · [Match cursor и Pass clicks](#управление-панелью) · В Windows Glass остаётся поверх обычных окон при переключении приложений. Повторный запуск Portable больше не удаляет файлы работающей копии.
+**Новое в 0.5.0** · В Windows [Match cursor](#управление-панелью) точнее распознаёт кнопки, меню и области изменения размера. Если сайт задаёт курсор через CSS, можно подключить [Glass Cursor для Edge или Chrome](#css-курсоры-в-edge-и-chrome).
 
 ## Live guide
 
@@ -169,6 +169,18 @@
 | Передвинуть панель или настройки | Тяните панель за точки слева, а настройки за заголовок **Settings**. Оба окна остаются доступны при включённом **Pass clicks**. |
 
 **Match cursor** подбирает курсор по элементу под окном Glass. Над кодом появляется текстовый курсор, над разделителем панелей — стрелки для изменения размера. На нестандартных элементах форма может отличаться. Если распознать элемент не удалось, Glass покажет обычную стрелку.
+
+### CSS-курсоры в Edge и Chrome
+
+Если над графиком или кнопкой увеличения вы видите обычную стрелку, попробуйте расширение **Glass Cursor** для Windows.
+
+1. [Скачайте Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Browser.zip) и распакуйте архив в папку, которую не будете удалять.
+2. Откройте `edge://extensions` или `chrome://extensions`. Включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлом `manifest.json`.
+3. Включите **Match cursor** в Glass. На нужной странице нажмите **Glass Cursor** в меню расширений браузера. На значке появится **ON**. Чтобы отключить расширение на странице, нажмите ещё раз или перезагрузите вкладку.
+
+Расширение добавляет видимым элементам страницы временные классы. По ним Glass узнаёт форму курсора через Windows. Расширение не делает сетевых запросов. Некоторые сайты реагируют на изменение классов. Если вёрстка изменилась, выключите расширение и обновите страницу.
+
+Расширение работает в основном документе. Во встроенных фреймах, на элементах со стилем только при наведении и там, где браузер не передаёт элемент Windows, курсор может отличаться. Glass оставляет указатель видимым и пропускает пользовательские картинки курсора. При включённом **Match cursor** клики остаются в Glass. Чтобы нажимать на элементы страницы под ответом, включите **Pass clicks**.
 
 ## Свои инструкции
 

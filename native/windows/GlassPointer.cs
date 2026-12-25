@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Accessibility;
@@ -27,12 +28,12 @@ internal static class GlassPointer {
     const int Left = 10, Right = 11, Top = 12, TopLeft = 13, TopRight = 14, Bottom = 15, BottomLeft = 16, BottomRight = 17;
     const int Editable = 0x8;
     const int Linked = 0x400000, Unavailable = 0x1, Invisible = 0x8000, Focusable = 0x100000;
-    const int GripRole = 4, SeparatorRole = 21, CellRole = 29, TabRole = 37, TabListRole = 60;
+    const int GripRole = 4, SeparatorRole = 21, CellRole = 29, ListItemRole = 34, TabRole = 37, TabListRole = 60;
     const int DropDownButtonRole = 56, MenuButtonRole = 57, DropDownGridRole = 58;
     const uint ClientObject = 0xfffffffc, NextWindow = 2, SkipInactiveChildren = 7;
     const int ExtendedStyle = -20, Transparent = 0x20, ClassCursor = -12;
-    const int ClientRole = 10, DocumentRole = 15, PaneRole = 16, GroupRole = 20;
-    const int LinkRole = 30, GraphicRole = 40, StaticRole = 41, TextRole = 42;
+    const int ClientRole = 10, MenuItemRole = 12, DocumentRole = 15, PaneRole = 16, GroupRole = 20;
+    const int LinkRole = 30, GraphicRole = 40, StaticRole = 41, TextRole = 42, SliderRole = 51;
     const int ButtonRole = 43, CheckRole = 44, RadioRole = 45, ScrollbarRole = 3;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -67,6 +68,8 @@ internal static class GlassPointer {
 
     static uint owner;
     static IntPtr lastBrowser;
+    const int FallbackBudgetMs = 90;
+    static readonly Stopwatch lookupTime = new Stopwatch();
     static readonly Dictionary<IntPtr,string> shapes = new Dictionary<IntPtr,string>();
     static void Register(int id, string shape) {
         IntPtr cursor = LoadCursorW(IntPtr.Zero, new IntPtr(id));
@@ -114,28 +117,118 @@ internal static class GlassPointer {
         return IntPtr.Zero;
     }
 
-    static string WebShape(IAccessible element, int role) {
+    static bool StyledControl(string[] fields) {
+        foreach (var field in fields) {
+            if (field.StartsWith("class:", StringComparison.Ordinal) && field.Length > 6) return true;
+            if (field == "display:flex") return true;
+        }
+        return false;
+    }
+
+    static bool BodyText(string[] fields) {
+        foreach (var field in fields) {
+            switch (field) {
+                case "tag:p": case "tag:article": case "tag:blockquote": case "tag:pre":
+                case "tag:h1": case "tag:h2": case "tag:h3": case "tag:h4": case "tag:h5": case "tag:h6":
+                    return true;
+                case "tag:div": case "tag:li":
+                    return Array.IndexOf(fields, "display:block") >= 0 || Array.IndexOf(fields, "display:list-item") >= 0;
+            }
+        }
+        return false;
+    }
+
+    static string CssShape(string value) {
+        switch (value) {
+            case "n-resize": case "s-resize": case "row-resize": return "ns-resize";
+            case "e-resize": case "w-resize": case "col-resize": return "ew-resize";
+            case "se-resize": case "nw-resize": return "nwse-resize";
+            case "ne-resize": case "sw-resize": return "nesw-resize";
+            case "all-scroll": return "move";
+            case "default": case "pointer": case "text": case "vertical-text": case "context-menu":
+            case "help": case "progress": case "wait": case "crosshair": case "cell":
+            case "copy": case "alias": case "move": case "grab": case "grabbing":
+            case "not-allowed": case "no-drop": case "zoom-in": case "zoom-out":
+            case "ew-resize": case "ns-resize": case "nwse-resize": case "nesw-resize": return value;
+            default: return null;
+        }
+    }
+
+    static string ClassCursorShape(IAccessible element, string[] fields) {
+        const string marker = "glass-cursor-v1-";
+        const string utility = "cursor-";
+        string fallback = null;
+        foreach (var field in fields) {
+            if (!field.StartsWith("class:", StringComparison.Ordinal)) continue;
+            foreach (var token in field.Substring(6).Split(' ')) {
+                if (token.StartsWith(marker, StringComparison.Ordinal)) {
+                    var exact = CssShape(token.Substring(marker.Length));
+                    if (exact != null) return exact;
+                }
+                if (token.StartsWith(utility, StringComparison.Ordinal)) {
+                    fallback = CssShape(token.Substring(utility.Length)) ?? fallback;
+                    continue;
+                }
+                int split = token.LastIndexOf('-');
+                if (split <= 0) continue;
+                string prefix = token.Substring(0, split);
+                if (prefix != "ui-resizable" && !prefix.EndsWith("resizable-handle", StringComparison.Ordinal)
+                    && !prefix.EndsWith("resize-handle", StringComparison.Ordinal)) continue;
+                fallback = fallback ?? CssShape(token.Substring(split + 1) + "-resize");
+            }
+        }
+        if (fallback != null && (Convert.ToInt32(element.get_accState(0)) & Unavailable) != 0) return "default";
+        return fallback;
+    }
+
+    static string WebShape(IAccessible element, int role, bool overText, bool disabled = false) {
+        string fallback = disabled ? "default" : role == TextRole ? "text" : role == LinkRole ? "pointer" : null;
         var services = element as AccessibleServices;
-        if (services == null) return null;
+        if (services == null) return fallback;
         Guid service = typeof(IAccessible).GUID, iid = typeof(AccessibleStates).GUID;
         IntPtr ptr;
-        if (services.QueryService(ref service, ref iid, out ptr) != 0 || ptr == IntPtr.Zero) return null;
+        if (services.QueryService(ref service, ref iid, out ptr) != 0 || ptr == IntPtr.Zero) return fallback;
         try {
             var info = Marshal.GetTypedObjectForIUnknown(ptr, typeof(AccessibleStates)) as AccessibleStates;
-            if (info == null) return null;
+            if (info == null) return fallback;
             try {
+                string attributes;
+                string[] fields = null;
+                if (role != StaticRole && info.GetAttributes(out attributes) == 0 && !String.IsNullOrEmpty(attributes)) {
+                    fields = attributes.Split(';');
+                    string css = ClassCursorShape(element, fields);
+                    if (css != null) return css;
+                }
+                if (disabled || role == LinkRole || role == SliderRole) return fallback;
                 int state;
                 if (role != ButtonRole && info.GetStates(out state) == 0 && (state & Editable) != 0) return "text";
-                if (role == GroupRole || role == GraphicRole) {
+                if (role == GroupRole || role == GraphicRole || role == ListItemRole || role == DocumentRole ||
+                    role == SeparatorRole || role == GripRole) {
+                    int flags = Convert.ToInt32(element.get_accState(0));
+                    if ((flags & Unavailable) != 0) return "default";
+                    if (role == SeparatorRole || role == GripRole) return null;
                     var action = info as AccessibleAction;
                     string verb;
-                    if (action == null || action.GetName(0, out verb) != 0 || verb != "click") return null;
-                    return (Convert.ToInt32(element.get_accState(0)) & Unavailable) == 0 ? "pointer" : "default";
+                    bool clickable = action != null && action.GetName(0, out verb) == 0 && verb == "click";
+                    if (clickable) return "pointer";
+                    if (!overText && (role != GroupRole || (flags & Focusable) == 0)) return null;
+                    if (fields == null) return null;
+                    if ((flags & Focusable) != 0 && Array.IndexOf(fields, "tag:a") >= 0) return "pointer";
+                    return overText && BodyText(fields) ? "text" : null;
                 }
-                if (role == ButtonRole || role == CellRole || role == TabRole) {
-                    string attributes;
-                    if (info.GetAttributes(out attributes) != 0 || String.IsNullOrEmpty(attributes)) return null;
-                    string[] fields = attributes.Split(';');
+                if (role == ButtonRole || role == CheckRole || role == RadioRole || role == MenuItemRole ||
+                    role == TextRole || role == CellRole || role == TabRole) {
+                    if (fields == null) return fallback;
+                    if (role == TextRole) {
+                        if (Array.IndexOf(fields, "tag:label") >= 0 && StyledControl(fields)) return "pointer";
+                        foreach (var field in fields) {
+                            switch (field) {
+                                case "tag:strong": case "tag:em": case "tag:code": case "tag:abbr":
+                                case "tag:legend": case "tag:label": return null;
+                            }
+                        }
+                        return "text";
+                    }
                     if (role == TabRole) {
                         return Array.IndexOf(fields, "xml-roles:tab") >= 0 ? "pointer" : null;
                     }
@@ -144,8 +237,14 @@ internal static class GlassPointer {
                             ? "pointer" : null;
                     }
                     bool explicitButton = Array.IndexOf(fields, "xml-roles:button") >= 0;
-                    return explicitButton && Array.IndexOf(fields, "tag:button") < 0 && Array.IndexOf(fields, "tag:input") < 0
-                        ? "pointer" : null;
+                    if (explicitButton && Array.IndexOf(fields, "display:inline-block") >= 0 && !StyledControl(fields)) return "default";
+                    bool explicitControl = explicitButton ||
+                        Array.IndexOf(fields, "xml-roles:radio") >= 0 || Array.IndexOf(fields, "xml-roles:checkbox") >= 0 ||
+                        Array.IndexOf(fields, "xml-roles:switch") >= 0 || Array.IndexOf(fields, "xml-roles:menuitem") >= 0 ||
+                        Array.IndexOf(fields, "xml-roles:menuitemcheckbox") >= 0 || Array.IndexOf(fields, "xml-roles:menuitemradio") >= 0;
+                    bool htmlControl = Array.IndexOf(fields, "tag:button") >= 0 || Array.IndexOf(fields, "tag:input") >= 0 ||
+                        Array.IndexOf(fields, "tag:summary") >= 0;
+                    return explicitControl || (htmlControl && StyledControl(fields)) ? "pointer" : null;
                 }
                 return null;
             } finally {
@@ -274,18 +373,22 @@ internal static class GlassPointer {
         return null;
     }
 
-    static string Role(IAccessible node, int child, int role) {
-        if (role == SeparatorRole || role == GripRole) return DividerShape(node, child, role);
-        if (role == TextRole) return "text";
-        if (role == LinkRole) return "pointer";
-        if (role == DropDownButtonRole || role == MenuButtonRole || role == DropDownGridRole) role = ButtonRole;
-        if (role == ButtonRole || role == CellRole || role == TabRole) {
-            if (child != 0 || (Convert.ToInt32(node.get_accState(child)) & Unavailable) != 0) return "default";
-            return WebShape(node, role) ?? "default";
+    static string Role(IAccessible node, int child, int role, bool overText = false) {
+        if (role == SeparatorRole || role == GripRole) {
+            var handle = child == 0 ? WebShape(node, role, false) : null;
+            return handle ?? DividerShape(node, child, role);
         }
-        if (role == CheckRole || role == RadioRole || role == ScrollbarRole) return "default";
-        if (role == StaticRole && (Convert.ToInt32(node.get_accState(child)) & Linked) != 0) return "pointer";
-        if (child == 0 && (role == StaticRole || role == GroupRole || role == GraphicRole || role == DocumentRole)) return WebShape(node, role);
+        if (role == TextRole) return child == 0 ? WebShape(node, role, overText) : "text";
+        if (role == DropDownButtonRole || role == MenuButtonRole || role == DropDownGridRole) role = ButtonRole;
+        if (role == ButtonRole || role == CheckRole || role == RadioRole || role == MenuItemRole ||
+            role == CellRole || role == TabRole || role == SliderRole || role == LinkRole) {
+            bool disabled = (Convert.ToInt32(node.get_accState(child)) & Unavailable) != 0;
+            if (child != 0) return !disabled && role == LinkRole ? "pointer" : "default";
+            return WebShape(node, role, overText, disabled) ?? "default";
+        }
+        if (role == ScrollbarRole) return "default";
+        if (role == StaticRole && child != 0 && (Convert.ToInt32(node.get_accState(child)) & Linked) != 0) return "pointer";
+        if (child == 0 && (role == StaticRole || role == GroupRole || role == GraphicRole || role == ListItemRole || role == DocumentRole)) return WebShape(node, role, overText);
         return null;
     }
 
@@ -297,33 +400,46 @@ internal static class GlassPointer {
             area.Bottom - area.Top > (bounds.Bottom - bounds.Top) / 2;
     }
 
-    static string ShapeAt(IntPtr window, IAccessible node, int child, List<object> objects) {
-        for (int i = 0; i < 6; i++) {
+    static string ShapeAt(IntPtr window, IAccessible node, int child, Point point, List<object> objects) {
+        bool overText = false;
+        string fallback = null;
+        for (int i = 0; i < 8; i++) {
             int role = Convert.ToInt32(node.get_accRole(child));
-            string shape = Role(node, child, role);
-            if (shape == "pointer" && role == GroupRole && CoversWindow(node, window)) return "default";
-            if (shape != null || child != 0) return shape;
-            if (role != GraphicRole && role != StaticRole && role != GroupRole && role != PaneRole && role != ClientRole) break;
+            if (i == 0 && role == StaticRole && child == 0) {
+                overText = Area(node, 0).Contains(point);
+                if ((Convert.ToInt32(node.get_accState(0)) & Linked) != 0) fallback = "pointer";
+            }
+            string shape = Role(node, child, role, overText);
+            if (shape == "pointer" && (role == GroupRole || role == DocumentRole) && CoversWindow(node, window)) return fallback;
+            if (shape == "text" && overText && (role == GroupRole || role == ListItemRole)) fallback = shape;
+            else if (shape != null || child != 0) return shape;
+            if (role != GraphicRole && role != StaticRole && role != TextRole && role != GroupRole && role != ListItemRole && role != PaneRole && role != ClientRole) break;
             var parent = node.accParent as IAccessible;
             if (parent == null) break;
             objects.Add(parent);
             if (parent == node) break;
             node = parent;
         }
-        return null;
+        return fallback;
     }
 
-    static string TabAt(IAccessible node, int role, Point point, List<object> objects) {
+    static string ControlAt(IAccessible node, int role, Point point, List<object> objects, int depth) {
+        if (lookupTime.ElapsedMilliseconds >= FallbackBudgetMs) return null;
         int count = node.accChildCount;
-        if (count < 1 || count > (role == TabListRole ? 32 : 8)) return null;
+        if (count < 1 || count > (role == TabListRole ? 32 : 16)) return null;
         for (int i = 1; i <= count; i++) {
+            if (lookupTime.ElapsedMilliseconds >= FallbackBudgetMs) break;
             var item = node.get_accChild(i) as IAccessible;
             if (item == null) continue;
             objects.Add(item);
-            int kind = Convert.ToInt32(item.get_accRole(0));
-            if (kind != TabRole && !(role == DocumentRole && kind == TabListRole)) continue;
             if (!Area(item, 0).Contains(point) || (Convert.ToInt32(item.get_accState(0)) & Invisible) != 0) continue;
-            return kind == TabRole ? Role(item, 0, kind) : TabAt(item, kind, point, objects);
+            int kind = Convert.ToInt32(item.get_accRole(0));
+            if (kind == TabListRole || kind == GroupRole) {
+                if (depth == 0 || item == node) return null;
+                return ControlAt(item, kind, point, objects, depth - 1);
+            }
+            if (kind == TabRole || kind == ButtonRole || kind == LinkRole || kind == CheckRole || kind == RadioRole ||
+                kind == MenuItemRole || kind == MenuButtonRole || kind == DropDownButtonRole || kind == DropDownGridRole) return Role(item, 0, kind);
         }
         return null;
     }
@@ -342,22 +458,24 @@ internal static class GlassPointer {
                 var resize = PaneShape(window, root, node, point, objects);
                 if (resize != null) return resize;
             }
-            var shape = ShapeAt(window, node, child, objects);
-            if (shape == null && (role == TabListRole || role == DocumentRole)) return TabAt(node, role, point, objects);
-            if (shape != null || !group) return shape;
+            var shape = ShapeAt(window, node, child, point, objects);
+            if (shape == null && (role == TabListRole || role == DocumentRole)) return ControlAt(node, role, point, objects, 2);
+            if (shape != null || !group || lookupTime.ElapsedMilliseconds >= FallbackBudgetMs) return shape;
             var retry = Hit(root, point, objects, out child);
-            if (retry == node && child == 0) return null;
+            if (retry == node && child == 0) return ControlAt(node, GroupRole, point, objects, 1);
             if (child == 0 && Convert.ToInt32(retry.get_accRole(0)) == GroupRole) {
                 var resize = PaneShape(window, root, retry, point, objects);
                 if (resize != null) return resize;
+                return ShapeAt(window, retry, child, point, objects) ?? ControlAt(retry, GroupRole, point, objects, 1);
             }
-            return ShapeAt(window, retry, child, objects);
+            return ShapeAt(window, retry, child, point, objects);
         } finally {
             foreach (object obj in objects) if (Marshal.IsComObject(obj)) Marshal.ReleaseComObject(obj);
         }
     }
 
     static string Lookup(IntPtr panel, int x, int y) {
+        lookupTime.Restart();
         uint pid;
         Rect bounds;
         if (x < 0 || y < 0 || x >= 100000 || y >= 100000 || GetWindowThreadProcessId(panel, out pid) == 0 || pid != owner ||

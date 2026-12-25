@@ -1,7 +1,7 @@
 {
     "name": "pickle-glass",
     "productName": "Glass",
-    "version": "0.4.6",
+    "version": "0.5.0",
     "description": "Desktop assistant for screen questions, voice notes and reusable instructions",
     "homepage": "https://github.com/AxoRm/glass",
     "main": "src/index.js",
@@ -10,6 +10,7 @@
         "start": "npm run build:renderer && electron .",
         "package": "npm run build:all && electron-builder --dir",
         "test": "node --test tests",
+        "test:cursors": "npm run build:renderer && node scripts/check-pointer.js --dev && node scripts/check-browser-cursors.js --dev",
         "build": "npm run build:all && electron-builder --config electron-builder.yml --publish never",
         "build:win": "npm run build:all && electron-builder --win --x64 --publish never",
         "build:linux": "npm run build:all && electron-builder --linux --x64 --publish never",

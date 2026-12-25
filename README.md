@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.6">Glass 0.4.6</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.5.0">Glass 0.5.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">All releases</a>
 </p>
 
@@ -36,7 +36,7 @@ These builds are unsigned. Windows or macOS may show a warning. Download from th
 
 </details>
 
-**New in 0.4.6** · [Match cursor and Pass clicks](#control-the-overlay) · Glass stays on top when you switch apps on Windows. You can reopen the Windows Portable build while it’s running without losing files.
+**New in 0.5.0** · [Match cursor](#control-the-overlay) recognizes more buttons, menus and resize handles on Windows. Add [Glass Cursor for Edge or Chrome](#css-cursors-in-edge-and-chrome) for sites that set the pointer in CSS.
 
 ## Live guide
 
@@ -169,6 +169,18 @@ Read the answer above your work. **Copy answer** copies the question and reply t
 | Move the toolbar or Settings | Drag the dots on the toolbar or the Settings title. Both windows stay interactive with **Pass clicks** on. |
 
 **Match cursor** uses the control underneath to choose a pointer, such as a text cursor over code or a resize cursor over a divider. Custom controls can look different. Glass shows an arrow when it can’t identify a control.
+
+### CSS cursors in Edge and Chrome
+
+If you see an arrow over a draggable chart or a zoom control, try the optional **Glass Cursor** extension for Windows.
+
+1. [Download Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Browser.zip) and unzip it into a folder you can keep.
+2. Open `edge://extensions` or `chrome://extensions`. Turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
+3. Turn on **Match cursor** in Glass. On the page you want to use, click **Glass Cursor** in the browser’s Extensions menu. Its badge reads **ON**. Click again or reload the page to turn it off.
+
+The extension adds temporary classes to visible elements on that page so Windows can report their CSS cursor to Glass. It makes no network requests. Some sites may react to class changes. If a layout changes, turn the extension off and reload the page.
+
+The extension works in the main document. Embedded frames, hover-only styles and elements missing from the accessibility tree can differ. Glass keeps the pointer visible when a site hides it and skips custom cursor images. **Match cursor** leaves clicks in Glass. Use **Pass clicks** to interact with the page underneath.
 
 ## Write your own instructions
 

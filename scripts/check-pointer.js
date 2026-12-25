@@ -192,6 +192,67 @@ async function checkSidebar(ask, editor, window, bounds) {
     }
 }
 
+async function checkWebContent(ask, document) {
+    const markup = await document.content();
+    try {
+        await document.setContent(`<!doctype html>
+            <style>
+                body { margin:20px; font:16px/1.5 sans-serif }
+                article { padding:16px }
+                .action, nav > * { cursor:pointer; display:inline-flex; align-items:center; justify-content:center }
+                .action { padding:8px 26px }
+                nav { display:flex; gap:10px; margin:15px 0 }
+                nav > * { box-sizing:border-box; width:32px; height:32px }
+                button:disabled, [aria-disabled=true] { cursor:default }
+                .card { padding:10px; cursor:pointer }
+            </style>
+            <article>
+                <button class="action" id="start"><span><strong>Open</strong></span></button>
+                <nav>
+                    <button class="number" aria-pressed="true">1</button>
+                    <button class="number"><span>2</span></button>
+                    <a href="#page">3</a>
+                    <span role="button" tabindex="0">4</span>
+                    <button class="number"><em>5</em></button>
+                </nav>
+                <p><span id="copy">An ordinary sentence</span> <strong id="bold">in a paragraph.</strong></p>
+                <button class="action" id="menu" aria-haspopup="menu"><span><svg width="20" height="20"><circle r="8" cx="10" cy="10"/></svg></span></button>
+                <input type="submit" class="action" value="Continue">
+                <button class="action" id="unavailable" disabled><strong>Disabled</strong></button>
+                <button class="action" aria-disabled="true">Inactive</button>
+                <button id="native">Plain</button>
+                <div role="radio" class="action" aria-checked="true" tabindex="0">Option</div>
+                <div class="card" onclick="this.focus()"><p><strong id="nested">Open details</strong></p></div>
+            </article>`);
+        await document.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const hover = async (selector, expected, offset) => {
+            const box = await document.locator(selector).boundingBox();
+            const x = box.x + (offset == null ? box.width / 2 : offset < 0 ? box.width + offset : offset);
+            await ask.mouse.move(Math.floor(x), Math.floor(box.y + box.height / 2));
+            await ask.waitForTimeout(120);
+            await ask.waitForFunction(shape => getComputedStyle(document.body).cursor === shape, expected, { timeout: 2400 })
+                .catch(async () => assert.equal(await ask.evaluate(() => getComputedStyle(document.body).cursor),
+                    expected, selector + ' at ' + x));
+        };
+        await hover('#start', 'pointer');
+        await hover('#start', 'pointer', 3);
+        await hover('#start', 'pointer', -3);
+        await hover('#start', 'default', 200);
+        for (let index = 1; index <= 5; index++) {
+            const selector = 'nav > :nth-child(' + index + ')';
+            await hover(selector, 'pointer');
+            await hover(selector, 'default', 37);
+        }
+        await hover('#copy', 'text');
+        await hover('#bold', 'text');
+        await hover('article > p', 'default', -8);
+        for (const selector of ['#menu', 'input', '[role=radio]', '#nested']) await hover(selector, 'pointer');
+        for (const selector of ['#unavailable', '[aria-disabled]', '#native']) await hover(selector, 'default');
+    } finally {
+        await document.setContent(markup);
+    }
+}
+
 async function checkLibrary(ask, document) {
     const markup = await document.content();
     const [width, height] = await ask.evaluate(() => [innerWidth, innerHeight]);
@@ -378,6 +439,7 @@ async function check() {
         await placeEditor(editor, window, bounds);
         const [width, height] = await ask.evaluate(() => [innerWidth, innerHeight]);
         await checkSidebar(ask, editor, window, bounds);
+        await checkWebContent(ask, document);
         await checkLibrary(ask, document);
         await checkResize(ask, editor, window, bounds);
         await placeEditor(editor, window, {
@@ -417,7 +479,7 @@ async function check() {
         assert.equal(await document.locator('textarea').inputValue(), 'Editor');
         assert.equal(await header.evaluate(async () => (await window.api.clickThrough.get()).enabled), false);
         assert.deepEqual(run.errors, []);
-        console.log('Passed overlay recovery with editor focus, nested profile controls, sidebar tabs, badges, menu buttons, toolbar grip, gaps, edge transitions in the toolbar and Ask, floating splitters, resize cursors, library rows, movable dividers in both directions, nested icon, regular and disabled buttons, selection and click');
+        console.log('Passed overlay recovery with editor focus, web buttons, pagination, paragraph text, nested profile controls, sidebar tabs, badges, menu buttons, toolbar grip, gaps, edge transitions in the toolbar and Ask, floating splitters, resize cursors, library rows, movable dividers in both directions, nested icon, regular and disabled buttons, selection and click');
     } finally {
         if (editor) await editor.close();
         fs.rmSync(profile, { recursive: true, force: true, maxRetries: 4 });

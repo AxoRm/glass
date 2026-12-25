@@ -79,6 +79,34 @@ jobs:
       - name: Check Live guide in the Windows app
         if: runner.os == 'Windows'
         run: node scripts/check-guide.js
+      - name: Check Match cursor in Edge and Chrome
+        if: runner.os == 'Windows'
+        run: node scripts/check-browser-cursors.js
+      - name: Check Glass Cursor script in Edge and Chrome
+        if: runner.os == 'Windows'
+        run: node scripts/check-browser-cursors.js --css
+      - name: Check extension activation and cleanup in Chromium
+        if: runner.os == 'Windows'
+        run: |
+          npx --no-install playwright-core install chromium --no-shell
+          node scripts/check-cursor-extension.js
+      - name: Save browser cursor reports
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cursor-reports
+          path: output/cursor-check/browsers/
+          if-no-files-found: warn
+      - name: Check overlay edges, native window resizing and clicks
+        if: runner.os == 'Windows'
+        run: node scripts/check-pointer.js
+      - name: Package Glass Cursor
+        if: runner.os == 'Linux'
+        working-directory: browser-extension
+        run: |
+          version=$(node -p "require('../package.json').version")
+          test "$(node -p "require('./manifest.json').version")" = "$version"
+          zip -q "../dist/Glass-$version-Browser.zip" manifest.json cursor.js worker.js
       - uses: actions/upload-artifact@v4
         with:
           name: glass-${{ matrix.target }}-${{ matrix.arch }}
@@ -89,6 +117,7 @@ jobs:
             dist/Glass-*.dmg
             dist/Glass-*.AppImage
             dist/Glass-*.deb
+            dist/Glass-*-Browser.zip
 
   bundles:
     needs: package
@@ -102,9 +131,10 @@ jobs:
       - name: Verify the full set and generate checksums
         working-directory: bundles
         run: |
-          for target in Windows-x64-Setup.exe Windows-x64-Portable.exe macOS-arm64.dmg macOS-x64.dmg Linux-x64.AppImage Linux-x64.deb; do
+          for target in Windows-x64-Setup.exe Windows-x64-Portable.exe macOS-arm64.dmg macOS-x64.dmg Linux-x64.AppImage Linux-x64.deb Browser.zip; do
             test -s Glass-*-"$target"
           done
+          unzip -tq Glass-*-Browser.zip
           sha256sum Glass-* > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:

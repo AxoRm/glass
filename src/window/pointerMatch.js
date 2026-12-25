@@ -6,7 +6,9 @@ const { createInterface } = require('node:readline');
 const cursors = new Map(Object.entries({
     default: 32512, text: 32513, pointer: 32649, crosshair: 32515,
     'ew-resize': 32644, 'ns-resize': 32645, 'nwse-resize': 32642, 'nesw-resize': 32643, move: 32646,
+    help: 32651, wait: 32514, progress: 32650, 'not-allowed': 32648, 'no-drop': 32648,
 }));
+const supported = new Set([...cursors.keys(), 'vertical-text', 'context-menu', 'cell', 'copy', 'alias', 'grab', 'grabbing', 'zoom-in', 'zoom-out']);
 
 function validPoint(x, y) {
     return [x, y].every(n => Number.isInteger(n) && n >= 0 && n < 100000);
@@ -72,7 +74,7 @@ class PointerProbe {
         lines.on('line', value => {
             if (this.child !== child || !this.pending) return;
             clearTimeout(this.timeout);
-            this.pending(cursors.has(value) ? value : 'default');
+            this.pending(supported.has(value) ? value : 'default');
             this.pending = null;
             this.idle = setTimeout(() => this.stop(), 30000);
         });
