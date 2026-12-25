@@ -85,7 +85,7 @@ class ListenService {
         };
     }
 
-    async start({ mode, model, presetId, source, language, reasoningEffort, noiseReduction, displayId, local, goal }) {
+    async start({ mode, model, presetId, source, language, reasoningEffort, noiseReduction, displayId, local, goal, search }) {
         if (this.active || this.closing) return;
         const run = { mode, source, id: require('node:crypto').randomUUID(), seen: new Set(), muted: { mic: false, system: false } };
         this.active = run;
@@ -121,7 +121,7 @@ class ListenService {
                         capture: async id => {
                             const bounds = screen.getAllDisplays().find(item => String(item.id) === id)?.bounds;
                             if (!bounds) throw new Error('Display disconnected. Choose another display.');
-                            const panels = [win, pool().get('header')].filter(w => w && !w.isDestroyed() && w.isVisible());
+                            const panels = [...pool().values()].filter(w => !w.isDestroyed() && w.isVisible());
                             const regions = [...panels.map(w => w.getBounds()), ...overlay.regions];
                             const frame = await screenCapture.captureScreen(id, true);
                             ignorePanels(frame.sample, bounds, regions);
@@ -163,6 +163,7 @@ class ListenService {
                 reasoningEffort = resolveEffort(realtimeLevels(model), reasoningEffort ?? options.reasoningEffort, 'low');
                 noiseReduction = noiseFilter(noiseReduction ?? options.noiseReduction);
                 await run.realtime.start({ model, apiKey: key?.api_key, instructions, proxy, reasoningEffort, noiseReduction,
+                    search: !guide && !local && search === true,
                     guide: run.guide, screenOnly, questionsOnly: guide || !presetId || presetId === 'live-answers',
                     local, language, vision: choice.vision, speechModel: options.stt });
                 if (this.active !== run) return;

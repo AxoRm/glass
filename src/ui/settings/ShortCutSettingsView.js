@@ -26,69 +26,70 @@ export class ShortcutSettingsView extends LitElement {
         * { font-family:'Helvetica Neue',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
             cursor:var(--glass-pointer, default); user-select:none; box-sizing:border-box; }
 
-        :host { display:flex; width:100%; height:100vh; color:white; }
+        :host { display:flex; width:100%; height:100vh; color:var(--text); }
 
         .container { display:flex; flex-direction:column; height:100%;
-            background:rgba(20,20,20,.9); border-radius:12px;
-            outline:.5px rgba(255,255,255,.2) solid; outline-offset:-1px;
+            background:var(--surface); border-radius:12px;
+            outline:.5px var(--control-edge) solid; outline-offset:-1px;
             position:relative; overflow:hidden; padding:12px; }
 
         .close-button{position:absolute;top:10px;right:10px;inline-size:14px;block-size:14px;
-            background:rgba(255,255,255,.1);border:none;border-radius:3px;
-            color:rgba(255,255,255,.7);display:grid;place-items:center;
+            background:var(--control-tint);border:none;border-radius:3px;
+            color:var(--muted);display:grid;place-items:center;
             font-size:14px;line-height:0;cursor:var(--glass-pointer, default);transition:.15s;z-index:10;}
-        .close-button:hover{background:rgba(255,255,255,.2);color:rgba(255,255,255,.9);}
+        .close-button:hover{background:var(--hover);color:var(--text);}
 
         .title{--glass-grip:1; -webkit-app-region:var(--glass-drag-region, drag);font-size:14px;font-weight:500;margin:0 26px 8px;padding-bottom:8px;
-            border-bottom:1px solid rgba(255,255,255,.1);text-align:center;}
+            border-bottom:1px solid var(--divider);text-align:center;}
 
         .scroll-area{flex:1 1 auto;overflow-y:auto;margin:0 -4px;padding:4px;}
 
         .shortcut-entry{display:flex;align-items:center;width:100%;gap:8px;
             margin-bottom:8px;font-size:12px;padding:4px;}
-        .shortcut-name{flex:1 1 auto;color:rgba(255,255,255,.9);font-weight:300;
+        .shortcut-name{flex:1 1 auto;color:var(--text);font-weight:300;
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-        .action-btn{background:none;border:none;color:rgba(0,122,255,.8);
+        .action-btn{background:none;border:none;color:var(--accent-text);
             font-size:11px;padding:0 4px;cursor:var(--glass-pointer, default);transition:.15s;}
-        .action-btn:hover{color:#0a84ff;text-decoration:underline;}
+        .action-btn:hover{color:var(--accent-text);text-decoration:underline;}
 
-        .shortcut-input{inline-size:120px;background:rgba(0,0,0,.2);
-            border:1px solid rgba(255,255,255,.2);border-radius:4px;
+        .shortcut-input{inline-size:120px;background:var(--field);
+            border:1px solid var(--control-edge);border-radius:4px;
             padding:4px 6px;font:11px 'SF Mono','Menlo',monospace;
-            color:white;text-align:right;margin-left:auto;}
+            color:var(--text);text-align:right;margin-left:auto;}
         .shortcut-input:focus,.shortcut-input.capturing{
-            outline:none;border-color:rgba(0,122,255,.6);
+            outline:none;border-color:var(--accent-fill);
             box-shadow:0 0 0 1px rgba(0,122,255,.3);}
 
         .feedback{font-size:10px;margin-top:2px;min-height:12px;}
-        .feedback.error{color:#ef4444;}
-        .feedback.success{color:#22c55e;}
+        .feedback.error{color:var(--danger);}
+        .feedback.success{color:var(--accent-text);}
 
-        .actions{display:flex;gap:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1);}
-        .settings-button{flex:1;background:rgba(255,255,255,.1);
-            border:1px solid rgba(255,255,255,.2);border-radius:4px;
-            color:white;padding:5px 10px;font-size:11px;cursor:var(--glass-pointer, default);transition:.15s;}
-        .settings-button:hover{background:rgba(255,255,255,.15);}
-        .settings-button.primary{background:rgba(0,122,255,.25);border-color:rgba(0,122,255,.6);}
-        .settings-button.primary:hover{background:rgba(0,122,255,.35);}
-        .settings-button.danger{background:rgba(255,59,48,.1);border-color:rgba(255,59,48,.3);
-            color:rgba(255,59,48,.9);}
-        .settings-button.danger:hover{background:rgba(255,59,48,.15);
+        .actions{display:flex;gap:4px;padding-top:8px;border-top:1px solid var(--divider);}
+        .settings-button{flex:1;background:var(--control-tint);
+            border:1px solid var(--control-edge);border-radius:4px;
+            color:var(--text);padding:5px 10px;font-size:11px;cursor:var(--glass-pointer, default);transition:.15s;}
+        .settings-button:hover{background:var(--hover);}
+        .settings-button.primary{background:var(--accent-fill);border-color:var(--accent-fill);}
+        .settings-button.primary:hover{background:var(--accent-hover);}
+        .settings-button.danger{background:color-mix(in srgb,rgba(255,59,48,.1) var(--controls-strength),transparent);border-color:color-mix(in srgb,rgba(255,59,48,.3) var(--controls-strength),transparent);
+            color:var(--danger);}
+        .settings-button.danger:hover{background:color-mix(in srgb,rgba(255,59,48,.15) var(--controls-strength),transparent);
         }
 
-        .container{width:100%;min-height:0;background:#151822;padding:16px;border-radius:16px}
+        .container{width:100%;min-height:0;background:var(--surface);padding:16px;border-radius:16px}
         .scroll-area{min-height:0;scrollbar-width:thin}
-        .action-btn{color:#abf2da;min-height:28px;font-size:12px}
+        .action-btn{color:var(--accent-text);min-height:28px;font-size:12px}
         .shortcut-entry{display:grid;grid-template-columns:1fr auto auto;gap:4px;padding:0;margin:0}
         .shortcut-input{grid-column:1/-1;width:100%;text-align:left;font-size:12px;padding:7px}
         .shortcut-name{font-weight:500;white-space:normal;font-size:13px}
         .close-button{--glass-grip:0; -webkit-app-region:no-drag;width:26px;height:26px}
         .feedback{font-size:12px;min-height:13px}
-        .feedback.error,.settings-button.danger{color:#ffb6bd}
+        .feedback.error,.settings-button.danger{color:var(--danger)}
         .settings-button{font-size:12px;padding:8px 4px}
-        .settings-button.primary{background:#abf2da;color:#152921}
-        :focus-visible{outline:2px solid #abf2da}
+        .settings-button.primary{background:var(--accent-fill);color:var(--on-accent)}
+        :focus-visible{outline:2px solid var(--focus)}
+        .close-button {color:var(--icon)}
     `;
 
     static properties = {

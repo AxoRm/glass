@@ -86,14 +86,23 @@ function registerWindow(name, win, size) {
     });
 }
 
-async function ensureFeatureWindow(name) {
-    if (!processSettings.panelNames.includes(name) || currentHeaderState !== 'main' || !windowPool.get('header')?.isVisible()) return null;
+async function ensureFeatureWindow(name, { backgroundAsk = false } = {}) {
+    const allowHidden = name === 'ask' && backgroundAsk;
+    const header = windowPool.get('header');
+    if (!processSettings.panelNames.includes(name) || currentHeaderState !== 'main' || !header || (!allowHidden && !header.isVisible())) return null;
     createFeatureWindows(windowPool.get('header'), [name]);
     const win = windowPool.get(name);
     if (!win || win.isDestroyed()) return null;
     panelResources.cancel(name);
     win.requestedVisible = true;
-    if (!await win.loaded || win.isDestroyed() || !win.requestedVisible || !windowPool.get('header')?.isVisible()) return null;
+    if (!await win.loaded || win.isDestroyed() || !win.requestedVisible || header.isDestroyed()) return null;
+    if (!header.isVisible()) {
+        if (!allowHidden) return null;
+        if (!lastVisibleWindows.has(name)) {
+            lastVisibleWindows.add(name);
+            win.layoutOnRestore = true;
+        }
+    }
     return win;
 }
 
@@ -342,6 +351,12 @@ function changeAllWindowsVisibility(windowPool, targetVisibility) {
       return;
     }
   
+    const ask = windowPool.get('ask');
+    if (ask?.layoutOnRestore && lastVisibleWindows.has('ask')) {
+        ask.layoutOnRestore = false;
+        const layout = layoutManager.calculateFeatureWindowLayout({ ask: true, listen: lastVisibleWindows.has('listen') });
+        movementManager.animateLayout(layout, false);
+    }
     lastVisibleWindows.forEach(name => {
       const win = windowPool.get(name);
       if (win && !win.isDestroyed()) showOverlay(win);
@@ -791,7 +806,7 @@ function createWindows() {
 
             if (isModifierPressed && !input.shift && !input.alt && isBackslashKey) {
                 event.preventDefault();
-                shortcutsService.toggleAllWindowsVisibility().catch((error) => {
+                shortcutsService.toggleVisibilityShortcut().catch((error) => {
                     console.error('[WindowManager] Ctrl/Cmd+\\ fallback toggle failed:', error?.message || error);
                 });
             }

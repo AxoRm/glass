@@ -179,6 +179,51 @@ test('supports transcription separately, connection failures and cancellation', 
     assert.equal(Socket.client.readyState, 3);
 });
 
+test('Realtime search is scoped to an enabled turn and sends only a short query to the search model', async t => {
+    const answers = [], requests = [], work = [];
+    const session = new RealtimeSession(x => answers.push(x), assert.fail, assert.fail, value => work.push(value));
+    t.after(() => session.close());
+    t.mock.method(global, 'fetch', async (_, init) => {
+        requests.push(JSON.parse(init.body));
+        return Response.json({ output: [{ type:'message', content:[{ type:'output_text', text:'The release is available.',
+            annotations:[{ type:'url_citation', url:'https://docs.example.org/release' }] }] }] });
+    });
+    const ready = session.start({ model:'gpt-realtime', apiKey:'test' }, Socket);
+    const socket = Socket.client;
+    socket.emit('open');
+    socket.receive({type:'session.updated'});
+    await ready;
+    const start = id => {
+        socket.receive({type:'input_audio_buffer.committed', item_id:id});
+        socket.receive({type:'response.created', response:{id}});
+        return socket.frames.at(-1).response;
+    };
+    const finish = async id => {
+        socket.receive({type:'response.done', response:{id, status:'completed',output:[
+            {type:'function_call',name:'search_web',arguments:JSON.stringify({query:'Public release date?'})},
+        ]}});
+        await new Promise(resolve => setImmediate(resolve));
+    };
+    assert.equal(start('off').tools, undefined);
+    await finish('off');
+    assert.equal(requests.length, 0);
+    assert.ok(session.setSearch(true));
+    const enabled = start('on');
+    assert.equal(enabled.tools[0].name, 'search_web');
+    assert.equal(enabled.conversation, 'none');
+    await finish('on');
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].input.at(-1).content, [{type:'input_text', text:'Public release date?'}]);
+    assert.equal(answers[0].sources[0].label, 'docs.example.org');
+    assert.equal(answers[0].id, 'on');
+    assert.equal(work.at(-1), '');
+    start('cancelled');
+    session.setSearch(false);
+    await finish('cancelled');
+    assert.equal(requests.length, 1);
+    assert.equal(answers.length, 1);
+});
+
 test('mixes signed PCM with clipping protection and bounds queue latency', () => {
     const frame = Buffer.alloc(4800);
     frame.writeInt16LE(32000);

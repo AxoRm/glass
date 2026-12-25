@@ -15,26 +15,26 @@ class GlassSelect extends LitElement {
         label {font-weight:var(--label-weight,inherit);overflow-wrap:anywhere}
         button {display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0; width:100%;
             min-height:var(--field-height,34px); padding:6px 11px; cursor:var(--glass-pointer, default); font:inherit; text-align:left;
-            color:inherit; background:#282d3b; border:1px solid #484e60; border-radius:9px; overflow-wrap:anywhere}
+            color:inherit; background:var(--field); border:1px solid var(--control-edge); border-radius:9px; overflow-wrap:anywhere}
         button::after {content:""; flex:none; width:6px; height:6px; margin:-3px 2px 0 0;
-            border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg)}
+            border:solid var(--select-chevron,var(--chevron)); border-width:0 1.5px 1.5px 0; transform:rotate(45deg)}
         button[aria-expanded=true]::after {transform:rotate(225deg); margin-top:3px}
-        button:hover:not(:disabled) {background:#353b4b}
-        button:focus-visible {outline:2px solid #abf2da; outline-offset:1px}
-        button[aria-expanded=true] {border-color:#abf2da}
-        button:disabled {color:#bfc5d4; cursor:var(--glass-pointer, default); background:#232733}
-        [popover] {position:fixed; inset:auto; margin:0; padding:4px; background:#202430;
-            color:#f4f6fc; border:1px solid #535a6b; border-radius:11px; box-shadow:0 6px 20px #0006;
-            overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#70798f transparent;
+        button:hover:not(:disabled) {background:var(--hover)}
+        button:focus-visible {outline:2px solid var(--focus); outline-offset:1px}
+        button[aria-expanded=true] {border-color:var(--accent-fill)}
+        button:disabled {color:var(--muted); cursor:var(--glass-pointer, default); background:var(--well)}
+        [popover] {position:fixed; inset:auto; margin:0; padding:4px; background:var(--menu);
+            color:var(--text); border:1px solid var(--edge); border-radius:11px; box-shadow:0 6px 20px #0006;
+            overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--thumb) transparent;
             -webkit-app-region:no-drag}
         [role=option] {display:flex; align-items:center; gap:8px; padding:7px; cursor:var(--glass-pointer, default);
             overflow-wrap:anywhere; border-radius:7px; min-height:32px}
         [role=option]::before {content:""; flex:none; width:5px; height:10px; margin:0 4px 3px 3px;
             transform:rotate(45deg); border:solid transparent; border-width:0 2px 2px 0}
-        [aria-selected=true] {color:#abf2da; background:#243d37}
-        [aria-selected=true]::before {border-color:currentColor}
-        [role=option]:hover {background:#394052}
-        .active {outline:1px solid #abf2da; outline-offset:-1px}
+        [aria-selected=true] {color:var(--accent-text); background:var(--selected)}
+        [aria-selected=true]::before {border-color:var(--accent);opacity:var(--icons-strength)}
+        [role=option]:hover {background:var(--hover)}
+        .active {outline:1px solid var(--accent); outline-offset:-1px}
     `;
 
     constructor() {

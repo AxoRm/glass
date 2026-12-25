@@ -3,6 +3,7 @@ import './stt/SttView.js';
 import './summary/SummaryView.js';
 import { labels, realtimeLevels, resolveEffort } from '../../features/common/ai/reasoning.js';
 import { choices } from '../GlassSelect.js';
+import { sourceStyles, sources as webSources } from '../webSources.js';
 
 const api = window.api.listenView;
 const sources = { both: 'Microphone + system audio', mic: 'Microphone', system: 'System audio' };
@@ -15,47 +16,57 @@ export class ListenView extends LitElement {
         muted: {state:true}, source: {state:true}, error: {state:true}, keys: {state:true},
         model: {state:true}, effort: {state:true}, noiseReduction: {state:true}, presetId: {state:true}, language: {state:true},
         updatingFilter: {state:true}, filterError: {state:true},
+        search: {state:true},
         preview: {state:true}, displayId: {state:true}, working: {state:true},
         guide: {state:true}, guideSource: {state:true}, guideModel: {state:true}, goal: {state:true}, dismissed: {state:true},
         showSummary: {state:true}, copied: {state:true}, elapsed: {state:true},
     };
     static styles = css`
-        :host {display:block; color:#f6f7fa; font:14px/1.45 'Segoe UI',system-ui,sans-serif; color-scheme:dark}
+        ${sourceStyles}
+        .search {display:flex;align-items:center;gap:6px;min-height:28px;flex-shrink:0;font-size:13px}
+        .search input {accent-color:var(--accent);opacity:var(--controls-strength);width:16px;height:16px;margin:0}
+        .search input:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+        .search small {color:var(--muted);font-size:12px;line-height:1.35}
+        .screen-actions {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+        .screen-actions .screen {flex:1}
+        :host {display:block; color:color-mix(in srgb,light-dark(#18262d,#f6f7fa) var(--text-strength),transparent); font:14px/1.45 'Segoe UI',system-ui,sans-serif; }
         * {box-sizing:border-box;cursor:var(--glass-pointer, default)}
         section {height:100vh; display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:18px;
-            background:rgba(21,24,34,.97); border:1px solid #444854; overflow:auto; scrollbar-width:thin}
+            background:var(--overlay); border:1px solid var(--edge); overflow:auto; scrollbar-width:thin}
         section {container-type:inline-size}
         section.setup {gap:8px}
+        section.setup:has(.search) {gap:6px;padding-block:10px}
+        section.setup:has(.search) .fields {gap:4px}
         section.setup > * {flex-shrink:0}
         header,footer,.row {display:flex; align-items:center; justify-content:space-between; gap:10px;}
         header {font-size:17px;font-weight:600;flex-wrap:wrap}
-        button {font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; background:#2c303e;
-            color:inherit; border:1px solid #484e60; cursor:var(--glass-pointer, default);}
-        button:hover {background:#3a4150}
-        button[aria-pressed=true],.start {background:#abf2da;color:#152921;border-color:#abf2da;font-weight:600}
-        button:focus-visible {outline:2px solid #a2dcff;outline-offset:2px}
+        button {font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; background:color-mix(in srgb,light-dark(#fff,#2c303e) var(--controls-strength),transparent);
+            color:inherit; border:1px solid var(--control-edge); cursor:var(--glass-pointer, default);}
+        button:hover {background:var(--hover)}
+        button[aria-pressed=true],.start {background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill);font-weight:600}
+        button:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
         button:disabled {opacity:.55;cursor:var(--glass-pointer, default)}
         .modes {display:grid;grid-template-columns:1fr 1fr;gap:6px}
         .modes.choose {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
         .choose button {padding:7px 3px;white-space:normal;overflow-wrap:anywhere}
-        .guide-goal {display:grid;gap:5px;color:#d9dce6}
-        .guide-goal input {font:inherit;color:inherit;min-width:0;background:#252938;border:1px solid #495064;
+        .guide-goal {display:grid;gap:5px;color:var(--secondary)}
+        .guide-goal input {font:inherit;color:inherit;min-width:0;background:var(--field);border:1px solid var(--control-edge);
             border-radius:9px;padding:8px 10px}
-        .guide-goal input::placeholder {color:#bfc7da}
-        .guide-goal input:focus-visible {outline:2px solid #a2dcff;outline-offset:2px}
-        .guide-note {color:#c5cfdf;font-size:13px;overflow-wrap:anywhere}
+        .guide-goal input::placeholder {color:var(--placeholder)}
+        .guide-goal input:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+        .guide-note {color:var(--muted);font-size:13px;overflow-wrap:anywhere}
         .guide-head {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-        .guide-head span:first-child {color:#abf2da;font-weight:600;overflow-wrap:anywhere}
-        .guide-head span:last-child {color:#c1cada;font-variant-numeric:tabular-nums;font-size:12px}
+        .guide-head span:first-child {color:var(--accent-text);font-weight:600;overflow-wrap:anywhere}
+        .guide-head span:last-child {color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
         .guide-body {min-height:84px;flex:1;overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere}
         .guide-body p {margin:5px 0;white-space:pre-wrap}
-        .guide-body .hint {color:#f5f7fb;font-size:16px;line-height:1.55}
+        .guide-body .hint {color:var(--text);font-size:16px;line-height:1.55}
         .guide-body pre {font:14px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;
-            padding:10px 12px;border-radius:8px;color:#c0f7e6;background:#0d121c;margin:8px 0}
+            padding:10px 12px;border-radius:8px;color:var(--selected-text);background:var(--code);margin:8px 0}
         .guide-actions {display:flex;flex-wrap:wrap;gap:6px}
         .guide-actions button {flex:1 1 100px;min-height:34px}
-        .guide-actions .primary {background:#abf2da;color:#152921;font-weight:600;border-color:#abf2da}
-        .guide-actions .primary:hover {background:#c9faea}
+        .guide-actions .primary {background:var(--accent-fill);color:var(--on-accent);font-weight:600;border-color:var(--accent-fill)}
+        .guide-actions .primary:hover {background:var(--accent-hover)}
         .guide-actions kbd {font:11px system-ui;color:inherit;overflow-wrap:anywhere}
         .guide-setup {scroll-padding:12px}
         .guide-setup .start {flex-shrink:0}
@@ -73,37 +84,37 @@ export class ListenView extends LitElement {
             .modes.choose {grid-template-columns:1fr}
         }
         .fields {display:grid;gap:6px}
-        glass-select {--field-columns:110px minmax(0,1fr);color:#d9dce6}
+        glass-select {--field-columns:110px minmax(0,1fr);color:var(--secondary)}
         .inputs {display:flex;flex-wrap:wrap;gap:7px;align-items:stretch}
         .inputs button {flex:1 1 98px;padding:7px 6px}
         .inputs .system {flex-basis:145px}
-        .muted:hover {background:#773b52}
-        .inputs kbd {display:block;font:11px/1.5 system-ui;color:#c0c6d6;overflow-wrap:anywhere}
-        .inputs .muted kbd {color:#ffd9e1}
+        .muted:hover {background:color-mix(in srgb,#773b52 var(--controls-strength),transparent)}
+        .inputs kbd {display:block;font:11px/1.5 system-ui;color:var(--muted);overflow-wrap:anywhere}
+        .inputs .muted kbd {color:color-mix(in srgb,#ffd9e1 var(--text-strength),transparent)}
         .actions {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
         .actions p {font-size:12px;overflow-wrap:anywhere}
         @container (max-width:350px) {glass-select {--field-columns:minmax(0,1fr);--field-gap:3px}}
-        .error,.stop {color:#ffb6ba}
-        .muted {background:#613648;color:white;border-color:#9c4e6a}
-        p {margin:0;color:#c0c6d6;font-size:13px}
+        .error,.stop {color:var(--danger)}
+        .muted {background:color-mix(in srgb,#613648 var(--controls-strength),transparent);color:color-mix(in srgb,#fff var(--text-strength),transparent);border-color:color-mix(in srgb,#9c4e6a var(--controls-strength),transparent)}
+        p {margin:0;color:color-mix(in srgb,light-dark(#465865,#c0c6d6) var(--text-strength),transparent);font-size:13px}
         .start {margin-top:auto;width:100%;min-height:40px}
         .answers {flex:1;min-height:90px;overflow:auto;scrollbar-width:thin}
-        article {padding:14px 0;border-top:1px solid #3c4250;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+        article {padding:14px 0;border-top:1px solid var(--divider);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
         article:first-child {font-size:16px}
-        .live {color:#abf2da;font-variant-numeric:tabular-nums}
-        .close {font-size:18px;padding:0;width:30px;height:30px}
+        .live {color:var(--accent-text);font-variant-numeric:tabular-nums}
+        .close {color:color-mix(in srgb,light-dark(#18262d,#f6f7fa) var(--icons-strength),transparent);font-size:18px;padding:0;width:30px;height:30px}
         .views {min-height:0;flex:1;overflow:auto}
         .screen {display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
-        .screen kbd {font:12px system-ui;color:#c0c6d6}
+        .screen kbd {font:12px system-ui;color:var(--muted)}
         .preview {min-height:min-content;display:grid;grid-template-rows:auto minmax(96px,1fr) auto;gap:7px;flex:1 0 auto}
-        .preview img {contain:size;min-width:0;min-height:0;width:100%;height:100%;object-fit:contain;background:#0f1119;border-radius:8px}
+        .preview img {contain:size;min-width:0;min-height:0;width:100%;height:100%;object-fit:contain;background:var(--well);border-radius:8px}
         .preview button {flex:1;min-width:0;overflow-wrap:anywhere}
         .preview .row {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr))}
         .preview p {overflow-wrap:anywhere}
         .preview .newer {font-size:12px;padding:4px 8px;grid-row:3}
-        .send {background:#abf2da;color:#152921;font-weight:600}
-        .send:hover,.start:hover {background:#c9faea}
-        .badge {color:#abf2da;font-size:12px;display:block;margin-bottom:3px}
+        .send {background:var(--accent-fill);color:var(--on-accent);font-weight:600}
+        .send:hover,.start:hover {background:var(--accent-hover)}
+        .badge {color:var(--accent-text);font-size:12px;display:block;margin-bottom:3px}
         [hidden] {display:none!important}
     `;
 
@@ -114,6 +125,7 @@ export class ListenView extends LitElement {
         this.keys = {};
         this.muted = {};
         this.guideSource = 'none';
+        this.search = false;
         this.goal = '';
     }
 
@@ -162,6 +174,7 @@ export class ListenView extends LitElement {
             if (this.phase !== 'setup' || this.latest !== request) return;
             const reset = !keep || !this.options || this.options.local !== options.local;
             if (reset) {
+                this.search = false;
                 this.mode = options.mode;
                 this.source = options.source;
                 this.model = options.model;
@@ -184,7 +197,7 @@ export class ListenView extends LitElement {
     }
 
     setupState() {
-        return [this.mode, this.source, this.model, this.effort, this.noiseReduction, this.presetId, this.language, this.displayId];
+        return [this.mode, this.source, this.model, this.effort, this.noiseReduction, this.presetId, this.language, this.displayId, this.search];
     }
 
     getReleaseState() {
@@ -237,6 +250,7 @@ export class ListenView extends LitElement {
             reasoningEffort: resolveEffort(realtimeLevels(guiding ? this.guideModel : this.model), this.effort, 'low'),
             noiseReduction: this.noiseReduction,
             local: this.options.local, displayId: this.displayId || (guiding ? this.options.primaryId : ''),
+            search: this.mode === 'realtime' && !this.options.local && this.search,
         };
         this.setPhase({phase:'connecting'});
         try { await api.start(options); }
@@ -245,7 +259,8 @@ export class ListenView extends LitElement {
 
     async copy() {
         try {
-            const text = this.mode === 'guide' ? this.guide?.step?.text || this.guide?.step?.hint
+            const step = this.guide?.step || this.guide?.previous;
+            const text = this.mode === 'guide' ? step?.text || step?.hint
                 : this.mode === 'realtime' ? this.responses[0]?.text
                 : this.showSummary ? this.shadowRoot.querySelector('summary-view')?.getSummaryText()
                 : this.shadowRoot.querySelector('stt-view')?.getTranscriptText();
@@ -319,10 +334,11 @@ export class ListenView extends LitElement {
     renderGuideSession() {
         const stopped = this.phase === 'stopped';
         const active = this.phase === 'active';
-        const { state, message, step, count = 0, display } = this.guide || {};
+        const { state, message, step, previous, count = 0, display } = this.guide || {};
+        const answer = step || previous;
         const paused = state === 'paused';
         const status = stopped ? 'Stopped' : !active ? 'Connecting…' : paused ? 'Screen paused'
-            : state === 'ready' ? 'Screen read' : state === 'waiting' ? 'Screen changed' : 'Reading screen…';
+            : state === 'ready' ? 'Screen read' : state === 'waiting' ? 'Waiting for next check' : 'Reading screen…';
         const source = this.guideSource;
         return html`
             <header>Live guide <span class="live" role="timer">${this.elapsed}</span>
@@ -333,10 +349,12 @@ export class ListenView extends LitElement {
             </div>
             ${active ? html`<p>${this.inputStatus(source)} · ${this.options.local ? 'On device' : 'OpenAI'}</p>` : ''}
             <div class="guide-body" tabindex="0" role="region" aria-label="Current step" aria-live="polite">
-                ${message && !stopped ? html`<p class="error" role="alert">${message}</p>` : ''}
-                ${step ? html`<p class="hint">${step.hint}</p>
-                    ${step.text ? html`<pre>${step.text}</pre>` : ''}` :
-                    html`<p>${stopped ? 'No steps this session.' : this.goal || 'Show the task on the selected screen.'}</p>`}
+                ${message ? html`<p class="error" role="alert">${message}</p>` : ''}
+                ${previous ? html`<span class="badge">Last step</span>` : ''}
+                ${active && state === 'ready' && step && !step.box ? html`<span class="badge">Text only · No target located</span>` : ''}
+                ${answer ? html`<p class="hint">${answer.hint}</p>
+                    ${answer.text ? html`<pre>${answer.text}</pre>` : ''}` : message ? '' :
+                    html`<p>${stopped ? 'The guide stopped before the first step was ready.' : this.goal || 'Show the task on the selected screen.'}</p>`}
                 ${active && paused && source !== 'none' ? html`<p>Audio continues while the screen is paused.</p>` : ''}
             </div>
             ${active ? html`<div class="guide-actions">
@@ -347,13 +365,32 @@ export class ListenView extends LitElement {
             <div class="guide-actions">
                 ${active && state === 'ready' && step?.box && !this.dismissed ? html`
                     <button @click=${() => { this.dismissed = true; api.screen('dismiss'); }}>Hide highlight</button>` : ''}
-                ${step ? html`<button @click=${this.copy}>${this.copied ? 'Copied' : step.text ? 'Copy text' : 'Copy step'}</button>` : ''}
+                ${answer ? html`<button @click=${this.copy}>${this.copied ? 'Copied' : answer.text ? 'Copy text' : 'Copy step'}</button>` : ''}
             </div>
             ${active && source !== 'none' ? html`<footer class="inputs">
                 ${this.inputButton('mic', 'mic', this.keys.toggleMicrophone)}
                 ${this.inputButton('system', 'system audio', this.keys.toggleSystemAudio)}
             </footer>` : ''}
         `;
+    }
+
+    renderSearch() {
+        if (this.options.local || !this.options.realtime.some(m => m.id === this.model && m.vision)) return '';
+        const detail = 'Web search uses an extra OpenAI request with GPT-5.4 mini.';
+        return html`<label class="search" title=${detail}>
+            <input type="checkbox" aria-label="Search" aria-description=${detail} .checked=${this.search}
+                @change=${async e => {
+                    this.search = e.target.checked;
+                    if (this.phase !== 'active') return;
+                    try {
+                        this.search = await api.setSearch(this.search) === true;
+                    } catch {
+                        this.error = 'Could not change web search. Restart Realtime and try again.';
+                    }
+                }}>
+            Search
+            ${this.phase === 'setup' ? html`<small>Web search costs extra.</small>` : ''}
+        </label>`;
     }
 
     renderSetup() {
@@ -395,8 +432,9 @@ export class ListenView extends LitElement {
                     @pick=${e => this.presetId = e.detail}></glass-select>
             </div>
             <div class="actions"><button @click=${() => window.api.settingsView.openPersonalizePage()}>Edit instructions ↗</button>
-                ${this.source !== 'system' && this.keys.toggleMicrophone ? html`<p>Mic · ${this.keys.toggleMicrophone}</p>` : ''}
-                ${this.source !== 'mic' && this.keys.toggleSystemAudio ? html`<p>System · ${this.keys.toggleSystemAudio}</p>` : ''}
+                ${live ? this.renderSearch() : ''}
+                ${(!vision || local) && this.source !== 'system' && this.keys.toggleMicrophone ? html`<p>Mic · ${this.keys.toggleMicrophone}</p>` : ''}
+                ${(!vision || local) && this.source !== 'mic' && this.keys.toggleSystemAudio ? html`<p>System · ${this.keys.toggleSystemAudio}</p>` : ''}
             </div>
             <p>${local ? !available ? 'Choose a local model and install Whisper in Settings → Local.'
                 : live ? 'Whisper transcribes each phrase on this computer. Get permission before listening.'
@@ -457,7 +495,7 @@ export class ListenView extends LitElement {
             ${live && !this.options?.local && this.phase === 'active' && !this.preview ? this.renderFilter() : ''}
             ${this.preview ? this.renderScreen() : live ? html`<div class="answers" aria-live="polite">
                 ${this.working ? html`<p class="badge" role="status">${this.working}</p>` : ''}
-                ${this.responses.length ? this.responses.map(r => html`<article aria-busy=${String(!r.done)}>${r.screen ? html`<span class="badge">With screenshot</span>` : ''}${r.text}</article>`)
+                ${this.responses.length ? this.responses.map(r => html`<article aria-busy=${String(!r.done)}>${r.screen ? html`<span class="badge">With screenshot</span>` : ''}${r.text}${webSources(r.sources)}</article>`)
                     : this.working ? '' : html`<p>${stopped ? 'No answers this session.' : 'Answers will appear here as you speak.'}</p>`}
             </div>` : html`
                 <div class="modes">
@@ -470,9 +508,9 @@ export class ListenView extends LitElement {
                 </div>
             `}
             ${live && !this.preview && this.phase === 'active' && this.options?.realtime.find(m => m.id === this.model)?.vision
-                ? html`<button class="screen" @click=${() => api.screen('capture')}>Attach screen
+                ? html`<div class="screen-actions"><button class="screen" @click=${() => api.screen('capture')}>Attach screen
                     ${this.keys.manualScreenshot ? html`<kbd>${this.keys.manualScreenshot}</kbd>` : ''}
-                </button>` : ''}
+                </button>${this.renderSearch()}</div>` : ''}
             <footer class="inputs">
                 ${!stopped ? this.inputButton('mic', 'mic', this.keys.toggleMicrophone) : ''}
                 ${!stopped ? this.inputButton('system', 'system audio', this.keys.toggleSystemAudio) : ''}

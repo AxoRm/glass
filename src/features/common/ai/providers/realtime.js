@@ -1,6 +1,27 @@
 const { HttpsProxyAgent } = require('https-proxy-agent');
 const { realtimeLevels, resolveEffort } = require('../reasoning');
 const silenceDurationMs = 600;
+const guideTool = {
+    type: 'function',
+    name: 'show_step',
+    description: 'Show one step for the latest screenshot. Locate a visible target whenever possible.',
+    parameters: {
+        type: 'object',
+        properties: {
+            hint: { type: 'string', description: 'One short instruction for the user.' },
+            task: { type: 'string', description: 'Current goal and progress.' },
+            action: { type: 'string', enum: ['highlight', 'type', 'explain'] },
+            box: {
+                type: 'array', items: { type: 'number' },
+                description: 'For highlight or type, [left, top, right, bottom] on the full screenshot using 0 to 1000 per axis. Use [] only for explain.',
+            },
+            text: { type: 'string', description: 'Only the missing text for type. Empty string for highlight and explain.' },
+            font: { type: 'string', enum: ['mono', 'sans'] },
+        },
+        required: ['hint', 'task', 'action', 'box', 'text', 'font'],
+        additionalProperties: false,
+    },
+};
 
 function noiseFilter(value) {
     return ['off', 'near_field', 'far_field'].includes(value) ? value : 'near_field';
@@ -15,9 +36,22 @@ function supportsScreen(model) {
     return /^gpt-realtime(?:-mini|-2(?:\.1)?)?(?:-\d{4}-\d{2}-\d{2})?$/.test(model);
 }
 
-function answerRequest(id, image, eventId, scoped = false) {
+const searchTool = {
+    type: 'function', name: 'search_web',
+    description: 'Get a sourced answer for a complete question about public facts. Omit private details.',
+    parameters: { type: 'object', properties: {
+        query: { type: 'string', description: 'One short, self-contained question in the language of the speaker.' },
+    }, required: ['query'], additionalProperties: false },
+};
+
+function answerRequest(id, image, eventId, scoped = false, searchInstructions = '') {
     const response = { output_modalities: ['text'] };
-    if (image || scoped) {
+    if (searchInstructions) {
+        response.tools = [searchTool];
+        response.tool_choice = 'auto';
+        response.instructions = searchInstructions + '\nWeb search is enabled. For a complete factual question, call search_web once instead of writing an answer. Do not search for chatter, private information, or unfinished speech. Never include secrets or identifying information.';
+    }
+    if (image || scoped || searchInstructions) {
         response.conversation = 'none';
         response.input = [{ type: 'item_reference', id }];
         if (image) response.input.push({ type: 'message', role: 'user', content: [
@@ -158,9 +192,9 @@ function connect(options, Socket = require('ws')) {
                 clearTimeout(timer);
                 resolve({
                     sendRealtimeInput: audio => send({ type: 'input_audio_buffer.append', audio }),
-                    requestAnswer: (id, image, scoped) => {
+                    requestAnswer: (id, image, scoped, search) => {
                         pendingAnswer = require('node:crypto').randomUUID();
-                        send(answerRequest(id, image, pendingAnswer, scoped));
+                        send(answerRequest(id, image, pendingAnswer, scoped, search ? sessionConfig(options).instructions : ''));
                     },
                     requestGuide: ({ turns, image, context, instructions }) => {
                         pendingAnswer = require('node:crypto').randomUUID();
@@ -171,6 +205,7 @@ function connect(options, Socket = require('ws')) {
                         ] });
                         send({ type: 'response.create', event_id: pendingAnswer, response: {
                             conversation: 'none', instructions, input, output_modalities: ['text'],
+                            tools: [guideTool], tool_choice: { type: 'function', name: guideTool.name },
                         } });
                     },
                     setNoiseFilter,
@@ -185,4 +220,4 @@ function connect(options, Socket = require('ws')) {
     });
 }
 
-module.exports = { connect, sessionConfig, noiseFilter, silenceDurationMs, supportsScreen, answerRequest };
+module.exports = { connect, sessionConfig, noiseFilter, silenceDurationMs, supportsScreen, answerRequest, guideTool };

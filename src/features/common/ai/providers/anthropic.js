@@ -171,13 +171,15 @@ function createLLM({ apiKey, model = "claude-3-5-sonnet-20241022", temperature =
       const response = await client.messages.create({
         model: model,
         max_tokens: maxTokens,
-        temperature: temperature,
+        ...(config.webSearch ? {
+          tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }],
+        } : { temperature }),
         system: systemPrompt || undefined,
         messages: anthropicMessages,
-      })
+      }, { signal: config.signal })
 
       return {
-        content: response.content[0].text,
+        content: response.content.filter(part => part.type === 'text').map(part => part.text).join('\n'),
         raw: response,
       }
     },

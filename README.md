@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.5.0">Glass 0.5.0</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.5.0/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.6.0">Glass 0.6.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">All releases</a>
 </p>
 
@@ -36,7 +36,7 @@ These builds are unsigned. Windows or macOS may show a warning. Download from th
 
 </details>
 
-**New in 0.5.0** · [Match cursor](#control-the-overlay) recognizes more buttons, menus and resize handles on Windows. Add [Glass Cursor for Edge or Chrome](#css-cursors-in-edge-and-chrome) for sites that set the pointer in CSS.
+**New in 0.6.0** · [Search the web](#search-the-web) in Ask and Realtime, switch to a [light theme](#control-the-overlay) and adjust how much of your desktop shows through each part of Glass.
 
 ## Live guide
 
@@ -73,6 +73,8 @@ Glass sends a snapshot of the selected display on start and on **Resume screen**
 - **Stop** or **Hide** ends the guide and stops its audio. Showing Glass again leaves the guide off.
 
 With **GPT Realtime**, OpenAI receives the snapshots and selected audio. API charges apply. To work offline, run a vision model in LM Studio or Ollama. You only need Whisper if you enable audio.
+
+**Last step** marks an earlier suggestion while Glass checks a new screen. If you see **Text only**, the model returned advice without locating a target. Describe what you want to do and press **Check now**. Typing suggestions appear inline without a border.
 
 ## Which mode should I use?
 
@@ -160,7 +162,18 @@ Open **Ask** and type or paste a question. Leave **Screen** checked to send a sc
 
 Read the answer above your work. **Copy answer** copies the question and reply together in Ask or just the latest reply in Realtime. Paste into another app with **Ctrl + V** or **⌘ + V**.
 
+While Glass is hidden, **Ctrl + Alt + A** (**⌘ + ⌥ + A** on Mac) sends a screenshot to your selected Ask model. Show Glass with **Ctrl + Alt + H** (**⌘ + ⌥ + H** on Mac) to read the reply.
+
+### Search the web
+
+- **Ask** · Check **Search** next to **Screen**. The two options work independently. For a text question with sources, leave only **Search** checked. Open a link under **Sources** to check the answer. Search requires a compatible OpenAI or Anthropic model.
+- **Realtime** · Turn on **Search** before starting or next to **Attach screen** during a call. A compatible OpenAI Realtime model can send a short text question to GPT-5.4 mini for web search. This extra request can incur charges.
+
+Search starts off. It’s unavailable in Local only, Live guide and Transcript. Avoid including private details in search questions.
+
 ## Control the overlay
+
+Open **Settings → Controls → Theme** to choose **Dark** or **Light**. Under **Transparency**, adjust **Background**, **Text**, **Buttons & fields** and **Icons** separately. Changes apply immediately and survive a restart. **Reset** restores all four sliders to 0% extra transparency and keeps your theme.
 
 | What you want to do | How to do it |
 | --- | --- |
@@ -174,7 +187,7 @@ Read the answer above your work. **Copy answer** copies the question and reply t
 
 If you see an arrow over a draggable chart or a zoom control, try the optional **Glass Cursor** extension for Windows.
 
-1. [Download Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.5.0/Glass-0.5.0-Browser.zip) and unzip it into a folder you can keep.
+1. [Download Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Browser.zip) and unzip it into a folder you can keep.
 2. Open `edge://extensions` or `chrome://extensions`. Turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Turn on **Match cursor** in Glass. On the page you want to use, click **Glass Cursor** in the browser’s Extensions menu. Its badge reads **ON**. Click again or reload the page to turn it off.
 

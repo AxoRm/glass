@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'">
   <title>Glass Live guide</title>
+  <link rel="stylesheet" href="../styles/theme.css">
   <style>
     html,body {margin:0;background:transparent;overflow:hidden;pointer-events:none;user-select:none}
-    #target {position:fixed;box-sizing:border-box;border:2px solid #63f4c2;border-radius:8px;
+    #target {position:fixed;box-sizing:border-box;border:2px solid #63f4c2;border-radius:8px;opacity:var(--icons-strength,100%);
       box-shadow:0 0 0 1px #073f36,0 0 0 5px #46e8b02e,0 2px 14px #0003}
-    #label {position:fixed;background:#152b27;color:#b1ffe2;border:1px solid #75eac1;
+    #label {position:fixed;background:var(--guide-background);color:var(--guide-text);border:1px solid var(--guide-edge);
       font:600 12px/1.35 'Segoe UI',system-ui,sans-serif;padding:4px 10px;border-radius:8px;box-shadow:0 3px 12px #0003}
-    #line {position:fixed;color:rgba(244,246,251,.9);font:15px/1.25 Consolas,'SFMono-Regular','Liberation Mono',monospace;
+    #line {position:fixed;color:rgba(244,246,251,.9);opacity:var(--text-strength,100%);font:15px/1.25 Consolas,'SFMono-Regular','Liberation Mono',monospace;
       white-space:pre;overflow:hidden;text-overflow:ellipsis}
     #line.sans {font-family:'Segoe UI',system-ui,sans-serif}
     #line.dark {color:rgba(16,19,26,.9)}

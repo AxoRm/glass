@@ -1,0 +1,190 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { launch, close, panel } = require('./check-package');
+
+const button = (page, name) => page.getByRole('button', { name, exact:true });
+const slider = (page, name) => page.getByRole('slider', { name, exact:true });
+const levelNames = ['Background', 'Text', 'Buttons & fields', 'Icons'];
+const keys = ['background','text','controls','icons'];
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const save = async (page, name) => {
+    if (!process.argv.includes('--snapshots')) return;
+    await delay(120);
+    await page.screenshot({path:'output/playwright/theme/' + name + '.png', omitBackground:true});
+};
+
+async function colors(header) {
+    return header.locator('main-header').evaluate(view => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        function rgba(selector, property) {
+            const node = view.shadowRoot.querySelector(selector);
+            ctx.clearRect(0,0,1,1);
+            ctx.fillStyle = getComputedStyle(node)[property];
+            ctx.fillRect(0,0,1,1);
+            return [...ctx.getImageData(0,0,1,1).data];
+        }
+        return [rgba('.header','backgroundColor'), rgba('.hide','color'), rgba('.ask-action','backgroundColor'), rgba('.listen-icon svg','color')];
+    });
+}
+
+async function levels(header, amounts) {
+    await header.waitForFunction(({ keys, amounts }) => keys.every((key, i) =>
+        document.documentElement.style.getPropertyValue('--' + key + '-strength') === (100 - amounts[i]) + '%'), { keys, amounts });
+    const rgba = await colors(header);
+    for (const [i, color] of rgba.entries()) {
+        const expected = (i === 0 ? 247 : 255) * (100 - amounts[i]) / 100;
+        assert.ok(Math.abs(color[3] - expected) < 2, JSON.stringify({ i, color, expected }));
+    }
+    return rgba;
+}
+
+async function checkLayout(app, settings) {
+    const win = await app.browserWindow(settings);
+    for (const zoom of [1.25, 2, 1]) {
+        await win.evaluate((w, factor) => w.webContents.setZoomFactor(factor), zoom);
+        await delay(150);
+        const metrics = await settings.locator('.appearance').evaluate(node => {
+            const content = [...node.querySelectorAll('h2, label, button, output, .slider, .themes, .row, .sliders')];
+            const overlaps = [...node.querySelectorAll('.slider')].some(item => {
+                const [label, track, value] = [...item.children].map(c => c.getBoundingClientRect());
+                return label.right > value.left + 1 || (label.bottom > track.top + 1 && (track.left < label.right - 1 || track.right > value.left + 1));
+            });
+            return { width:node.clientWidth, overflow:node.scrollWidth - node.clientWidth,
+                clipped:content.filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.className || c.textContent), overlaps };
+        });
+        assert.ok(!metrics.clipped.length && metrics.overflow < 2 && !metrics.overlaps, JSON.stringify(metrics));
+        for (const name of levelNames) {
+            const input = slider(settings, name);
+            await input.focus();
+            await input.scrollIntoViewIfNeeded();
+            assert.equal(await input.evaluate(el => {
+                const r = el.getBoundingClientRect();
+                return el.getRootNode().elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
+            }), true, name + ' cannot be reached at zoom ' + zoom);
+        }
+        if (process.argv.includes('--snapshots')) {
+            const bytes = await win.evaluate(async w => (await w.webContents.capturePage()).toPNG().toString('base64'));
+            fs.writeFileSync('output/playwright/theme/appearance-' + zoom + '.png', Buffer.from(bytes, 'base64'));
+        }
+    }
+    await win.dispose();
+    await settings.locator('.appearance').evaluate(node => node.scrollIntoView({block:'start'}));
+}
+
+async function check() {
+    const dev = process.argv.includes('--dev');
+    let { app, profile, errors, output } = await launch(dev);
+    try {
+        let header = await app.firstWindow();
+        await button(header, 'Skip for now').click({timeout:18000});
+        const settings = await panel(app, 'settings');
+        await button(settings, 'Controls').click();
+        const reset = button(settings, 'Reset transparency');
+        await reset.waitFor();
+        const zeros = [0,0,0,0];
+        const initial = await levels(header, zeros);
+        assert.ok([21,24,34].every((v,i) => Math.abs(initial[0][i] - v) <= 1));
+        assert.equal(await reset.isDisabled(), true);
+        const radio = name => settings.getByRole('radio', { name, exact:true });
+        assert.equal(await radio('Dark').isChecked(), true);
+        await save(settings, 'dark-controls');
+        await radio('Dark').press('ArrowRight');
+        await header.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+        assert.equal(await radio('Light').isChecked(), true);
+        assert.equal(await radio('Light').evaluate(el => el.matches(':focus-visible')), true);
+        const light = await colors(header);
+        assert.ok([251,252,253].every((v,i) => Math.abs(light[0][i] - v) <= 1));
+        await header.locator('.ask-action').click();
+        const ask = await panel(app, 'ask');
+        await ask.getByLabel('Question', {exact:true}).waitFor();
+        assert.equal(await ask.getByRole('checkbox', {name:'Search'}).isDisabled(), true);
+        await ask.locator('ask-view').evaluate(host => {
+            host.currentQuestion = 'How do I add the prices?';
+            host.currentResponse = '**Add the values**\n\nUse the built-in function:\n\n' + String.fromCharCode(96).repeat(3) + 'python\nreturn sum(prices)\n' + String.fromCharCode(96).repeat(3);
+        });
+        await ask.waitForFunction(() => innerHeight > 160);
+        await header.locator('.listen-button').click();
+        const listen = await panel(app, 'listen');
+        await button(listen, 'Live guide').click();
+        await button(listen, 'Start Live guide').waitFor();
+        const native = await app.browserWindow(settings);
+        if (!await native.evaluate(win => win.isVisible())) await button(header, 'Settings').click();
+        await native.dispose();
+        await save(settings, 'light-controls');
+        await save(header, 'light-header');
+        await save(ask, 'light-ask');
+        await save(listen, 'light-guide');
+        for (const page of [ask, listen, settings]) assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light');
+        await checkLayout(app, settings);
+        const amounts = [0,0,0,0];
+        for (const [i, name] of levelNames.entries()) {
+            const track = slider(settings, name);
+            assert.equal(await track.inputValue(), '0');
+            await track.press('ArrowRight');
+            amounts[i] = 1;
+            await levels(header, amounts);
+            await track.press('End');
+            amounts[i] = 80;
+            await levels(header, amounts);
+            assert.equal(await track.getAttribute('aria-valuetext'), '80%');
+        }
+        const panelState = await settings.locator('settings-view').evaluate(el => el.getReleaseState());
+        assert.ok(panelState.canRelease, JSON.stringify(panelState));
+        assert.equal(await reset.isEnabled(), true);
+        await save(settings, 'max-transparency');
+        await save(header, 'max-header');
+        await reset.click();
+        await levels(header, zeros);
+        assert.equal(await radio('Light').isChecked(), true);
+        const bg = slider(settings, 'Background');
+        const rect = await bg.boundingBox();
+        await settings.mouse.move(rect.x + 7, rect.y + rect.height / 2);
+        await settings.mouse.down();
+        await settings.mouse.move(rect.x + rect.width * .65, rect.y + rect.height / 2, {steps:6});
+        await header.waitForFunction(() => parseInt(document.documentElement.style.getPropertyValue('--background-strength')) < 65);
+        assert.equal((await settings.evaluate(() => window.api.settingsView.getDisplay())).transparency.background, 0);
+        await settings.mouse.up();
+        const drag = Number(await bg.inputValue());
+        assert.ok(drag > 36 && drag < 65, String(drag));
+        await settings.waitForFunction(async n => (await window.api.settingsView.getDisplay()).transparency.background === n, drag);
+        await reset.click();
+        await radio('Dark').click();
+        await header.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+        assert.deepEqual(await levels(header, zeros), initial);
+        await radio('Light').click();
+        await button(settings, 'Models').click();
+        await settings.getByRole('combobox', {name:'Instruction for Ask'}).click();
+        await save(settings, 'light-options');
+        await settings.keyboard.press('Escape');
+        await button(settings, 'Controls').click();
+        await button(settings, 'Edit shortcuts').click();
+        const shortcuts = await panel(app, 'shortcut-settings');
+        await button(shortcuts, 'Close').waitFor();
+        await save(shortcuts,'light-shortcuts');
+        await button(shortcuts, 'Close').click();
+        const restored = [32,12,25,7];
+        for (const [i, name] of levelNames.entries()) await slider(settings,name).fill(String(restored[i]));
+        await levels(header, restored);
+        await save(header,'custom-header');
+        await save(ask,'custom-ask');
+        assert.deepEqual(errors, []);
+        await close(app);
+        ({ app, errors, output } = await launch(dev, profile));
+        header = await app.firstWindow();
+        await header.locator('.ask-action').waitFor({ timeout:15000 });
+        await levels(header, restored);
+        assert.equal(await header.evaluate(() => document.documentElement.dataset.theme), 'light');
+        assert.deepEqual(errors, []);
+        console.log('Passed theme defaults, keyboard, layout, independent opacity, live preview, reset, menus and restart.');
+    } catch (error) {
+        console.error(errors, output.slice(-9).join('').slice(-780));
+        throw error;
+    } finally {
+        await close(app);
+        fs.rmSync(profile,{recursive:true,force:true,maxRetries:5});
+    }
+}
+check().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});

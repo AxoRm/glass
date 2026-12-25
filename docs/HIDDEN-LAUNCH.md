@@ -6,7 +6,9 @@ Open Glass once and either connect a model or select **Skip for now**. After tha
 - **macOS** — Run `open -a Glass --args --background`.
 - **Linux** — Launch the AppImage with `--background`. Tray and global shortcut support depend on your desktop environment.
 
-Press **Ctrl + Alt + H** on Windows or Linux, **⌘ + ⌥ + H** on Mac, or choose **Show Glass** in the tray. Hiding Glass keeps an active audio session running. Use the tray menu to mute either source, stop the session or quit.
+Press **Ctrl + Alt + H** on Windows or Linux, **⌘ + ⌥ + H** on Mac, or choose **Show Glass** in the tray. Hiding Glass keeps Realtime and Transcript running. It stops Live guide and its audio. Use the tray menu to mute either source, stop the session or quit.
+
+With Glass hidden, **Ctrl + Alt + A** (**⌘ + ⌥ + A** on Mac) sends a screenshot to the selected Ask model. Show Glass to read the reply. Check what’s on the screen before pressing the shortcut.
 
 Choose the app name and icon in **Settings → Controls → Icon**. On Windows, **Windows icons → Application** uses the generic window icon. **Apply in Windows and restart** also updates the name and icon in Task Manager while keeping your profile. **Reset** restores the original name and icon; apply and restart to restore them in Task Manager too. The app remains visible in the system’s process monitor.
 

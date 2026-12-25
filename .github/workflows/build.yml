@@ -76,6 +76,15 @@ jobs:
       - name: Check Windows Task Manager appearance
         if: runner.os == 'Windows'
         run: node scripts/check-appearance.js
+      - name: Check theme, transparency and saved display preferences
+        if: runner.os == 'Windows'
+        run: node scripts/check-theme.js
+      - name: Check Ask shortcuts and replies while hidden
+        if: runner.os == 'Windows'
+        run: node scripts/check-background-ask.js
+      - name: Check web search, sources and Live guide highlights
+        if: runner.os == 'Windows'
+        run: node scripts/check-search.js
       - name: Check Live guide in the Windows app
         if: runner.os == 'Windows'
         run: node scripts/check-guide.js

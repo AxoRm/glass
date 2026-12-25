@@ -4,6 +4,22 @@ const { contextBridge, ipcRenderer } = require('electron');
 ipcRenderer.on('window:hidden', () => window.dispatchEvent(new Event('glass-window-hidden')));
 ipcRenderer.on('window:shown', () => window.dispatchEvent(new Event('glass-window-shown')));
 
+if (window.location?.protocol === 'file:') {
+  let latest;
+  const applyDisplay = display => {
+    latest = display;
+    const root = document.documentElement;
+    if (!root) return;
+    root.dataset.theme = display.theme;
+    for (const [layer, amount] of Object.entries(display.transparency)) {
+      root.style.setProperty('--' + layer + '-strength', (100 - amount) + '%');
+    }
+  };
+  ipcRenderer.on('display:changed', (_, display) => applyDisplay(display));
+  ipcRenderer.invoke('display:get').then(display => applyDisplay(latest ?? display));
+  window.addEventListener('DOMContentLoaded', () => { if (latest) applyDisplay(latest); }, { once: true });
+}
+
 const pointerListeners = new Set();
 let pointerState;
 if (process.platform === 'win32') {
@@ -310,6 +326,9 @@ contextBridge.exposeInMainWorld('api', {
     
     // Message Handling
     sendMessage: (text, screen) => ipcRenderer.invoke('ask:sendQuestionFromAsk', text, screen),
+    search: enabled => ipcRenderer.invoke('ask:search', enabled),
+    onModel: fn => ipcRenderer.on('model-state:updated', fn),
+    offModel: fn => ipcRenderer.removeListener('model-state:updated', fn),
     resetContext: () => ipcRenderer.invoke('ask:resetContext'),
 
     // Listeners
@@ -339,6 +358,7 @@ contextBridge.exposeInMainWorld('api', {
     screen: (action, id, questionId) => ipcRenderer.invoke('listen:screen', action, id, questionId),
     toggleInput: channel => ipcRenderer.invoke('listen:mute', channel),
     setNoiseFilter: value => ipcRenderer.invoke('listen:noiseFilter', value),
+    setSearch: enabled => ipcRenderer.invoke('listen:search', enabled),
     close: () => ipcRenderer.invoke('listen:changeSession', 'Done'),
     subscribe: callback => {
       const channels = ['listen:state', 'listen:answer', 'listen:notice', 'listen:screen', 'listen:guide', 'listen:working', 'listen:muted', 'shortcuts-updated'];
@@ -371,6 +391,9 @@ contextBridge.exposeInMainWorld('api', {
 
   // src/ui/settings/SettingsView.js
   settingsView: {
+    getDisplay: () => ipcRenderer.invoke('display:get'),
+    setDisplay: (key, value) => ipcRenderer.invoke('display:set', key, value),
+    previewTransparency: value => ipcRenderer.send('display:preview', value),
     getPointerMatch: () => ipcRenderer.invoke('settings:get-pointer-match'),
     setPointerMatch: enabled => ipcRenderer.invoke('settings:set-pointer-match', enabled),
     onPointerMatch: callback => {

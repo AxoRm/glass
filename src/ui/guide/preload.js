@@ -1,5 +1,24 @@
 const { ipcRenderer } = require('electron');
 
+function applyDisplay({ theme, transparency: { background, text, icons } }) {
+    document.documentElement.dataset.theme = theme;
+    const style = document.documentElement.style;
+    style.setProperty('--background-strength', (100 - background) + '%');
+    style.setProperty('--text-strength', (100 - text) + '%');
+    style.setProperty('--icons-strength', (100 - icons) + '%');
+}
+
+let display;
+ipcRenderer.on('display:changed', (_, value) => {
+    display = value;
+    if (document.documentElement) applyDisplay(value);
+});
+ipcRenderer.invoke('display:get').then(value => {
+    display ??= value;
+    if (document.documentElement) applyDisplay(display);
+});
+window.addEventListener('DOMContentLoaded', () => { if (display) applyDisplay(display); }, { once: true });
+
 ipcRenderer.on('guide:draw', (_, { box, text, font, darkText }) => {
     const [x1, y1, x2, y2] = box;
     const target = document.getElementById('target');

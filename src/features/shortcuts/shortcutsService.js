@@ -166,6 +166,28 @@ class ShortcutsService {
         console.log(`[Shortcuts] Saved keybinds.`);
     }
 
+    async toggleVisibilityShortcut() {
+        const now = performance.now();
+        const repeated = now - this.lastVisibilityKey < 400;
+        this.lastVisibilityKey = now;
+        if (!repeated) await this.toggleAllWindowsVisibility();
+    }
+
+    async askShortcut() {
+        const now = performance.now();
+        const repeated = now - this.lastAskKey < 400;
+        this.lastAskKey = now;
+        if (repeated || this.windowPool?.get('header')?.currentHeaderState !== 'main') return;
+        if (this.allWindowVisibility) return askService.toggleAskButton(true);
+        if (askService.state.isLoading || askService.state.isStreaming || this.backgroundRequest) return;
+        this.backgroundRequest = true;
+        try {
+            return await askService.sendMessage('', [], true, { backgroundAsk: true });
+        } finally {
+            this.backgroundRequest = false;
+        }
+    }
+
     async toggleAllWindowsVisibility(target = !this.allWindowVisibility) {
         this.allWindowVisibility = target;
         internalBridge.emit('window:requestToggleAllWindowsVisibility', { targetVisibility: target });
@@ -309,7 +331,7 @@ class ShortcutsService {
                 registered.add(accelerator);
                 this._registerShortcutSafe(
                     accelerator,
-                    () => this.toggleAllWindowsVisibility(),
+                    () => this.toggleVisibilityShortcut(),
                     `toggleVisibility alias (${accelerator})`
                 );
             }
@@ -322,7 +344,9 @@ class ShortcutsService {
         }
         if (registerOnlyToggleVisibility || !this.allWindowVisibility) {
             registerToggleVisibilityWithAliases();
-            console.log('[Shortcuts] registerOnlyToggleVisibility, only toggleVisibility shortcut is registered.');
+            if (!registerOnlyToggleVisibility && header?.currentHeaderState === 'main' && keybinds.nextStep) {
+                this._registerShortcutSafe(this._normalizeAccelerator(keybinds.nextStep), () => this.askShortcut(), 'nextStep');
+            }
             return;
         }
 
@@ -360,11 +384,8 @@ class ShortcutsService {
 
             let callback;
             switch(action) {
-                case 'toggleVisibility':
-                    callback = () => this.toggleAllWindowsVisibility();
-                    break;
                 case 'nextStep':
-                    callback = () => askService.toggleAskButton(true);
+                    callback = () => this.askShortcut();
                     break;
                 case 'scrollUp':
                     callback = () => this._scrollVisibleWindows('up');

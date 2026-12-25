@@ -1,5 +1,6 @@
 const { BrowserWindow } = require('electron');
 const { createStreamingLLM } = require('../common/ai/factory');
+const { canSearch, searchWeb } = require('../common/ai/webSearch');
 const { textLevels, resolveEffort } = require('../common/ai/reasoning');
 // Lazy require helper to avoid circular dependency issues
 const getWindowManager = () => require('../../window/windowManager');
@@ -61,6 +62,14 @@ class AskService {
         }
     }
 
+    async searchOptions(enabled) {
+        const info = await modelStateService.getCurrentModelInfo('llm');
+        const available = canSearch(info);
+        if (!available || this.searchModel !== info.model) this.searchModel = null;
+        if (typeof enabled === 'boolean') this.searchModel = enabled && available ? info.model : null;
+        return { available, enabled: !!this.searchModel };
+    }
+
     setVoiceDraft(speaker, text) {
         const draft = typeof text === 'string' ? text.trim() : '';
         if (!draft) return;
@@ -118,6 +127,7 @@ class AskService {
     }
 
     async changeModelSource() {
+        this.searchModel = null;
         this.state.voiceDraft = this.state.voiceSpeaker = '';
         this.state.voiceDraftTimestamp = 0;
         await this.closeAskWindow();
@@ -172,6 +182,7 @@ class AskService {
             isStreaming: false,
             currentQuestion: '',
             currentResponse: '',
+            sources: [],
             showTextInput: true,
             contextTurnCount: 0,
         };
@@ -282,9 +293,9 @@ class AskService {
      * @param {string} userPrompt
      * @returns {Promise<{success: boolean, response?: string, error?: string}>}
      */
-    async sendMessage(userPrompt, conversationHistoryRaw = [], includeScreen = true) {
-        if (!getWindowPool()?.get('header')?.isVisible()) return { success: false, error: 'Glass is hidden.' };
-        if (!await getWindowManager().ensureFeatureWindow('ask')) return { success: false, error: 'Could not open Ask. Try again.' };
+    async sendMessage(userPrompt, conversationHistoryRaw = [], includeScreen = true, { backgroundAsk = false } = {}) {
+        if (!backgroundAsk && !getWindowPool()?.get('header')?.isVisible()) return { success: false, error: 'Glass is hidden.' };
+        if (!await getWindowManager().ensureFeatureWindow('ask', { backgroundAsk })) return { success: false, error: 'Could not open Ask. Try again.' };
         const effectivePrompt = this._resolveEffectivePrompt(userPrompt);
         const userRequest = effectivePrompt || 'Analyze the current screen and provide the most relevant help right now.';
 
@@ -298,15 +309,19 @@ class AskService {
 
         try {
             const modelInfo = await modelStateService.getCurrentModelInfo('llm');
-            if (signal.aborted || !getWindowPool()?.get('header')?.isVisible()) return { success: false };
+            const visible = getWindowPool()?.get('header')?.isVisible();
+            if (signal.aborted || (!visible && !backgroundAsk)) return { success: false };
             const needsModel = !modelInfo?.apiKey;
-            internalBridge.emit('window:requestVisibility', { name: 'ask', visible: true });
+            const search = canSearch(modelInfo) && this.searchModel === modelInfo.model;
+            if (visible) internalBridge.emit('window:requestVisibility', { name: 'ask', visible: true });
             this.state = {
                 ...this.state,
                 isVisible: true,
                 isLoading: !needsModel,
                 isStreaming: false,
                 needsModel,
+                searching: search,
+                sources: [],
                 currentQuestion: needsModel ? '' : effectivePrompt || '[Screen context]',
                 currentResponse: needsModel ? 'Choose a model in Settings → Local or connect an API in Providers.' : '',
                 showTextInput: needsModel,
@@ -349,6 +364,21 @@ class AskService {
             const messages = this._buildMessages(systemPrompt, chatContextMessages, userRequest, screenshotBase64);
             
             if (signal.aborted) return { success: false };
+            if (search) {
+                const result = await searchWeb({
+                    ...modelInfo, signal, aiProxyUrl, reasoningEffort, maxTokens: effectiveMaxTokens,
+                }, messages);
+                if (signal.aborted || !this._isActiveRequest(requestId)) return { success: false };
+                this.state = { ...this.state, isLoading: false, searching: false, showTextInput: true,
+                    currentResponse: result.text, sources: result.sources };
+                this._broadcastState();
+                try {
+                    await askRepository.addAiMessage({ sessionId, role: 'assistant', content: result.text, model: modelInfo.model });
+                } catch (error) {
+                    console.error('[AskService] Could not store answer:', error.message);
+                }
+                return { success: true };
+            }
             const streamingLLM = createStreamingLLM(modelInfo.provider, {
                 apiKey: modelInfo.apiKey,
                 model: modelInfo.model,

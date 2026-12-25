@@ -1,6 +1,7 @@
-const { connect, silenceDurationMs, supportsScreen, sessionConfig } = require('../common/ai/providers/realtime');
+const { connect, silenceDurationMs, supportsScreen, sessionConfig, guideTool } = require('../common/ai/providers/realtime');
 const { QuestionQueue } = require('./questionQueue');
 const { guideInstructions } = require('./liveGuide');
+const { searchWeb, realtimeSearchModel } = require('../common/ai/webSearch');
 
 const bytesPerChunk = 4800;
 const chunkDurationMs = 100;
@@ -49,6 +50,11 @@ class RealtimeSession {
         this.questionsOnly = options.questionsOnly ?? !options.instructions;
         if (this.local && this.questionsOnly) this.pauseMs = questionPauseMs;
         this.vision = options.local ? !!options.vision : supportsScreen(options.model);
+        if (!this.local && this.vision && !this.guide) {
+            this.searchConfig = { apiKey: options.apiKey, aiProxyUrl: options.proxy, provider: 'openai',
+                model: realtimeSearchModel, reasoningEffort: 'low', maxTokens: 2048 };
+            this.setSearch(options.search === true);
+        }
         if (this.guide && !this.vision) throw new Error('Choose a model that can read images.');
         if (!this.guide && (this.local || this.vision)) {
             this.questions = new QuestionQueue(async (turn, image) => {
@@ -89,13 +95,37 @@ class RealtimeSession {
         if (!this.local) this.heartbeat = setInterval(() => this.connection.keepAlive(), 20000);
     }
 
-    answerCloud(turn, image) {
-        return new Promise((resolve, reject) => {
-            this.pending = { resolve, reject, timer: setTimeout(() => {
+    setSearch(enabled) {
+        this.search = !!this.searchConfig && enabled === true;
+        if (!this.search) {
+            this.lookup?.abort();
+            if (this.pending) this.pending.search = false;
+        }
+        return this.search;
+    }
+
+    async answerCloud(turn, image) {
+        const answer = await new Promise((resolve, reject) => {
+            this.pending = { resolve, reject, search: this.search, timer: setTimeout(() => {
                 this.fail(new Error('Timed out waiting for the Realtime answer. Start a new session.'));
             }, 120000) };
-            this.connection.requestAnswer(turn.id, image, turn !== this.questions.latest);
+            this.connection.requestAnswer(turn.id, image, turn !== this.questions.latest, this.search);
         });
+        if (!answer?.query || !this.search || this.controller.signal.aborted) return;
+        const lookup = this.lookup = new AbortController();
+        this.working('Searching the web…');
+        try {
+            const result = await searchWeb({ ...this.searchConfig, signal: lookup.signal }, [
+                { role: 'system', content: 'Answer in the language of the question. Use two or three concise sentences with sources.' },
+                { role: 'user', content: answer.query },
+            ]);
+            if (!lookup.signal.aborted) this.update({ ...result, id: turn.id, done: true, ...(image && { screen: true }) });
+        } catch (error) {
+            if (!lookup.signal.aborted) throw error;
+        } finally {
+            this.lookup = null;
+            this.working('');
+        }
     }
 
     async guideStep(request) {
@@ -106,7 +136,7 @@ class RealtimeSession {
                 this.pending = { resolve, reject, timer: setTimeout(() => {
                     this.fail(new Error('Live guide timed out. Start a new session.'));
                 }, 90000) };
-                this.connection.requestGuide({ ...request, instructions: guideInstructions });
+                this.connection.requestGuide({ ...request, instructions: guideInstructions + '\nCall show_step exactly once with the result.' });
             });
         }
         const { answer } = require('../common/ai/providers/device');
@@ -126,11 +156,11 @@ class RealtimeSession {
         return text;
     }
 
-    finishCloud(error) {
+    finishCloud(error, result = this.text) {
         if (!this.pending) return;
         clearTimeout(this.pending.timer);
         if (error) this.pending.reject(error);
-        else this.pending.resolve(this.text);
+        else this.pending.resolve(result);
         this.pending = null;
     }
 
@@ -218,8 +248,15 @@ class RealtimeSession {
         if (event.type === 'response.created') {
             this.responseId = event.response.id;
             this.text = '';
+            this.guideArguments = '';
         }
         if (!this.responseId || (event.response_id || event.response?.id) !== this.responseId) return;
+        if (this.guide && event.type === 'response.function_call_arguments.done' && event.name === guideTool.name) {
+            this.guideArguments = event.arguments;
+        }
+        if (this.guide && event.type === 'response.output_item.done' && event.item?.type === 'function_call' && event.item.name === guideTool.name) {
+            this.guideArguments = event.item.arguments;
+        }
         if (event.type === 'response.output_text.delta') {
             this.text += event.delta;
             if (!this.guide) this.publish(this.text, false);
@@ -231,7 +268,10 @@ class RealtimeSession {
                     this.responseId = null;
                     return this.finishCloud(new Error('Live guide could not finish this step. Resume to try again.'));
                 }
-                this.text ||= event.response.output?.flatMap(item => item.content || []).map(part => part.text || '').join('') || '';
+                const output = event.response.output || [];
+                const call = output.find(item => item.type === 'function_call' && item.name === guideTool.name);
+                this.text = call?.arguments || this.guideArguments || this.text || output.flatMap(item => item.content || []).map(part => part.text || '').join('');
+                this.guideArguments = '';
             }
             if (event.response.status === 'failed') {
                 const error = new Error('OpenAI could not answer. Check your account limits and try again.');
@@ -240,6 +280,18 @@ class RealtimeSession {
                 else this.fail(error);
                 return;
             }
+            if (!this.guide && this.pending?.search) {
+                const call = event.response.output?.find(item => item.type === 'function_call' && item.name === 'search_web');
+                if (call) {
+                    this.responseId = null;
+                    let query;
+                    try { query = JSON.parse(call.arguments).query; } catch {}
+                    if (event.response.status !== 'completed' || typeof query !== 'string' || !query.trim() || query.length > 600) {
+                        return this.finishCloud(new Error('Could not read the search question. Ask again.'));
+                    }
+                    return this.finishCloud(null, { query: query.trim() });
+                }
+            }
             if (!this.guide) this.publish(this.text.trim(), true);
             this.responseId = null;
             this.finishCloud();
@@ -247,6 +299,8 @@ class RealtimeSession {
     }
 
     close() {
+        this.setSearch(false);
+        this.searchConfig = null;
         clearInterval(this.timer);
         clearInterval(this.heartbeat);
         this.questions?.close();

@@ -5,6 +5,47 @@ const fs = require('node:fs');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+async function checkPageChanges(app, header) {
+    const images = await header.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1280;
+        canvas.height = 720;
+        const ctx = canvas.getContext('2d');
+        function frame(heading, body, clock) {
+            ctx.fillStyle = '#f1f3f5';
+            ctx.fillRect(0, 0, 1280, 720);
+            ctx.fillStyle = 'white';
+            ctx.fillRect(180, 100, 920, 520);
+            ctx.fillStyle = '#1c2538';
+            ctx.font = '18px Arial';
+            ctx.fillText('Project settings', 228, 166);
+            ctx.fillText(clock, 1000, 166);
+            ctx.fillText(body, 228, 285);
+            ctx.font = 'bold 28px Arial';
+            ctx.fillText(heading, 228, 240);
+            ctx.fillStyle = '#065d52';
+            ctx.fillRect(890, 510, 160, 60);
+            ctx.fillStyle = 'white';
+            ctx.font = '22px Arial';
+            ctx.fillText('Save', 944, 548);
+            return canvas.toDataURL();
+        }
+        return [
+            frame('Edit the project name', 'Changes apply to this workspace and all its documents.', '10:25'),
+            frame('Edit the project name', 'Changes apply to this workspace and all its documents.', '10:26'),
+            frame('Update your time zone', 'Choose the default time for reminders and new events.', '10:27'),
+        ];
+    });
+    const demo = await app.evaluate(({ nativeImage }, images) => {
+        const { changed } = global.qa.req('./src/features/listen/liveGuide');
+        const [first, time, next] = images.map(url => nativeImage.createFromDataURL(url).resize({ width: 160, height: 90, quality: 'good' }).toBitmap());
+        return { clock: changed(first, time), text: changed(first, next) };
+    }, images);
+    if (process.argv.includes('--snapshots')) fs.writeFileSync('output/screens/guide-example.png', Buffer.from(images[0].split(',')[1], 'base64'));
+    assert.equal(demo.clock, false, 'A timer alone must not trigger a new screenshot request');
+    assert.equal(demo.text, true, 'Missed a change of heading and text on the same page');
+}
+
 async function checkLayout(app, page, save, name) {
     const change = factor => app.evaluate(({ BrowserWindow }, zoom) => {
         const panel = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('view=listen'));
@@ -100,6 +141,7 @@ async function check() {
                 yield JSON.stringify(step);
             };
         });
+        await checkPageChanges(app, header);
         await activate();
         await listen.getByText('Local vision', { exact: true }).first().waitFor();
         await choose('Microphone');
@@ -197,8 +239,13 @@ async function check() {
             return label.right <= innerWidth && label.bottom <= innerHeight && label.top >= 0;
         }), true);
         await save('next');
+        await app.evaluate(() => { global.qa.req('./src/features/common/ai/providers/device').answer = async function* () {
+            yield 'The file is ready.';
+        }; });
         await listen.getByRole('button', { name: /Check now/ }).click();
         await listen.getByText(/4 snapshots/).waitFor();
+        await listen.getByText(/No target located/).waitFor();
+        assert.equal((await getOverlay()).visible, false);
         await button(listen, 'Stop').click();
         await button(listen, 'Done').waitFor();
         assert.equal(await getOverlay(), null);
@@ -208,6 +255,10 @@ async function check() {
         assert.equal((await protection()).length, 3);
         await app.evaluate(() => {
             global.qa.speech = 'whisper-tiny';
+            global.qa.req('./src/features/common/ai/providers/device').answer = async function* (_options, messages) {
+                global.qa.requests.push(JSON.parse(messages[1].content[0].text));
+                yield '{"hint":"Run the function to check the total.","box":[880,5,996,65]}';
+            };
             const { WhisperProvider } = global.qa.req('./src/features/common/ai/providers/whisper');
             WhisperProvider.prototype.createSTT = async ({ callbacks }) => {
                 global.qa.callbacks = callbacks;
@@ -240,10 +291,54 @@ async function check() {
         await button(listen, 'Pause screen').click();
         await listen.getByText('Audio continues while the screen is paused.').waitFor();
         await button(listen, 'Resume screen').click();
-        await button(listen, 'Copy step').waitFor();
+        await listen.getByText('Screen read', { exact: true }).waitFor();
         await header.locator('.hide').click();
         await pause(250);
         assert.equal(await getOverlay(), null);
+        assert.equal(await app.evaluate(() => !!global.qa.req('./src/features/listen/listenService').active), false);
+        await app.evaluate(() => global.qa.req('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
+        await button(listen, 'Done').click();
+        await activate();
+        await start();
+        await button(listen, 'Copy step').waitFor();
+        await header.locator('.ask-action').click();
+        const ask = await panel(app, 'ask');
+        await ask.getByLabel('Question', { exact: true }).waitFor();
+        await app.evaluate(() => {
+            const qa = global.qa;
+            const shortcuts = qa.req('./src/features/shortcuts/shortcutsService');
+            const register = shortcuts._registerShortcutSafe.bind(shortcuts);
+            shortcuts._registerShortcutSafe = (key, fn, label) => {
+                if (key === shortcuts.getDefaultKeybinds().toggleVisibility) qa.hotkey = fn;
+                return register(key, fn, label);
+            };
+            const windows = qa.req('./src/window/windowManager').windowPool;
+            qa.shown = [];
+            for (const [name, win] of windows) win.on('show', () => qa.shown.push(name));
+            qa.req('./src/features/common/ai/providers/device').answer = async function* () {
+                await new Promise(resolve => { qa.finish = resolve; });
+                yield '{"hint":"Late response","box":[10,10,40,40]}';
+            };
+            return shortcuts.registerShortcuts();
+        });
+        await listen.getByRole('button', { name: /Check now/ }).click();
+        await listen.getByText('Reading screen…', { exact: true }).waitFor();
+        const burst = await app.evaluate(async () => {
+            const qa = global.qa;
+            const pool = qa.req('./src/window/windowManager').windowPool;
+            await qa.hotkey();
+            await qa.hotkey();
+            qa.finish();
+            return [...pool].filter(([, win]) => win.isVisible()).map(([name]) => name);
+        });
+        assert.deepEqual(burst, [], 'A repeated hide shortcut reopened Glass');
+        await pause(650);
+        assert.deepEqual(await app.evaluate(() => global.qa.shown), []);
+        assert.equal(await getOverlay(), null);
+        await app.evaluate(() => global.qa.hotkey());
+        await button(listen, 'Done').waitFor();
+        await listen.getByText('Run the function to check the total.', { exact: true }).waitFor();
+        assert.equal(await listen.getByText('Late response').count(), 0);
         assert.equal(await app.evaluate(() => !!global.qa.req('./src/features/listen/listenService').active), false);
         assert.deepEqual(errors, []);
         console.log('Passed Live guide capture protection, inline text, highlight, focus, copy, pause, screen updates, voice, mute, stop and hide.');

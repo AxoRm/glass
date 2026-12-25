@@ -660,6 +660,7 @@ function createLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxTokens = 2
       const payload = {
         model,
         input: responsesInput,
+        ...(config.webSearch ? { tools: [{ type: 'web_search' }], tool_choice: 'required', store: false } : {}),
         ...temperaturePayload,
         ...tokenPayload,
         ...reasoningPayload

@@ -30,29 +30,13 @@ export class PermissionHeader extends LitElement {
             width: 285px;
             /* height is now set dynamically */
             padding: 18px 20px;
-            background: rgba(0, 0, 0, 0.3);
+            background: var(--surface);
             border-radius: 16px;
             overflow: hidden;
             position: relative;
             display: flex;
             flex-direction: column;
             align-items: center;
-        }
-
-        .container::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            border-radius: 16px;
-            padding: 1px;
-            background: linear-gradient(169deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.5) 100%);
-            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-            -webkit-mask-composite: destination-out;
-            mask-composite: exclude;
-            pointer-events: none;
         }
 
         .close-button {
@@ -62,10 +46,10 @@ export class PermissionHeader extends LitElement {
             right: 10px;
             width: 14px;
             height: 14px;
-            background: rgba(255, 255, 255, 0.1);
+            background: var(--tint);
             border: none;
             border-radius: 3px;
-            color: rgba(255, 255, 255, 0.7);
+            color: var(--muted);
             cursor:var(--glass-pointer, default);
             display: flex;
             align-items: center;
@@ -78,8 +62,8 @@ export class PermissionHeader extends LitElement {
         }
 
         .close-button:hover {
-            background: rgba(255, 255, 255, 0.2);
-            color: rgba(255, 255, 255, 0.9);
+            background: var(--hover);
+            color: var(--text);
         }
 
         .close-button:active {
@@ -87,7 +71,7 @@ export class PermissionHeader extends LitElement {
         }
 
         .title {
-            color: white;
+            color: var(--text);
             font-size: 16px;
             font-weight: 500;
             margin: 0;
@@ -110,7 +94,7 @@ export class PermissionHeader extends LitElement {
         }
 
         .subtitle {
-            color: rgba(255, 255, 255, 0.7);
+            color: var(--muted);
             font-size: 11px;
             font-weight: 400;
             text-align: center;
@@ -131,13 +115,13 @@ export class PermissionHeader extends LitElement {
             display: flex;
             align-items: center;
             gap: 6px;
-            color: rgba(255, 255, 255, 0.8);
+            color: var(--secondary);
             font-size: 11px;
             font-weight: 400;
         }
 
         .permission-item.granted {
-            color: rgba(34, 197, 94, 0.9);
+            color: var(--accent-text);
         }
 
         .permission-icon {
@@ -149,17 +133,17 @@ export class PermissionHeader extends LitElement {
         .check-icon {
             width: 12px;
             height: 12px;
-            color: rgba(34, 197, 94, 0.9);
+            color: var(--accent-text);
         }
 
         .action-button {
             --glass-grip:0; -webkit-app-region:no-drag;
             width: 100%;
             height: 34px;
-            background: rgba(255, 255, 255, 0.2);
+            background: var(--raised);
             border: none;
             border-radius: 10px;
-            color: white;
+            color: var(--text);
             font-size: 12px;
             font-weight: 500;
             cursor:var(--glass-pointer, default);
@@ -169,24 +153,8 @@ export class PermissionHeader extends LitElement {
             margin-bottom: 6px;
         }
 
-        .action-button::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            border-radius: 10px;
-            padding: 1px;
-            background: linear-gradient(169deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.5) 100%);
-            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-            -webkit-mask-composite: destination-out;
-            mask-composite: exclude;
-            pointer-events: none;
-        }
-
         .action-button:hover:not(:disabled) {
-            background: rgba(255, 255, 255, 0.3);
+            background: var(--hover);
         }
 
         .action-button:disabled {
@@ -197,10 +165,10 @@ export class PermissionHeader extends LitElement {
             --glass-grip:0; -webkit-app-region:no-drag;
             width: 100%;
             height: 34px;
-            background: rgba(34, 197, 94, 0.8);
+            background: var(--accent-fill);
             border: none;
             border-radius: 10px;
-            color: white;
+            color: var(--on-accent);
             font-size: 12px;
             font-weight: 500;
             cursor:var(--glass-pointer, default);
@@ -210,52 +178,18 @@ export class PermissionHeader extends LitElement {
             margin-top: 4px;
         }
 
-        .continue-button::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            border-radius: 10px;
-            padding: 1px;
-            background: linear-gradient(169deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.5) 100%);
-            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-            -webkit-mask-composite: destination-out;
-            mask-composite: exclude;
-            pointer-events: none;
-        }
-
         .continue-button:hover:not(:disabled) {
-            background: rgba(34, 197, 94, 0.9);
+            background: var(--accent-hover);
         }
 
         .continue-button:disabled {
-            background: rgba(255, 255, 255, 0.2);
+            background: var(--raised);
+            color: var(--muted);
         }
-        
-        /* ────────────────[ GLASS BYPASS ]─────────────── */
-        :host-context(body.has-glass) .container,
-        :host-context(body.has-glass) .action-button,
-        :host-context(body.has-glass) .continue-button,
-        :host-context(body.has-glass) .close-button {
-            background: transparent !important;
-            border: none !important;
-            box-shadow: none !important;
-            filter: none !important;
-            backdrop-filter: none !important;
-        }
-
-        :host-context(body.has-glass) .container::after,
-        :host-context(body.has-glass) .action-button::after,
-        :host-context(body.has-glass) .continue-button::after {
-            display: none !important;
-        }
-
-        :host-context(body.has-glass) .action-button:hover,
-        :host-context(body.has-glass) .continue-button:hover,
-        :host-context(body.has-glass) .close-button:hover {
-            background: transparent !important;
+        svg {color:var(--icon)}
+        .permission-item.granted svg {color:var(--accent);opacity:var(--icons-strength)}
+        :host-context(body.has-glass):host-context([data-theme=dark]) :is(.container,.action-button,.continue-button,.close-button) {
+            background:transparent!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;
         }
     `;
 

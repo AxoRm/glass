@@ -1,5 +1,7 @@
 // src/bridge/featureBridge.js
-const { ipcMain, app, BrowserWindow } = require('electron');
+const { ipcMain, app, BrowserWindow, nativeTheme } = require('electron');
+const Store = require('electron-store');
+const { registerDisplaySettings } = require('../features/settings/displaySettings');
 const settingsService = require('../features/settings/settingsService');
 const authService = require('../features/common/services/authService');
 const whisperService = require('../features/common/services/whisperService');
@@ -20,7 +22,9 @@ const processSettings = require('../features/settings/processSettings');
 module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
   initialize() {
-    require('../window/pointerMatch').registerPointerMatch({ app, ipcMain, BrowserWindow }, require('../window/windowManager'));
+    const windows = require('../window/windowManager');
+    registerDisplaySettings({ ipcMain, nativeTheme }, windows.windowPool, new Store({ name: 'glass-display' }));
+    require('../window/pointerMatch').registerPointerMatch({ app, ipcMain, BrowserWindow }, windows);
     // Settings Service
     ipcMain.handle('settings:getPresets', async () => await settingsService.getPresets());
     ipcMain.handle('settings:get-selected-preset-id', async () => await settingsService.getSelectedPresetId());
@@ -133,6 +137,9 @@ module.exports = {
     ipcMain.handle('ask:sendQuestionFromAsk', async (event, userPrompt, screen) => await askService.sendMessage(userPrompt, listenService.getConversationHistory(), screen));
     ipcMain.handle('ask:sendQuestionFromSummary', async (event, userPrompt) => await askService.sendMessage(userPrompt));
     ipcMain.handle('ask:toggleAskButton', async () => await askService.toggleAskButton());
+    ipcMain.handle('ask:search', (event, enabled) => {
+        if (windows.windowPool.get('ask')?.webContents === event.sender) return askService.searchOptions(enabled);
+    });
     ipcMain.handle('ask:closeAskWindow',  async () => await askService.closeAskWindow());
     ipcMain.handle('ask:resetContext', async () => await askService.resetContext());
     
@@ -152,6 +159,9 @@ module.exports = {
     });
     ipcMain.handle('listen:mute', (_, channel = 'mic') => listenService.toggleInput(channel));
     ipcMain.handle('listen:noiseFilter', (_, value) => listenService.setNoiseFilter(value));
+    ipcMain.handle('listen:search', (event, enabled) => {
+        if (windows.windowPool.get('listen')?.webContents === event.sender) return listenService.active?.realtime?.setSearch(enabled);
+    });
     ipcMain.on('listen:failed', (_, id, message) => listenService.captureFailed(id, message));
     ipcMain.handle('listen:changeSession', async (event, listenButtonText) => {
       console.log('[FeatureBridge] listen:changeSession from mainheader', listenButtonText);

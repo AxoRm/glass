@@ -92,6 +92,10 @@ npm run lint
 
 If you get errors, be sure to fix them before committing.
 
+## Testing the desktop panels
+
+Run `npm run test:panels` on Windows to build the renderer and check theme changes, transparency, background Ask, web search and Live guide. The tests launch Electron with temporary profiles. They simulate model responses and use synthetic screenshots. No API keys are needed. To save screenshots of a single run, use `node scripts/check-search.js --dev --snapshots` after building the renderer.
+
 ## Testing Match cursor on Windows
 
 Use a Windows desktop with Edge and Chrome installed. Run `npm run build:all` after installing the project dependencies. The cursor tests open temporary Glass, editor and browser windows. They use separate profiles and Playwright mouse events. No provider key or signed-in browser profile is needed.

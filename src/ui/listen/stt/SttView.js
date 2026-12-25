@@ -28,15 +28,15 @@ export class SttView extends LitElement {
             width: 8px;
         }
         .transcription-container::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.1);
+            background: var(--tint);
             border-radius: 4px;
         }
         .transcription-container::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.3);
+            background: var(--thumb);
             border-radius: 4px;
         }
         .transcription-container::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.5);
+            background: var(--thumb);
         }
 
         .stt-message {
@@ -52,16 +52,16 @@ export class SttView extends LitElement {
         }
 
         .stt-message.them {
-            background: rgba(255, 255, 255, 0.1);
-            color: rgba(255, 255, 255, 0.9);
+            background: var(--tint);
+            color: var(--text);
             align-self: flex-start;
             border-bottom-left-radius: 4px;
             margin-right: auto;
         }
 
         .stt-message.me {
-            background: rgba(0, 122, 255, 0.8);
-            color: white;
+            background: var(--accent-fill);
+            color: var(--on-accent);
             align-self: flex-end;
             border-bottom-right-radius: 4px;
             margin-left: auto;
@@ -72,7 +72,7 @@ export class SttView extends LitElement {
             align-items: center;
             justify-content: center;
             height: 100px;
-            color: rgba(255, 255, 255, 0.6);
+            color: var(--muted);
             font-size: 12px;
             font-style: italic;
         }

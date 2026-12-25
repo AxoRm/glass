@@ -41,6 +41,24 @@ test('Guide accepts only bounded rectangles, clears control characters and rejec
     assert.throws(() => parseStep('{"hint":"broken'), /readable/);
     assert.equal(parseStep('Go\u202e to\nSettings').hint, 'Go  to Settings');
     assert.equal(parseStep('x'.repeat(500)).hint.length, 360);
+    const target = parseStep('{"action":"highlight","hint":"Open files","box":[0.125,0.5,0.25,0.6],"text":"Files"}');
+    assert.deepEqual(target.box, [125, 500, 250, 600]);
+    assert.equal(target.text, '');
+    assert.equal(parseStep('{"action":"explain","hint":"More detail","box":[0,0,50,50]}').box, null);
+});
+
+test('Guide detects text updates in a fixed layout while ignoring a pointer or a ticking clock', () => {
+    const before = Buffer.alloc(160 * 90 * 4, 250);
+    const after = Buffer.from(before);
+    after.fill(30, 200, 200 + 4 * 8);
+    assert.equal(changed(before, after), false);
+    for (let row = 10; row < 13; row++) {
+        for (let x = 25; x < 82; x += 3) {
+            const i = (row * 160 + x) * 4;
+            after.fill(229, i, i + 3);
+        }
+    }
+    assert.equal(changed(before, after), true);
 });
 
 test('Local screen comparison ignores the moving Glass panels on a left-hand display', () => {
@@ -178,6 +196,57 @@ test('An unreadable result pauses automatic submissions until the user resumes',
     assert.equal(qa.guide.count, 1);
 });
 
+test('Guide keeps a readable answer while the next screenshot is loading and never draws stale coordinates', async t => {
+    const qa = fixture(t);
+    const { guide } = qa;
+    guide.start();
+    await next();
+    const first = qa.states.at(-1).step;
+    let finish;
+    guide.ask = () => new Promise(resolve => { finish = resolve; });
+    guide.check();
+    await next();
+    assert.equal(qa.states.at(-1).state, 'reading');
+    assert.deepEqual(qa.states.at(-1).previous, { hint: first.hint, text: first.text });
+    qa.color = 220;
+    finish(JSON.stringify({ hint: 'Open the totals.', box: [1, 2, 4, 5] }));
+    await next();
+    assert.equal(qa.states.at(-1).state, 'waiting');
+    assert.equal(qa.states.at(-1).step, null);
+    assert.deepEqual(qa.states.at(-1).previous, { hint: 'Open the totals.', text: '' });
+    assert.equal(qa.draws.length, 1);
+    guide.pause();
+    assert.equal(qa.states.at(-1).previous.hint, 'Open the totals.');
+});
+
+test('A spoken follow-up during a slow response queues the new words without starving the first step', async t => {
+    let finish;
+    const qa = fixture(t);
+    const { guide } = qa;
+    const ask = guide.ask;
+    guide.ask = () => new Promise(resolve => { finish = resolve; });
+    guide.start();
+    await next();
+    guide.commit('second', 'And where do I click?');
+    guide.ask = ask;
+    finish(result);
+    await next();
+    assert.equal(qa.states.at(-1).previous.hint, 'Write the formula.');
+    assert.equal(qa.draws.length, 0);
+    qa.time = 5500;
+    await guide.tick();
+    assert.deepEqual(qa.requests[0].turns, ['second']);
+    assert.equal(JSON.parse(qa.requests[0].context).task, 'Sum values');
+    assert.equal(qa.states.at(-1).state, 'ready');
+});
+
+test('Guide can read a fenced step after a preface and still rejects broken JSON', () => {
+    const fence = '\x60'.repeat(3);
+    assert.deepEqual(parseStep('Next step:\n' + fence + 'json\n' + result + '\n' + fence), parseStep(result));
+    assert.equal(parseStep('{"step":"Open the folder."}').hint, 'Open the folder.');
+    assert.throws(() => parseStep('{"hint":"not complete'), /readable/);
+});
+
 test('Realtime sends one isolated screenshot with speech references and keeps raw output out of the conversation', async t => {
     let socket;
     class Socket extends EventEmitter {
@@ -201,6 +270,10 @@ test('Realtime sends one isolated screenshot with speech references and keeps ra
     const frame = socket.frames.at(-1);
     assert.equal(frame.type, 'response.create');
     assert.equal(frame.response.conversation, 'none');
+    assert.deepEqual(frame.response.tool_choice, { type: 'function', name: 'show_step' });
+    assert.equal(frame.response.tools.length, 1);
+    assert.equal(frame.response.tools[0].name, 'show_step');
+    assert.ok(frame.response.tools[0].parameters.required.includes('box'));
     assert.deepEqual(frame.response.input[0], { type: 'item_reference', id: 'a' });
     assert.equal(frame.response.input[1].content[1].image_url, 'data:image/jpeg;base64,abcd');
     socket.message({ type: 'response.created', response: { id: 'r' } });
@@ -212,6 +285,26 @@ test('Realtime sends one isolated screenshot with speech references and keeps ra
     socket.message({ type: 'response.created', response: { id: 'z' } });
     socket.message({ type: 'response.done', response: { id: 'z', status: 'completed', output: [{ content: [{ text: result }] }] } });
     assert.equal(await second, result);
+    const ask = () => session.guideStep({ image: 'c', context: 'highlight', turns: [] });
+    const structured = ask();
+    socket.message({ type: 'response.created', response: { id: 'tool' } });
+    socket.message({ type: 'response.output_text.delta', response_id: 'tool', delta: 'I can show you.' });
+    socket.message({ type: 'response.function_call_arguments.done', response_id: 'tool', name: 'show_step', arguments: result });
+    socket.message({ type: 'response.done', response: { id: 'tool', status: 'completed' } });
+    assert.equal(await structured, result);
+    const final = ask();
+    socket.message({ type: 'response.created', response: { id: 'final' } });
+    socket.message({ type: 'response.done', response: { id: 'final', status: 'completed', output: [
+        { type: 'function_call', name: 'ignore_this', arguments: 'wrong' },
+        { type: 'function_call', name: 'show_step', arguments: result },
+    ] } });
+    assert.deepEqual(parseStep(await final).box, [35, 40, 260, 100]);
+    const wrong = ask();
+    socket.message({ type: 'response.created', response: { id: 'other' } });
+    socket.message({ type: 'response.function_call_arguments.done', response_id: 'final', name: 'show_step', arguments: result });
+    socket.message({ type: 'response.output_item.done', response_id: 'other', item: { type: 'function_call', name: 'unknown', arguments: result } });
+    socket.message({ type: 'response.done', response: { id: 'other', status: 'completed' } });
+    assert.equal(await wrong, '');
     const third = session.guideStep({ image: 'b', context: 'next', turns: [] });
     socket.message({ type: 'error', error: { event_id: socket.frames.at(-1).event_id } });
     await assert.rejects(third, /could not answer/);
