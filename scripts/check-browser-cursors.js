@@ -194,8 +194,8 @@ async function disableCss(page) {
 }
 
 async function loadFixture(page, fixture) {
+    await page.goto('about:blank');
     await page.setContent(fixture.html);
-    await page.evaluate(() => { window.glassSample = null; });
     await page.evaluate(() => document.fonts.ready);
     await page.bringToFront();
     if (cssScript) await enableCss(page);
