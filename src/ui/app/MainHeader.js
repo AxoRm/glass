@@ -28,11 +28,9 @@ export class MainHeader extends LitElement {
         .hide {flex-grow:1.07;}
         .match-cursor {flex:0 0 113px; padding:0 5px; color:var(--field-ink,inherit);background:color-mix(in srgb,var(--custom-field,light-dark(#e9eff1,#2b303d)) var(--controls-strength),transparent); font-size:12px; white-space:nowrap; gap:5px}
         .match-cursor:hover {background:var(--field-hover)}
-        .match-cursor[aria-pressed=false] strong {color:var(--text)}
-        .match-cursor strong {min-width:25px; padding:2px 0; border-radius:9px; font-size:11px; background:var(--badge)}
+        .match-cursor strong {min-width:18px; font-size:11px; font-weight:700}
         .match-cursor[aria-pressed=true] {background:var(--accent-fill);color:var(--on-accent)}
         .match-cursor[aria-pressed=true]:hover {background:var(--accent-hover)}
-        .match-cursor[aria-pressed=true] strong {background:color-mix(in srgb,#184e40 var(--controls-strength),transparent);color:color-mix(in srgb,#effff9 var(--text-strength),transparent)}
         .settings-button.passing {position:relative}
         .settings-button.passing::after {content:"";position:absolute;top:6px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--warning)}
         kbd {font:11px system-ui;opacity:.8;white-space:nowrap;max-width:90px;overflow:hidden;text-overflow:ellipsis}

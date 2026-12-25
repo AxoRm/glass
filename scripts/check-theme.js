@@ -71,6 +71,50 @@ async function checkLayout(app, settings) {
     await settings.locator('.appearance').evaluate(node => node.scrollIntoView({block:'start'}));
 }
 
+async function checkCursorStatus(header, settings) {
+    const match = header.getByRole('button',{name:'Match cursor',exact:true});
+    const snapshot = await settings.evaluate(() => window.api.settingsView.getDisplay());
+    const set = async (key,value) => {
+        assert.ok(await settings.evaluate(([key,value]) => window.api.settingsView.setDisplay(key,value), [key,value]));
+    };
+    try {
+        for (const [theme,fill] of [['light','#ffffff'],['dark','#000000']]) {
+            await set('theme',theme);
+            await set('colors',{...snapshot.colors,[theme]:{field:fill,accent:fill}});
+            for (const amount of [0,70,100]) {
+                await set('transparency',{background:amount,text:amount,controls:amount,icons:amount});
+                await header.waitForFunction(([theme,fill,strength]) => {
+                    const el = document.documentElement;
+                    return el.dataset.theme === theme && el.style.getPropertyValue('--custom-accent') === fill &&
+                        el.style.getPropertyValue('--text-strength') === strength;
+                }, [theme,fill,(100-amount)+'%']);
+                for (const pressed of [true,false]) {
+                    await match.click();
+                    const current = header.getByRole('button',{name:'Match cursor',pressed,exact:true});
+                    await current.waitFor();
+                    const info = await current.evaluate(button => {
+                        const status = button.querySelector('strong');
+                        const text = getComputedStyle(status);
+                        const parent = getComputedStyle(button);
+                        return { label:status.textContent, color:text.color, ink:parent.color, background:text.backgroundColor,
+                            border:text.borderWidth, shadow:text.boxShadow, clipped:button.scrollWidth>button.clientWidth };
+                    });
+                    await save(header,'match-'+theme+'-'+amount+'-'+(pressed?'on':'off'));
+                    assert.equal(info.color,info.ink);
+                    assert.equal(info.label,pressed?'On':'Off');
+                    assert.equal(info.background,'rgba(0, 0, 0, 0)');
+                    assert.equal(info.border,'0px');
+                    assert.equal(info.shadow,'none');
+                    assert.equal(info.clipped,false);
+                }
+            }
+        }
+    } finally {
+        await header.evaluate(() => window.api.settingsView.setPointerMatch(false));
+        for (const key of ['theme','colors','transparency']) await set(key,snapshot[key]);
+    }
+}
+
 async function check() {
     const dev = process.argv.includes('--dev');
     let { app, profile, errors, output } = await launch(dev);
@@ -88,20 +132,24 @@ async function check() {
         const radio = name => settings.getByRole('radio', { name, exact:true });
         assert.equal(await radio('Dark').isChecked(), true);
         await save(settings, 'dark-controls');
+        if (process.platform === 'win32') await checkCursorStatus(header,settings);
         await radio('Dark').press('ArrowRight');
         await header.waitForFunction(() => document.documentElement.dataset.theme === 'light');
         assert.equal(await radio('Light').isChecked(), true);
         assert.equal(await radio('Light').evaluate(el => el.matches(':focus-visible')), true);
         const light = await colors(header);
         assert.ok([251,252,253].every((v,i) => Math.abs(light[0][i] - v) <= 1));
+        await app.evaluate(({ app }) => {
+            const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+            const { state } = req('./src/features/ask/askService');
+            state.currentQuestion = 'How do I add the prices?';
+            state.currentResponse = '**Add the values**\n\nUse the built-in function:\n\n' + String.fromCharCode(96).repeat(3) + 'python\nreturn sum(prices)\n' + String.fromCharCode(96).repeat(3);
+        });
         await header.locator('.ask-action').click();
         const ask = await panel(app, 'ask');
         await ask.getByLabel('Question', {exact:true}).waitFor();
         assert.equal(await ask.getByRole('checkbox', {name:'Search'}).isDisabled(), true);
-        await ask.locator('ask-view').evaluate(host => {
-            host.currentQuestion = 'How do I add the prices?';
-            host.currentResponse = '**Add the values**\n\nUse the built-in function:\n\n' + String.fromCharCode(96).repeat(3) + 'python\nreturn sum(prices)\n' + String.fromCharCode(96).repeat(3);
-        });
+        await ask.getByText('Add the values',{exact:true}).waitFor();
         await ask.waitForFunction(() => innerHeight > 160);
         await header.locator('.listen-button').click();
         const listen = await panel(app, 'listen');

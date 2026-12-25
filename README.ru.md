@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.6.0">Glass 0.6.0</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.0/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.6.1">Glass 0.6.1</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -191,7 +191,7 @@
 
 Если над графиком или кнопкой увеличения вы видите обычную стрелку, попробуйте расширение **Glass Cursor** для Windows.
 
-1. [Скачайте Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.6.0/Glass-0.6.0-Browser.zip) и распакуйте архив в папку, которую не будете удалять.
+1. [Скачайте Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Browser.zip) и распакуйте архив в папку, которую не будете удалять.
 2. Откройте `edge://extensions` или `chrome://extensions`. Включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлом `manifest.json`.
 3. Включите **Match cursor** в Glass. На нужной странице нажмите **Glass Cursor** в меню расширений браузера. На значке появится **ON**. Чтобы отключить расширение на странице, нажмите ещё раз или перезагрузите вкладку.
 

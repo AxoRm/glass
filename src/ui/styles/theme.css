@@ -58,7 +58,6 @@
     --well: color-mix(in srgb, light-dark(#e9eff1, #0f1119) var(--controls-strength), transparent);
     --raised: color-mix(in srgb, var(--custom-field,light-dark(#e1eaed, #373d49)) var(--controls-strength), transparent);
     --hover: color-mix(in srgb, var(--base-hover) var(--controls-strength), transparent);
-    --badge: color-mix(in srgb, light-dark(#d9e3e7, #484f61) var(--controls-strength), transparent);
     --selected: color-mix(in srgb, var(--base-selected) var(--controls-strength), transparent);
     --accent-fill: color-mix(in srgb, var(--custom-accent,var(--accent)) var(--controls-strength), transparent);
     --accent-hover: color-mix(in srgb, var(--custom-accent-hover,light-dark(#064b3e, #c9faea)) var(--controls-strength), transparent);
