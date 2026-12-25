@@ -1,4 +1,4 @@
-const { screen } = require('electron');
+const { panelBounds, setPanelBounds } = require('./panelBounds');
 
 class SmoothMovementManager {
     constructor(windowPool) {
@@ -22,10 +22,7 @@ class SmoothMovementManager {
     _isWindowValid(win) {
         if (!win || win.isDestroyed()) {
             // 해당 창의 타이머가 있으면 정리
-            if (this.animationTimers.has(win)) {
-                clearTimeout(this.animationTimers.get(win));
-                this.animationTimers.delete(win);
-            }
+            this.cancelAnimation(win);
             return false;
         }
         return true;
@@ -48,7 +45,7 @@ class SmoothMovementManager {
         }
 
         const { sizeOverride, onComplete, duration: animDuration } = options;
-        const start = win.getBounds();
+        const start = panelBounds(win);
         const startTime = Date.now();
         const duration = animDuration || this.animationDuration;
         const { width, height } = sizeOverride || start;
@@ -104,10 +101,14 @@ class SmoothMovementManager {
         step();
     }
     
+    cancelAnimation(win) {
+        clearTimeout(this.animationTimers.get(win));
+        this.animationTimers.delete(win);
+        this.isAnimating = this.animationTimers.size > 0;
+    }
+
     animateWindowBounds(win, targetBounds, options = {}) {
-        if (this.animationTimers.has(win)) {
-            clearTimeout(this.animationTimers.get(win));
-        }
+        this.cancelAnimation(win);
 
         if (!this._isWindowValid(win)) {
             if (options.onComplete) options.onComplete();
@@ -116,7 +117,7 @@ class SmoothMovementManager {
 
         this.isAnimating = true;
 
-        const startBounds = win.getBounds();
+        const startBounds = panelBounds(win);
         const startTime = Date.now();
         const duration = options.duration || this.animationDuration;
     
@@ -135,13 +136,12 @@ class SmoothMovementManager {
                 width: Math.round(startBounds.width + ((targetBounds.width ?? startBounds.width) - startBounds.width) * eased),
                 height: Math.round(startBounds.height + ((targetBounds.height ?? startBounds.height) - startBounds.height) * eased),
             };
-            win.setBounds(newBounds);
-    
             if (progress < 1) {
+                win.setBounds(newBounds);
                 const timerId = setTimeout(step, 8);
                 this.animationTimers.set(win, timerId);
             } else {
-                win.setBounds(targetBounds);
+                setPanelBounds(win, targetBounds);
                 this.animationTimers.delete(win);
                 
                 if (this.animationTimers.size === 0) {
@@ -159,7 +159,7 @@ class SmoothMovementManager {
             if (options.onComplete) options.onComplete();
             return;
         }
-        const currentBounds = win.getBounds();
+        const currentBounds = panelBounds(win);
         const targetBounds = { ...currentBounds, ...targetPosition };
         this.animateWindowBounds(win, targetBounds, options);
     }
@@ -173,6 +173,7 @@ class SmoothMovementManager {
                 if (animated) {
                     this.animateWindowBounds(win, targetBounds);
                 } else {
+                    this.cancelAnimation(win);
                     win.setBounds(targetBounds);
                 }
             }

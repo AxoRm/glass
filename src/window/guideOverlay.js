@@ -1,6 +1,7 @@
 const { BrowserWindow, screen } = require('electron');
 const path = require('node:path');
 const contentProtection = require('./contentProtection');
+const { keepOnTop, markScreenOverlay } = require('./overlayLevel');
 
 class GuideOverlay {
     constructor() {
@@ -24,6 +25,10 @@ class GuideOverlay {
                 },
             });
             contentProtection.register(win);
+            if (process.platform === 'win32') {
+                markScreenOverlay(win);
+                keepOnTop(win);
+            }
             win.setIgnoreMouseEvents(true);
             win.setAlwaysOnTop(true, 'floating');
             win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });

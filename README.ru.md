@@ -5,23 +5,23 @@
 <h1 align="center"><img src="docs/preview.svg" width="100%" alt="Glass"></h1>
 
 <p align="center">
-  <strong>Задавайте вопросы по экрану и получайте ответы во время разговора.</strong><br>
-  <a href="#live-guide">Live guide</a> показывает, куда нажать и что ввести.
+  <strong>Вы видите подсказку прямо в строке кода.</strong><br>
+  Зрители видят редактор без окон Glass, если включена <a href="#запись-экрана-и-приватность">защита</a> и программа захвата её поддерживает.
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.5">Glass 0.4.5</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.6">Glass 0.4.6</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -35,6 +35,8 @@
 Сборки без издательской подписи. Windows и macOS могут показать предупреждение. Скачивайте файлы из этого репозитория и сверяйте их контрольные суммы SHA-256 по ссылке выше.
 
 </details>
+
+**Новое в 0.4.6** · [Match cursor и Pass clicks](#управление-панелью) · В Windows Glass остаётся поверх обычных окон при переключении приложений. Повторный запуск Portable больше не удаляет файлы работающей копии.
 
 ## Live guide
 
@@ -158,6 +160,16 @@
 
 Ответ появится поверх рабочего окна. Кнопка **Copy answer** в Ask копирует вопрос вместе с ответом, в Realtime — только последний ответ. Вставьте текст в другое приложение через **Ctrl + V** или **⌘ + V**.
 
+## Управление панелью
+
+| Что хотите сделать | Как это работает |
+| --- | --- |
+| Выделить ответ в Glass и сохранить курсор редактора | В Windows включите **Match cursor** на панели и оставьте **Pass clicks** выключенным. Можно прокручивать и копировать ответ, нажимать кнопки Glass. |
+| Нажать на кнопку или прокрутить страницу под ответом | Нажмите **Ctrl + Alt + C** (на Mac **⌘ + ⌥ + C**) или включите **Settings → Controls → Pass clicks through Ask and Listen**. Пока клики проходят сквозь Ask и Listen, рядом с настройками горит жёлтая точка. Нажмите сочетание ещё раз, чтобы вернуться к ответу. |
+| Передвинуть панель или настройки | Тяните панель за точки слева, а настройки за заголовок **Settings**. Оба окна остаются доступны при включённом **Pass clicks**. |
+
+**Match cursor** подбирает курсор по элементу под окном Glass. Над кодом появляется текстовый курсор, над разделителем панелей — стрелки для изменения размера. На нестандартных элементах форма может отличаться. Если распознать элемент не удалось, Glass покажет обычную стрелку.
+
 ## Свои инструкции
 
 Нажмите **Edit instructions** в **Settings → Models** или в **Listen**, выбрав Realtime или Transcript. Библиотека откроется в браузере. Оставьте Glass запущенным, пока редактируете инструкции. В Live guide опишите задачу в поле **Goal**.
@@ -200,6 +212,8 @@
 | Клавиша | Действие |
 | --- | --- |
 | <kbd>H</kbd> | Скрыть или вернуть окна Glass |
+| <kbd>C</kbd> | Включить или выключить пропуск кликов через Ask и Listen |
+| <kbd>J</kbd> / <kbd>K</kbd> | Прокрутить ответ Ask вниз или вверх |
 | <kbd>V</kbd> | Выключить или включить микрофон в Glass |
 | <kbd>N</kbd> | Выключить или включить звук компьютера в Glass |
 | <kbd>X</kbd> | Открыть предпросмотр снимка в Realtime или сразу отправить снимок в Live guide |
@@ -247,7 +261,7 @@ npm run build:web
 npm start
 ```
 
-Для проверки запустите `npm test` и `npm run lint`. На соответствующей ОС соберите приложение командой `npm run build:win`, `npm run build:mac` или `npm run build:linux`. Готовые файлы появятся в `dist`. Команда `node scripts/check-package.js` проверяет упакованное приложение во временном профиле.
+Для проверки запустите `npm test` и `npm run lint`. На соответствующей ОС соберите приложение командой `npm run build:win`, `npm run build:mac` или `npm run build:linux`. Готовые файлы появятся в `dist`. Команда `node scripts/check-package.js` проверяет упакованное приложение во временном профиле. В Windows команда `node scripts/check-pointer.js` проверяет смену курсора над отдельным тестовым редактором.
 
 [GitHub Actions](.github/workflows/build.yml) собирает версии для трёх платформ и формирует `SHA256SUMS.txt`.
 

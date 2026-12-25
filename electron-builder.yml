@@ -29,6 +29,9 @@ asarUnpack:
     - node_modules/@img/**/*
 
 win:
+    extraResources:
+        - from: public/build/GlassPointer.exe
+          to: GlassPointer.exe
     icon: src/ui/assets/logo.ico
     target:
         - target: nsis
@@ -48,6 +51,7 @@ nsis:
     shortcutName: Glass
 
 portable:
+    unpackDirName: true
     artifactName: Glass-${version}-Windows-${arch}-Portable.exe
 
 mac:

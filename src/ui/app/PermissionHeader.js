@@ -20,13 +20,13 @@ export class PermissionHeader extends LitElement {
 
         * {
             font-family: 'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            cursor: default;
+            cursor:var(--glass-pointer, default);
             user-select: none;
             box-sizing: border-box;
         }
 
         .container {
-            -webkit-app-region: drag;
+            --glass-grip:1; -webkit-app-region:var(--glass-drag-region, drag);
             width: 285px;
             /* height is now set dynamically */
             padding: 18px 20px;
@@ -56,7 +56,7 @@ export class PermissionHeader extends LitElement {
         }
 
         .close-button {
-            -webkit-app-region: no-drag;
+            --glass-grip:0; -webkit-app-region:no-drag;
             position: absolute;
             top: 10px;
             right: 10px;
@@ -66,7 +66,7 @@ export class PermissionHeader extends LitElement {
             border: none;
             border-radius: 3px;
             color: rgba(255, 255, 255, 0.7);
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -153,7 +153,7 @@ export class PermissionHeader extends LitElement {
         }
 
         .action-button {
-            -webkit-app-region: no-drag;
+            --glass-grip:0; -webkit-app-region:no-drag;
             width: 100%;
             height: 34px;
             background: rgba(255, 255, 255, 0.2);
@@ -162,7 +162,7 @@ export class PermissionHeader extends LitElement {
             color: white;
             font-size: 12px;
             font-weight: 500;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             transition: background 0.15s ease;
             position: relative;
             overflow: hidden;
@@ -191,11 +191,10 @@ export class PermissionHeader extends LitElement {
 
         .action-button:disabled {
             opacity: 0.5;
-            cursor: not-allowed;
         }
 
         .continue-button {
-            -webkit-app-region: no-drag;
+            --glass-grip:0; -webkit-app-region:no-drag;
             width: 100%;
             height: 34px;
             background: rgba(34, 197, 94, 0.8);
@@ -204,7 +203,7 @@ export class PermissionHeader extends LitElement {
             color: white;
             font-size: 12px;
             font-weight: 500;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             transition: background 0.15s ease;
             position: relative;
             overflow: hidden;
@@ -233,7 +232,6 @@ export class PermissionHeader extends LitElement {
 
         .continue-button:disabled {
             background: rgba(255, 255, 255, 0.2);
-            cursor: not-allowed;
         }
         
         /* ────────────────[ GLASS BYPASS ]─────────────── */
@@ -258,12 +256,6 @@ export class PermissionHeader extends LitElement {
         :host-context(body.has-glass) .continue-button:hover,
         :host-context(body.has-glass) .close-button:hover {
             background: transparent !important;
-        }
-
-        :host-context(body.has-glass),
-        :host-context(body.has-glass) * {
-            cursor: none !important;
-            caret-color: transparent !important;
         }
     `;
 

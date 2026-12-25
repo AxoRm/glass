@@ -1,7 +1,7 @@
 {
     "name": "pickle-glass",
     "productName": "Glass",
-    "version": "0.4.5",
+    "version": "0.4.6",
     "description": "Desktop assistant for screen questions, voice notes and reusable instructions",
     "homepage": "https://github.com/AxoRm/glass",
     "main": "src/index.js",
@@ -75,6 +75,7 @@
         "prettier": "^3.6.2"
     },
     "optionalDependencies": {
-        "electron-liquid-glass": "^1.0.1"
+        "electron-liquid-glass": "^1.0.1",
+        "koffi": "3.5.1"
     }
 }

@@ -21,7 +21,7 @@ export class ListenView extends LitElement {
     };
     static styles = css`
         :host {display:block; color:#f6f7fa; font:14px/1.45 'Segoe UI',system-ui,sans-serif; color-scheme:dark}
-        * {box-sizing:border-box}
+        * {box-sizing:border-box;cursor:var(--glass-pointer, default)}
         section {height:100vh; display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:18px;
             background:rgba(21,24,34,.97); border:1px solid #444854; overflow:auto; scrollbar-width:thin}
         section {container-type:inline-size}
@@ -30,11 +30,11 @@ export class ListenView extends LitElement {
         header,footer,.row {display:flex; align-items:center; justify-content:space-between; gap:10px;}
         header {font-size:17px;font-weight:600;flex-wrap:wrap}
         button {font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; background:#2c303e;
-            color:inherit; border:1px solid #484e60; cursor:pointer;}
+            color:inherit; border:1px solid #484e60; cursor:var(--glass-pointer, default);}
         button:hover {background:#3a4150}
         button[aria-pressed=true],.start {background:#abf2da;color:#152921;border-color:#abf2da;font-weight:600}
         button:focus-visible {outline:2px solid #a2dcff;outline-offset:2px}
-        button:disabled {opacity:.55;cursor:default}
+        button:disabled {opacity:.55;cursor:var(--glass-pointer, default)}
         .modes {display:grid;grid-template-columns:1fr 1fr;gap:6px}
         .modes.choose {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
         .choose button {padding:7px 3px;white-space:normal;overflow-wrap:anywhere}

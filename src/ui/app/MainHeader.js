@@ -4,6 +4,8 @@ export class MainHeader extends LitElement {
     static properties = {
         isTogglingSession: { type: Boolean, state: true },
         shortcuts: { type: Object, state: true },
+        clickThrough: { state: true },
+        pointerMatch: { state: true },
         settingsOpen: { type: Boolean, state: true },
         listenSessionStatus: { type: String, state: true },
     };
@@ -11,23 +13,31 @@ export class MainHeader extends LitElement {
     static styles = css`
         :host { display:flex; color:#f4f6fc; font: 13px/1.45 'Segoe UI',system-ui,sans-serif; }
         .header { box-sizing:border-box; width:460px; height:47px; display:flex; align-items:center;
-            padding:5px 7px; gap:4px; background:rgba(21,24,34,.97); border:1px solid #444854; border-radius:24px; }
-        button { display:flex; align-items:center; justify-content:center; gap:9px; height:35px; min-width:35px;
-            padding:0 12px; color:inherit; border:0; border-radius:18px; font:inherit; font-weight:550; background:none; cursor:pointer; }
+            padding:5px 7px; gap:4px; --glass-grip:1; -webkit-app-region:var(--glass-drag-region, drag); user-select:none; background:rgba(21,24,34,.97); border:1px solid #444854; border-radius:24px; }
+        button { display:flex; align-items:center; justify-content:center; gap:6px; height:35px; min-width:35px;
+            padding:0 7px; color:inherit; border:0; border-radius:18px; font:inherit; font-weight:550; background:none; cursor:var(--glass-pointer, default); --glass-grip:0; -webkit-app-region:no-drag; }
         button:hover, button[aria-expanded=true] {background:#383d4b}
         button:focus-visible {outline:2px solid #82ebcb;outline-offset:0}
-        .listen-button {background:#373d49;min-width:87px}
+        .listen-button {background:#373d49;min-width:72px}
         .listen-button.active {background:#8c3047}
         .ask-action {background:#abf2da;color:#152921}
         .ask-action:hover {background:#cafbeb}
-        .ask-action,.hide {flex:1}
+        .ask-action,.hide {flex:1; padding:0 3px}
+        .hide {flex-grow:1.07}
+        .match-cursor {flex:0 0 113px; padding:0 5px; background:#2b303d; font-size:12px; white-space:nowrap; gap:5px}
+        .match-cursor strong {min-width:25px; padding:2px 0; border-radius:9px; font-size:11px; background:#484f61}
+        .match-cursor[aria-pressed=true] {background:#abf2da;color:#152921}
+        .match-cursor[aria-pressed=true]:hover {background:#cafbeb}
+        .match-cursor[aria-pressed=true] strong {background:#184e40;color:#effff9}
+        .settings-button.passing {position:relative}
+        .settings-button.passing::after {content:"";position:absolute;top:6px;right:5px;width:6px;height:6px;border-radius:50%;background:#ffcb83}
         kbd {font:11px system-ui;opacity:.8;white-space:nowrap;max-width:90px;overflow:hidden;text-overflow:ellipsis}
         .settings-button {padding:0}
         .settings-icon {display:flex}
         .loading-dots {display:flex;gap:3px}
         .loading-dots span {width:5px;height:5px;border-radius:50%;background:white}
         .grip {width:14px;height:19px;background:radial-gradient(circle,#9da6b6 1.1px,transparent 1.4px) center/5px 5px;
-            margin:0 2px 0 6px;cursor:grab}
+            margin:0 2px 0 6px;flex-shrink:0}
     `;
 
     constructor() {
@@ -39,10 +49,6 @@ export class MainHeader extends LitElement {
         this.isTogglingSession = false;
         this.listenSessionStatus = 'beforeSession';
         this.animationEndTimer = null;
-        this.handleMouseMove = this.handleMouseMove.bind(this);
-        this.handleMouseUp = this.handleMouseUp.bind(this);
-        this.dragState = null;
-        this.wasJustDragged = false;
     }
 
     _getListenButtonText(status) {
@@ -52,55 +58,6 @@ export class MainHeader extends LitElement {
             case 'inSession'   : return 'Stop';
             case 'afterSession': return 'Done';
             default            : return 'Listen';
-        }
-    }
-
-    async handleMouseDown(e) {
-        e.preventDefault();
-
-        const initialPosition = await window.api.mainHeader.getHeaderPosition();
-
-        this.dragState = {
-            initialMouseX: e.screenX,
-            initialMouseY: e.screenY,
-            initialWindowX: initialPosition.x,
-            initialWindowY: initialPosition.y,
-            moved: false,
-        };
-
-        window.addEventListener('mousemove', this.handleMouseMove, { capture: true });
-        window.addEventListener('mouseup', this.handleMouseUp, { once: true, capture: true });
-    }
-
-    handleMouseMove(e) {
-        if (!this.dragState) return;
-
-        const deltaX = Math.abs(e.screenX - this.dragState.initialMouseX);
-        const deltaY = Math.abs(e.screenY - this.dragState.initialMouseY);
-        
-        if (deltaX > 3 || deltaY > 3) {
-            this.dragState.moved = true;
-        }
-
-        const newWindowX = this.dragState.initialWindowX + (e.screenX - this.dragState.initialMouseX);
-        const newWindowY = this.dragState.initialWindowY + (e.screenY - this.dragState.initialMouseY);
-
-        window.api.mainHeader.moveHeaderTo(newWindowX, newWindowY);
-    }
-
-    handleMouseUp(e) {
-        if (!this.dragState) return;
-
-        const wasDragged = this.dragState.moved;
-
-        window.removeEventListener('mousemove', this.handleMouseMove, { capture: true });
-        this.dragState = null;
-
-        if (wasDragged) {
-            this.wasJustDragged = true;
-            setTimeout(() => {
-                this.wasJustDragged = false;
-            }, 0);
         }
     }
 
@@ -123,6 +80,8 @@ export class MainHeader extends LitElement {
                 }
                 this.isTogglingSession = false;
             };
+            this.stopClickThrough = window.api.clickThrough.subscribe(state => { this.clickThrough = state; });
+            this.stopPointerMatch = window.api.settingsView.onPointerMatch(state => { this.pointerMatch = state; });
             window.api.mainHeader.onSettingsVisibility(this.onSettingsVisibility);
             window.api.mainHeader.onListenChangeSessionResult(this._sessionStateTextListener);
 
@@ -137,6 +96,8 @@ export class MainHeader extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this.stopClickThrough?.();
+        this.stopPointerMatch?.();
         
         if (this.animationEndTimer) {
             clearTimeout(this.animationEndTimer);
@@ -155,7 +116,6 @@ export class MainHeader extends LitElement {
     }
 
     showSettingsWindow(element) {
-        if (this.wasJustDragged) return;
         if (window.api) {
             console.log(`[MainHeader] showSettingsWindow called at ${Date.now()}`);
                 window.api.mainHeader.showSettingsWindow();
@@ -164,7 +124,6 @@ export class MainHeader extends LitElement {
     }
 
     hideSettingsWindow() {
-        if (this.wasJustDragged) return;
         if (window.api) {
             console.log(`[MainHeader] hideSettingsWindow called at ${Date.now()}`);
             window.api.mainHeader.hideSettingsWindow();
@@ -172,7 +131,6 @@ export class MainHeader extends LitElement {
     }
 
     async _handleListenClick() {
-        if (this.wasJustDragged) return;
         if (this.isTogglingSession) {
             return;
         }
@@ -191,7 +149,6 @@ export class MainHeader extends LitElement {
     }
 
     async _handleAskClick() {
-        if (this.wasJustDragged) return;
 
         try {
             if (window.api) {
@@ -203,7 +160,6 @@ export class MainHeader extends LitElement {
     }
 
     async _handleToggleAllWindowsVisibility() {
-        if (this.wasJustDragged) return;
 
         try {
             if (window.api) {
@@ -223,10 +179,12 @@ export class MainHeader extends LitElement {
             done: listenButtonText === 'Done',
         };
         const showStopIcon = listenButtonText === 'Stop' || listenButtonText === 'Done';
+        const matched = !!this.pointerMatch?.enabled;
+        const passing = !!this.clickThrough?.enabled;
 
         return html`
             <div class="header">
-                <span class="grip" role="img" aria-label="Drag to move" @mousedown=${this.handleMouseDown}></span>
+                <span class="grip" role="img" aria-label="Drag to move"></span>
                 <button 
                     class="listen-button ${Object.keys(buttonClasses).filter(k => buttonClasses[k]).join(' ')}"
                     @click=${this._handleListenClick}
@@ -266,7 +224,14 @@ export class MainHeader extends LitElement {
                 <button class="hide" @click=${this._handleToggleAllWindowsVisibility}>
                     Hide <kbd>${this.shortcuts.toggleVisibility}</kbd>
                 </button>
-                <button class="settings-button" aria-label="Settings"
+                ${this.pointerMatch?.available ? html`
+                    <button class="match-cursor" aria-label="Match cursor" aria-pressed=${String(matched)}
+                        aria-description="Use the cursor of the app below Glass."
+                        @click=${() => window.api.settingsView.setPointerMatch(!matched)}>
+                        Match cursor <strong>${matched ? 'On' : 'Off'}</strong>
+                    </button>` : ''}
+                <button class="settings-button ${passing ? 'passing' : ''}" aria-label="Settings"
+                    aria-description=${passing ? 'Pass clicks is on. Turn it off in Controls to use Ask and Listen.' : ''}
                     aria-expanded=${String(this.settingsOpen)} @click=${this.showSettingsWindow}>
                     <div class="settings-icon">
                         <svg width="16" height="17" viewBox="0 0 16 17" fill="none" xmlns="http://www.w3.org/2000/svg">

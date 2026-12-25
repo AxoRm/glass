@@ -13,26 +13,26 @@ const performanceModes = [
 
 export class SettingsView extends LitElement {
     static properties = {
-        tab: {}, data: {}, busy: {}, notice: {}, error: {}, progress: {}, removing: {}, voice: {},
+        clickThrough: {state:true}, pointerMatch: {state:true}, tab: {}, data: {}, busy: {}, notice: {}, error: {}, progress: {}, removing: {}, voice: {},
         systemIcons: {}, systemIconsLoading: {}, systemIconsError: {}, whisper: { state:true },
     };
 
     static styles = css`
         :host {display:block; font:13px/1.45 'Segoe UI',system-ui,sans-serif; color:#f4f6fc; color-scheme:dark}
-        * {box-sizing:border-box}
+        * {box-sizing:border-box;cursor:var(--glass-pointer, default)}
         section {height:100vh; display:flex; flex-direction:column; padding:16px; gap:14px;
             background:#151822; border:1px solid #444854; border-radius:17px}
         header,nav,footer,.row {display:flex; align-items:center; justify-content:space-between; gap:8px}
-        header {font-size:18px;font-weight:600; padding-left:3px}
+        header {font-size:18px;font-weight:600; padding-left:3px; --glass-grip:1; -webkit-app-region:var(--glass-drag-region, drag); user-select:none}
         button,input {font:inherit; border:1px solid #404657; background:#282d3b; color:inherit;
             padding:7px 10px; min-height:34px; min-width:0; border-radius:9px}
-        button {cursor:pointer; font-weight:550; flex-shrink:0}
+        button {cursor:var(--glass-pointer, default); font-weight:550; flex-shrink:0}
         input::placeholder {color:#b4bdce}
         .row glass-select,.row input:not([type=checkbox]) {flex:1; width:0}
         button:hover {background:#3a4050}
-        button.close {padding:0 10px; font-size:19px; line-height:1; border:none; background:#292d39}
+        button.close {--glass-grip:0; -webkit-app-region:no-drag; padding:0 10px; font-size:19px; line-height:1; border:none; background:#292d39}
         :focus-visible {outline:2px solid #abf2da; outline-offset:1px}
-        :disabled {opacity:.55;cursor:default}
+        :disabled {opacity:.55;cursor:var(--glass-pointer, default)}
         input,.full {width:100%}
         nav {padding:4px; background:#0f1119; border-radius:12px;gap:3px;flex-wrap:wrap}
         nav button {flex:1 1 max-content; border:none; color:#bdc4d2; background:none; padding-inline:5px}
@@ -66,12 +66,16 @@ export class SettingsView extends LitElement {
         [role=status] {color:#abf2da}
         aside {max-height:58px; overflow:auto; overflow-wrap:anywhere; padding:0 3px}
         details {border-bottom:1px solid #343946; padding:9px 0}
-        summary {cursor:pointer; padding:6px 0; font-weight:600}
+        summary {cursor:var(--glass-pointer, default); padding:6px 0; font-weight:600}
         summary span {font-weight:400; float:right; color:#abf2da}
         details .row {margin:8px 0}
         .check {display:flex; align-items:center; gap:10px}
         [type=checkbox] {width:17px; min-height:17px; margin:0; accent-color:#abf2da}
         kbd {font:12px system-ui; color:#c1cada}
+        .keys .check {margin:0; font-weight:400; gap:8px; flex-wrap:wrap}
+        .keys .check kbd {margin-left:auto}
+        .keys .pointer-option {display:grid; grid-template-columns:17px minmax(0,1fr); gap:3px 8px; align-items:center; margin:0 0 4px; font-weight:400}
+        .pointer-option .muted {grid-column:2}
         .keys {margin-bottom:20px;display:grid;gap:8px}
         .tray,.performance {border-top:1px solid #343946; padding-top:16px; margin-top:18px}
         .performance .row {flex-wrap:wrap; margin-bottom:10px}
@@ -79,11 +83,11 @@ export class SettingsView extends LitElement {
         .count {font-size:12px; color:#c1cada; font-variant-numeric:tabular-nums}
         .modes {display:grid; gap:5px}
         .modes label {grid-template-columns:16px minmax(0,1fr); gap:1px 10px; align-items:start;
-            border:1px solid transparent; border-radius:10px; padding:8px 10px; cursor:pointer; margin:0}
+            border:1px solid transparent; border-radius:10px; padding:8px 10px; cursor:var(--glass-pointer, default); margin:0}
         .modes label:hover {background:#232735}
         .modes label:has(:checked) {background:#203933; border-color:#518d7c; color:#b6f5df}
         .modes input {grid-row:1/3; margin:calc(.725em - 8px) 0 0; width:16px; height:16px; accent-color:#abf2da;
-            padding:0; cursor:pointer; min-height:0}
+            padding:0; cursor:var(--glass-pointer, default); min-height:0}
         .modes .muted {font-weight:400; font-size:.94em}
         .modes label:has(:checked) .muted {color:#c6ddd6}
         .modes label:has(:focus-visible) {outline:2px solid #abf2da; outline-offset:1px}
@@ -131,6 +135,8 @@ export class SettingsView extends LitElement {
         window.addEventListener('glass-window-shown', this.onShow);
         window.addEventListener('glass-window-hidden', this.onHide);
         for (const event of ['SettingsUpdated','ShortcutsUpdated','PresetsUpdated','UserStateChanged']) api['on' + event](this.reload);
+        this.stopClickThrough = window.api.clickThrough.subscribe(state => { this.clickThrough = state; });
+        this.stopPointerMatch = api.onPointerMatch(state => { this.pointerMatch = state; });
         api.onLocalAIInstallProgress(this.report);
         this.load();
     }
@@ -142,6 +148,8 @@ export class SettingsView extends LitElement {
         window.removeEventListener('glass-window-hidden', this.onHide);
         clearInterval(this.processTimer);
         for (const event of ['SettingsUpdated','ShortcutsUpdated','PresetsUpdated','UserStateChanged']) api['removeOn' + event](this.reload);
+        this.stopClickThrough?.();
+        this.stopPointerMatch?.();
         api.removeOnLocalAIInstallProgress(this.report);
     }
 
@@ -446,6 +454,26 @@ export class SettingsView extends LitElement {
         return html`
             <div class="keys">
                 <div class="row">Show or hide Glass <kbd>${keys.toggleVisibility || 'Off'}</kbd></div>
+                <label class="check">
+                    <input type="checkbox" .checked=${!!this.clickThrough?.enabled} aria-label="Pass clicks through Ask and Listen"
+                        @change=${e => window.api.clickThrough.set(e.target.checked)}>
+                    Pass clicks through Ask and Listen
+                    <kbd>${keys.toggleClickThrough || 'Off'}</kbd>
+                </label>
+                ${this.clickThrough?.unavailable ? html`<div role="alert">
+                    ${this.clickThrough.unavailable} is unavailable. Use the checkbox above or change the shortcut.
+                </div>` : ''}
+                ${this.pointerMatch ? html`
+                    <label class="pointer-option">
+                        <input type="checkbox" .checked=${this.pointerMatch.enabled}
+                            ?disabled=${!!this.busy || !this.pointerMatch.available}
+                            aria-label="Match the cursor to the app below" aria-describedby="pointer-help"
+                            @change=${e => this.run(() => api.setPointerMatch(e.target.checked))}>
+                        Match the cursor to the app below
+                        <span id="pointer-help" class="muted">${this.pointerMatch.available
+                            ? 'Keep Pass clicks off to use Glass buttons and select text. Unsupported areas show an arrow.'
+                            : 'Cursor matching is unavailable in this build.'}</span>
+                    </label>` : ''}
                 <div class="row">Mute or unmute mic <kbd>${keys.toggleMicrophone || 'Off'}</kbd></div>
                 <div class="row">Mute or unmute system audio <kbd>${keys.toggleSystemAudio || 'Off'}</kbd></div>
                 <div class="row">Attach screen in Realtime <kbd>${keys.manualScreenshot || 'Off'}</kbd></div>

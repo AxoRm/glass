@@ -62,6 +62,13 @@ async function panel(app, name) {
     throw new Error('Panel did not open: ' + name);
 }
 
+async function checkPointer(page) {
+    const changed = await page.locator('*').evaluateAll(elements => elements
+        .filter(el => el.getClientRects().length && getComputedStyle(el).cursor !== 'default')
+        .map(el => [el.localName, el.id, getComputedStyle(el).cursor]).slice(0, 5));
+    assert.deepEqual(changed, [], 'Glass controls, selectable text and fields should keep the arrow pointer');
+}
+
 async function checkAsk(app, header) {
     const shortcut = await header.evaluate(async () => (await window.api.settingsView.getCurrentShortcuts()).nextStep);
     await header.locator('.ask-action').click();
@@ -91,7 +98,65 @@ async function checkAsk(app, header) {
         };
     });
     assert.ok(bounds.top >= -1 && bounds.bottom >= -1 && Math.abs(bounds.position - 90) < 2, JSON.stringify(bounds));
+    await checkPointer(ask);
     await ask.getByRole('button', { name: 'Close answer' }).click();
+}
+
+async function checkAskClickThrough(app) {
+    const settings = await panel(app, 'settings');
+    await settings.getByRole('button', { name: 'Controls', exact: true }).click();
+    const name = 'Pass clicks through Ask and Listen';
+    const match = settings.getByRole('checkbox', { name: 'Match the cursor to the app below' });
+    assert.deepEqual(await settings.evaluate(() => window.api.settingsView.getPointerMatch()), { available: true, enabled: false });
+    const header = await app.firstWindow();
+    assert.equal(await header.getByRole('button', { name }).count(), 0);
+    const cursor = { name: 'Match cursor', exact: true };
+    await header.getByRole('button', { ...cursor, pressed: false }).click();
+    await settings.getByRole('checkbox', { name: 'Match the cursor to the app below', checked: true }).waitFor();
+    await header.getByRole('button', { ...cursor, pressed: true }).waitFor();
+    assert.equal(await settings.getByRole('checkbox', { name }).isChecked(), false);
+    await match.uncheck();
+    await header.getByRole('button', { ...cursor, pressed: false }).waitFor();
+    await settings.getByRole('checkbox', { name, checked: false }).check();
+    await settings.waitForFunction(async () => (await window.api.clickThrough.get()).enabled);
+    await header.locator('.settings-button.passing').waitFor();
+    await checkPointer(header);
+    await checkPointer(settings);
+    const states = await app.evaluate(async ({ app }) => {
+        const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+        const shortcuts = req('./src/features/shortcuts/shortcutsService');
+        const ask = req('./src/features/ask/askService');
+        const win = await req('./src/window/windowManager').ensureFeatureWindow('ask');
+        const state = () => ({ visible: win.isVisible(), focused: win.isFocused() });
+        try {
+            await ask.toggleAskButton();
+            await new Promise(resolve => setImmediate(resolve));
+            const opened = state();
+            await shortcuts.toggleAllWindowsVisibility(false);
+            const hidden = state();
+            await shortcuts.toggleAllWindowsVisibility(true);
+            return [opened, hidden, state()];
+        } finally {
+            await ask.closeAskWindow();
+            shortcuts.toggleClickThrough();
+        }
+    });
+    await settings.getByRole('checkbox', { name, checked: false }).waitFor();
+    await header.locator('.listen-button').click();
+    const listen = await panel(app, 'listen');
+    await listen.getByRole('button', { name: 'Live guide', exact: true }).click();
+    await listen.getByPlaceholder('What are you trying to do?').waitFor();
+    await checkPointer(listen);
+    await settings.getByRole('checkbox', { name, checked: false }).check();
+    await header.locator('.settings-button.passing').waitFor();
+    await settings.getByRole('checkbox', { name, checked: true }).uncheck();
+    await header.locator('.settings-button.passing').waitFor({ state: 'detached' });
+    await listen.getByRole('button', { name: 'Close Listen' }).click();
+    assert.deepEqual(states, [
+        { visible: true, focused: false },
+        { visible: false, focused: false },
+        { visible: true, focused: false },
+    ], 'Opening and restoring Ask in click-through mode must preserve editor focus');
 }
 
 async function check() {
@@ -135,6 +200,7 @@ async function check() {
         const options = header.getByRole('listbox', { name: 'Provider' });
         await provider.click();
         await options.waitFor();
+        await checkPointer(header);
         assert.ok(await options.evaluate(list => list.matches(':popover-open') && list.getRootNode().host.localName === 'glass-select'));
         await header.keyboard.press('Escape');
         await options.waitFor({ state: 'hidden' });
@@ -156,6 +222,7 @@ async function check() {
         const modelState = await header.evaluate(() => window.api.settingsView.getModelSettings());
         assert.deepEqual(modelState.data.connected, []);
         assert.deepEqual(modelState.data.selectedModels, { llm: null, stt: null });
+        if (process.platform === 'win32') await checkAskClickThrough(app);
         await checkAsk(app, header);
         const tray = await app.evaluate(async ({ app, dialog, nativeImage }) => {
             const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');

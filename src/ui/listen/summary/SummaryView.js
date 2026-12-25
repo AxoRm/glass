@@ -7,7 +7,7 @@ export class SummaryView extends LitElement {
             width: 100%;
         }
 
-        /* Inherit font styles from parent */
+        * { cursor:var(--glass-pointer, default); }
 
         /* highlight.js 스타일 추가 */
         .insights-container pre {
@@ -120,7 +120,7 @@ export class SummaryView extends LitElement {
             padding: 4px 8px;
             border-radius: 4px;
             background: transparent;
-            cursor: default;
+            cursor:var(--glass-pointer, default);
         }
 
         .insights-container h4:hover {
@@ -140,7 +140,7 @@ export class SummaryView extends LitElement {
             border-radius: 4px;
             background: transparent;
             transition: background-color 0.15s ease;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             word-wrap: break-word;
         }
 
@@ -156,13 +156,13 @@ export class SummaryView extends LitElement {
             padding: 6px 8px;
             border-radius: 4px;
             background: transparent;
-            cursor: default;
+            cursor:var(--glass-pointer, default);
             word-wrap: break-word;
             transition: background-color 0.15s ease;
         }
 
         .request-item.clickable {
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             transition: all 0.15s ease;
         }
         .request-item.clickable:hover {
@@ -179,7 +179,7 @@ export class SummaryView extends LitElement {
             padding: 6px 8px;
             border-radius: 4px;
             background: transparent;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             word-wrap: break-word;
             transition: all 0.15s ease;
         }

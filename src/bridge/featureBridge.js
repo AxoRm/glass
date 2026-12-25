@@ -20,6 +20,7 @@ const processSettings = require('../features/settings/processSettings');
 module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
   initialize() {
+    require('../window/pointerMatch').registerPointerMatch({ app, ipcMain, BrowserWindow }, require('../window/windowManager'));
     // Settings Service
     ipcMain.handle('settings:getPresets', async () => await settingsService.getPresets());
     ipcMain.handle('settings:get-selected-preset-id', async () => await settingsService.getSelectedPresetId());
@@ -78,6 +79,8 @@ module.exports = {
 
     // Shortcuts
     ipcMain.handle('settings:getCurrentShortcuts', async () => await shortcutsService.loadKeybinds());
+    ipcMain.handle('settings:getClickThrough', () => shortcutsService.getClickThrough());
+    ipcMain.handle('settings:setClickThrough', (_, enabled) => shortcutsService.setClickThrough(enabled));
     ipcMain.handle('shortcut:getDefaultShortcuts', async () => await shortcutsService.handleRestoreDefaults());
     ipcMain.handle('shortcut:closeShortcutSettingsWindow', async () => await shortcutsService.closeShortcutSettingsWindow());
     ipcMain.handle('shortcut:openShortcutSettingsWindow', async () => await shortcutsService.openShortcutSettingsWindow());

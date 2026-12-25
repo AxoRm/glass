@@ -70,6 +70,9 @@ jobs:
           else
             node scripts/check-package.js
           fi
+      - name: Check repeated launches of the Windows portable EXE
+        if: runner.os == 'Windows'
+        run: node scripts/check-portable.js
       - name: Check Windows Task Manager appearance
         if: runner.os == 'Windows'
         run: node scripts/check-appearance.js

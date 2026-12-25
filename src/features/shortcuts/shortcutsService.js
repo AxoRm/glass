@@ -8,7 +8,8 @@ const listenService = require('../listen/listenService');
 class ShortcutsService {
     constructor() {
         this.lastVisibleWindows = new Set(['header']);
-        this.mouseEventsIgnored = false;
+        this.clickThrough = false;
+        this.unavailableShortcut = '';
         this.windowPool = null;
         this.allWindowVisibility = true;
     }
@@ -171,28 +172,34 @@ class ShortcutsService {
         await this.registerShortcuts();
     }
 
-    applyClickThroughStateToWindow(win) {
-        if (!win || win.isDestroyed()) return;
-        if (this.mouseEventsIgnored) {
-            // Keep window fully transparent for mouse so OS cursor comes from background app.
-            win.setIgnoreMouseEvents(true, { forward: true });
-            return;
-        }
-        win.setIgnoreMouseEvents(false);
+    getClickThrough() {
+        return { enabled: this.clickThrough, unavailable: this.unavailableShortcut };
     }
 
-    applyClickThroughStateToAllWindows() {
-        if (!this.windowPool) return;
-        this.windowPool.forEach((win) => this.applyClickThroughStateToWindow(win));
+    sendClickThrough() {
+        for (const name of ['header', 'settings']) {
+            const win = this.windowPool?.get(name);
+            if (win && !win.isDestroyed()) win.webContents.send('click-through-changed', this.getClickThrough());
+        }
     }
 
-    toggleClickThrough(sendToRenderer) {
-        this.mouseEventsIgnored = !this.mouseEventsIgnored;
-        this.applyClickThroughStateToAllWindows();
+    applyClickThrough(name) {
+        if (name !== 'ask' && name !== 'listen') return;
+        const win = this.windowPool?.get(name);
+        if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(this.clickThrough);
+    }
 
-        if (typeof sendToRenderer === 'function') {
-            sendToRenderer('click-through-toggled', this.mouseEventsIgnored);
-        }
+    setClickThrough(enabled) {
+        if (typeof enabled !== 'boolean') return this.getClickThrough();
+        this.clickThrough = enabled;
+        this.applyClickThrough('ask');
+        this.applyClickThrough('listen');
+        this.sendClickThrough();
+        return this.getClickThrough();
+    }
+
+    toggleClickThrough() {
+        return this.setClickThrough(!this.clickThrough);
     }
 
     _scrollWindow(win, direction) {
@@ -273,7 +280,6 @@ class ShortcutsService {
         globalShortcut.unregisterAll();
         
         const header = this.windowPool.get('header');
-        const mainWindow = header;
 
         const sendToRenderer = (channel, ...args) => {
             this.windowPool.forEach(win => {
@@ -288,8 +294,6 @@ class ShortcutsService {
         };
         
         sendToRenderer('shortcuts-updated', keybinds);
-        this.applyClickThroughStateToAllWindows();
-        sendToRenderer('click-through-toggled', this.mouseEventsIgnored);
 
         const registerToggleVisibilityWithAliases = () => {
             const isMac = process.platform === 'darwin';
@@ -335,17 +339,6 @@ class ShortcutsService {
             });
         }
 
-        // Edge snapping
-        const edgeDirections = [
-            { key: `${modifier}+Shift+Left`, direction: 'left' },
-            { key: `${modifier}+Shift+Right`, direction: 'right' },
-        ];
-        edgeDirections.forEach(({ key, direction }) => {
-            globalShortcut.register(key, () => {
-                if (header && header.isVisible()) internalBridge.emit('window:moveToEdge', { direction });
-            });
-        });
-
         // --- User-configurable shortcuts ---
         if (header?.currentHeaderState !== 'main') {
             registerToggleVisibilityWithAliases();
@@ -355,8 +348,13 @@ class ShortcutsService {
 
         registerToggleVisibilityWithAliases();
 
+        const clickKey = this._normalizeAccelerator(keybinds.toggleClickThrough);
+        const registered = clickKey && this._registerShortcutSafe(clickKey, () => this.toggleClickThrough(), 'toggleClickThrough');
+        this.unavailableShortcut = clickKey && !registered ? clickKey : '';
+        this.sendClickThrough();
+
         for (const action in keybinds) {
-            if (action === 'toggleVisibility' || action === 'toggleMicrophone' || action === 'toggleSystemAudio') continue;
+            if (['toggleVisibility', 'toggleClickThrough', 'toggleMicrophone', 'toggleSystemAudio'].includes(action)) continue;
             const accelerator = this._normalizeAccelerator(keybinds[action]);
             if (!accelerator) continue;
 
@@ -385,9 +383,6 @@ class ShortcutsService {
                     break;
                 case 'moveRight':
                     callback = () => { if (header && header.isVisible()) internalBridge.emit('window:moveStep', { direction: 'right' }); };
-                    break;
-                case 'toggleClickThrough':
-                    callback = () => this.toggleClickThrough(sendToRenderer);
                     break;
                 case 'toggleListen':
                     callback = async () => {

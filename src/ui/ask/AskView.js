@@ -99,14 +99,13 @@ export class AskView extends LitElement {
 
         * {
             font-family: 'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            cursor: default;
+            cursor:var(--glass-pointer, default);
             user-select: none;
         }
 
         /* Allow text selection in assistant responses */
         .response-container, .response-container * {
             user-select: text !important;
-            cursor: text !important;
         }
 
         .response-container pre {
@@ -303,7 +302,7 @@ export class AskView extends LitElement {
             border: 1px solid rgba(255, 255, 255, 0.2);
             padding: 4px;
             border-radius: 3px;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -351,7 +350,7 @@ export class AskView extends LitElement {
             outline: 1px rgba(255, 255, 255, 0.3) solid;
             outline-offset: -1px;
             backdrop-filter: blur(0.5px);
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -381,7 +380,7 @@ export class AskView extends LitElement {
             outline: 1px rgba(255, 255, 255, 0.3) solid;
             outline-offset: -1px;
             backdrop-filter: blur(0.5px);
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -493,7 +492,7 @@ export class AskView extends LitElement {
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 3px;
             padding: 2px;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             opacity: 0;
             transition: opacity 0.15s ease, background-color 0.15s ease;
             display: flex;
@@ -699,12 +698,6 @@ export class AskView extends LitElement {
             background: transparent !important;
         }
 
-        :host-context(body.has-glass),
-        :host-context(body.has-glass) * {
-            cursor: none !important;
-            caret-color: transparent !important;
-        }
-
         .submit-btn, .clear-btn {
             display: flex;
             align-items: center;
@@ -717,7 +710,7 @@ export class AskView extends LitElement {
             font-family: 'Helvetica Neue', sans-serif;
             font-weight: 500;
             overflow: hidden;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             transition: background 0.15s;
             height: 32px;
             padding: 0 10px;
@@ -752,7 +745,7 @@ export class AskView extends LitElement {
             display: flex;
             align-items: center;
             gap: 2px;
-            cursor: pointer;
+            cursor:var(--glass-pointer, default);
             padding: 0 2px;
         }
         .header-clear-btn .icon-box {

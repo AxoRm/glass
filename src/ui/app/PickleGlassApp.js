@@ -41,10 +41,8 @@ export class PickleGlassApp extends LitElement {
         selectedLanguage: { type: String },
         selectedScreenshotInterval: { type: String },
         selectedImageQuality: { type: String },
-        isClickThrough: { type: Boolean, state: true },
         layoutMode: { type: String },
         _viewInstances: { type: Object, state: true },
-        _isClickThrough: { state: true },
         structuredData: { type: Object }, 
     };
 
@@ -67,7 +65,6 @@ export class PickleGlassApp extends LitElement {
 
         this.selectedScreenshotInterval = localStorage.getItem('selectedScreenshotInterval') || '5';
         this.selectedImageQuality = localStorage.getItem('selectedImageQuality') || 'medium';
-        this._isClickThrough = false;
 
     }
 
@@ -78,18 +75,12 @@ export class PickleGlassApp extends LitElement {
             this.stopLifecycle = window.api.pickleGlassApp.onPanelLifecycle(
                 () => this.getReleaseState(), state => this.restoreWindowState(state)
             );
-            window.api.pickleGlassApp.onClickThroughToggled((_, isEnabled) => {
-                this._isClickThrough = isEnabled;
-            });
         }
     }
 
     disconnectedCallback() {
         this.stopLifecycle?.();
         super.disconnectedCallback();
-        if (window.api) {
-            window.api.pickleGlassApp.removeAllClickThroughListeners();
-        }
     }
 
     updated(changedProperties) {

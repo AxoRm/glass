@@ -5,23 +5,23 @@
 <h1 align="center"><img src="docs/preview.svg" width="100%" alt="Glass"></h1>
 
 <p align="center">
-  <strong>Ask about your screen or get live answers during a call.</strong><br>
-  <a href="#live-guide">Live guide</a> shows you where to click and what to type.
+  <strong>Ask out loud. See the next line of code right in your editor.</strong><br>
+  With <a href="#screen-capture-and-privacy">capture protection</a> on, supported screen shares and recordings show your work without Glass.
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/Glass-0.4.5-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/Glass-0.4.6-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.5">Glass 0.4.5</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.5/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.4.6">Glass 0.4.6</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.4.6/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">All releases</a>
 </p>
 
@@ -35,6 +35,8 @@
 These builds are unsigned. Windows or macOS may show a warning. Download from this repository and compare the file’s SHA-256 hash with the checksums above.
 
 </details>
+
+**New in 0.4.6** · [Match cursor and Pass clicks](#control-the-overlay) · Glass stays on top when you switch apps on Windows. You can reopen the Windows Portable build while it’s running without losing files.
 
 ## Live guide
 
@@ -158,6 +160,16 @@ Open **Ask** and type or paste a question. Leave **Screen** checked to send a sc
 
 Read the answer above your work. **Copy answer** copies the question and reply together in Ask or just the latest reply in Realtime. Paste into another app with **Ctrl + V** or **⌘ + V**.
 
+## Control the overlay
+
+| What you want to do | How to do it |
+| --- | --- |
+| Select text in Glass while keeping the editor cursor | On Windows, turn on **Match cursor** on the toolbar and leave **Pass clicks** off. You can still scroll, copy an answer and click Glass buttons. |
+| Click or scroll in the app under an answer | Press **Ctrl + Alt + C** (**⌘ + ⌥ + C** on Mac) or turn on **Settings → Controls → Pass clicks through Ask and Listen**. A yellow dot by Settings shows when it’s on. Press the shortcut again to interact with the answer. |
+| Move the toolbar or Settings | Drag the dots on the toolbar or the Settings title. Both windows stay interactive with **Pass clicks** on. |
+
+**Match cursor** uses the control underneath to choose a pointer, such as a text cursor over code or a resize cursor over a divider. Custom controls can look different. Glass shows an arrow when it can’t identify a control.
+
 ## Write your own instructions
 
 Open **Edit instructions** in **Settings → Models** or in **Listen** with Realtime or Transcript selected. Keep Glass running while you edit in your browser. In Live guide, describe your task in **Goal** instead.
@@ -200,6 +212,8 @@ Hold **Ctrl + Alt** on Windows and Linux or **⌘ + ⌥** on Mac, then press a k
 | Key | Action |
 | --- | --- |
 | <kbd>H</kbd> | Hide or restore Glass |
+| <kbd>C</kbd> | Switch click-through on or off for Ask and Listen |
+| <kbd>J</kbd> / <kbd>K</kbd> | Scroll the Ask answer down or up |
 | <kbd>V</kbd> | Mute or unmute your microphone in Glass |
 | <kbd>N</kbd> | Mute or unmute computer audio in Glass |
 | <kbd>X</kbd> | Preview a screenshot in Realtime or send one immediately in Live guide |
@@ -247,7 +261,7 @@ npm run build:web
 npm start
 ```
 
-Run `npm test` and `npm run lint`. Build on the target OS with `npm run build:win`, `npm run build:mac` or `npm run build:linux`. Packages appear in `dist`. Run `node scripts/check-package.js` to test the packaged app in a temporary profile.
+Run `npm test` and `npm run lint`. Build on the target OS with `npm run build:win`, `npm run build:mac` or `npm run build:linux`. Packages appear in `dist`. Run `node scripts/check-package.js` to test the packaged app in a temporary profile. On a Windows desktop, `node scripts/check-pointer.js` checks cursor matching over a separate test editor.
 
 [GitHub Actions](.github/workflows/build.yml) builds for all three platforms and generates `SHA256SUMS.txt`.
 

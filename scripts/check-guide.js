@@ -151,6 +151,14 @@ async function check() {
                 display: screen.getPrimaryDisplay().bounds, bounds: win.getBounds(),
             } : null;
         });
+        if (process.platform === 'win32') {
+            const windows = await Promise.all([header, listen, overlay].map(page => app.browserWindow(page)));
+            for (const win of windows) await win.evaluate(w => w.setAlwaysOnTop(false));
+            const restored = async () => (await Promise.all(windows.map(win =>
+                win.evaluate(w => w.isVisible() && w.isAlwaysOnTop())))).every(Boolean);
+            for (let i = 0; i < 35 && !await restored(); i++) await pause(100);
+            assert.ok(await restored(), 'The toolbar, Listen and Live guide should recover their level together');
+        }
         const state = await getOverlay();
         assert.equal(state.focus, false);
         assert.equal(state.ignored, true);

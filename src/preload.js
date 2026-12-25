@@ -4,6 +4,135 @@ const { contextBridge, ipcRenderer } = require('electron');
 ipcRenderer.on('window:hidden', () => window.dispatchEvent(new Event('glass-window-hidden')));
 ipcRenderer.on('window:shown', () => window.dispatchEvent(new Event('glass-window-shown')));
 
+const pointerListeners = new Set();
+let pointerState;
+if (process.platform === 'win32') {
+  let enabled = false;
+  let revision = 0;
+  let point;
+  let frame;
+  let retry;
+  let retries = 0;
+  let busy = false;
+  let grip;
+
+  function setDragRegion() {
+    const root = document.documentElement;
+    if (!root) return;
+    if (enabled) root.style.setProperty('--glass-drag-region', 'no-drag');
+    else root.style.removeProperty('--glass-drag-region');
+  }
+
+  function startDrag(event) {
+    if (!enabled || !event.isTrusted || event.pointerType !== 'mouse' || event.button !== 0 || grip) return;
+    const element = event.composedPath()[0];
+    if (!(element instanceof Element) || getComputedStyle(element).getPropertyValue('--glass-grip').trim() !== '1') return;
+    element.setPointerCapture(event.pointerId);
+    grip = { element, id: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+    event.preventDefault();
+    ipcRenderer.send('pointer:drag', 'start', event.screenX, event.screenY);
+  }
+
+  function endDrag(event) {
+    if (!grip || (event?.pointerId != null && event.pointerId !== grip.id)) return;
+    const { element, id } = grip;
+    grip = null;
+    if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
+    if (event?.isTrusted && event.type === 'pointerup') {
+      ipcRenderer.send('pointer:drag', 'end', event.screenX, event.screenY);
+    } else {
+      ipcRenderer.send('pointer:drag', 'end');
+    }
+  }
+
+  function cancelLookup() {
+    revision++;
+    point = null;
+    clearTimeout(retry);
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+
+  function resetPointer() {
+    cancelLookup();
+    document.documentElement?.style.removeProperty('--glass-pointer');
+  }
+
+  function schedulePointer() {
+    if (point && !frame && !busy) frame = requestAnimationFrame(updatePointer);
+  }
+
+  async function updatePointer() {
+    frame = null;
+    const target = point;
+    const before = revision;
+    if (!target || !enabled) return;
+    busy = true;
+    const started = performance.now();
+    try {
+      const cursor = await ipcRenderer.invoke('pointer:lookup', target.x, target.y);
+      if (before === revision && (point === target || performance.now() - started < 50)) {
+        document.documentElement.style.setProperty('--glass-pointer', cursor);
+        if (point === target && retries < 2) retry = setTimeout(schedulePointer, ++retries * 150);
+      }
+    } catch {
+      if (before === revision) resetPointer();
+    } finally {
+      busy = false;
+      if (point !== target) schedulePointer();
+    }
+  }
+
+  function moved(event) {
+    if (!enabled || !event.isTrusted || event.pointerType !== 'mouse') return;
+    if (grip && event.pointerId === grip.id && event.type === 'pointermove') {
+      if (event.buttons & 1) ipcRenderer.send('pointer:drag', 'move', event.screenX, event.screenY);
+      else endDrag(event);
+    }
+    const { clientX, clientY } = grip || event;
+    const width = window.visualViewport?.width || innerWidth;
+    const height = window.visualViewport?.height || innerHeight;
+    if (clientX < -1 || clientY < -1 || clientX >= width + 1 || clientY >= height + 1) {
+      cancelLookup();
+      return;
+    }
+    const entering = !point;
+    const x = Math.max(0, Math.round(clientX * window.devicePixelRatio));
+    const y = Math.max(0, Math.round(clientY * window.devicePixelRatio));
+    if (!grip && point?.x === x && point.y === y && event.type !== 'pointerup') return;
+    point = { x, y };
+    clearTimeout(retry);
+    retries = 0;
+    if (entering && !busy) updatePointer();
+    else schedulePointer();
+  }
+
+  const configure = state => {
+    pointerState = state;
+    enabled = state.enabled;
+    endDrag();
+    setDragRegion();
+    resetPointer();
+    for (const listener of pointerListeners) listener(state);
+  };
+  window.addEventListener('DOMContentLoaded', setDragRegion, { once: true });
+  window.addEventListener('pointerdown', startDrag, true);
+  window.addEventListener('pointerup', endDrag, true);
+  window.addEventListener('pointercancel', endDrag, true);
+  window.addEventListener('lostpointercapture', endDrag, true);
+  window.addEventListener('blur', endDrag);
+  window.addEventListener('glass-window-hidden', endDrag);
+  window.addEventListener('pointermove', moved, true);
+  window.addEventListener('pointerover', moved, true);
+  window.addEventListener('pointerup', moved, true);
+  window.addEventListener('pointerout', e => { if (!grip && !e.relatedTarget) cancelLookup(); }, true);
+  window.addEventListener('glass-window-hidden', resetPointer);
+  ipcRenderer.on('pointer:match', (_, value) => configure(value));
+  ipcRenderer.invoke('settings:get-pointer-match').then(state => {
+    if (!pointerState) configure(state);
+  }).catch(() => {});
+}
+
 contextBridge.exposeInMainWorld('api', {
   // Platform information for renderer processes
   platform: {
@@ -53,10 +182,6 @@ contextBridge.exposeInMainWorld('api', {
     validateKey: (data) => ipcRenderer.invoke('model:validate-key', data),
     setSelectedModel: (data) => ipcRenderer.invoke('model:set-selected-model', data),
     areProvidersConfigured: () => ipcRenderer.invoke('model:are-providers-configured'),
-    
-    // Window Management
-    getHeaderPosition: () => ipcRenderer.invoke('get-header-position'),
-    moveHeaderTo: (x, y) => ipcRenderer.invoke('move-header-to', x, y),
     
     // Listeners
     // LocalAI 통합 이벤트 리스너
@@ -110,8 +235,6 @@ contextBridge.exposeInMainWorld('api', {
     onSettingsVisibility: callback => ipcRenderer.on('settings-visibility', callback),
     removeOnSettingsVisibility: callback => ipcRenderer.removeListener('settings-visibility', callback),
     // Window Management
-    getHeaderPosition: () => ipcRenderer.invoke('get-header-position'),
-    moveHeaderTo: (x, y) => ipcRenderer.invoke('move-header-to', x, y),
     sendHeaderAnimationFinished: (state) => ipcRenderer.send('header-animation-finished', state),
 
     // Settings Window Management
@@ -157,10 +280,26 @@ contextBridge.exposeInMainWorld('api', {
         ipcRenderer.removeListener('panel:restore', resume);
       };
     },
-    // Listeners
-    onClickThroughToggled: (callback) => ipcRenderer.on('click-through-toggled', callback),
-    removeOnClickThroughToggled: (callback) => ipcRenderer.removeListener('click-through-toggled', callback),
-    removeAllClickThroughListeners: () => ipcRenderer.removeAllListeners('click-through-toggled')
+  },
+
+  clickThrough: {
+    get: () => ipcRenderer.invoke('settings:getClickThrough'),
+    set: enabled => ipcRenderer.invoke('settings:setClickThrough', enabled),
+    subscribe: callback => {
+      let pending = true;
+      const listener = (_, state) => {
+        pending = false;
+        callback(state);
+      };
+      ipcRenderer.on('click-through-changed', listener);
+      ipcRenderer.invoke('settings:getClickThrough').then(state => {
+        if (pending) callback(state);
+      });
+      return () => {
+        pending = false;
+        ipcRenderer.removeListener('click-through-changed', listener);
+      };
+    },
   },
 
   // src/ui/ask/AskView.js
@@ -232,6 +371,13 @@ contextBridge.exposeInMainWorld('api', {
 
   // src/ui/settings/SettingsView.js
   settingsView: {
+    getPointerMatch: () => ipcRenderer.invoke('settings:get-pointer-match'),
+    setPointerMatch: enabled => ipcRenderer.invoke('settings:set-pointer-match', enabled),
+    onPointerMatch: callback => {
+      pointerListeners.add(callback);
+      if (pointerState) callback(pointerState);
+      return () => { pointerListeners.delete(callback); };
+    },
     refreshModels: () => ipcRenderer.invoke('model:refresh'),
     // User & Auth
     getCurrentUser: () => ipcRenderer.invoke('get-current-user'),
