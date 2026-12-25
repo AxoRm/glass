@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Download Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Download macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Download Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Download Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Download macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Download Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.6.1">Glass 0.6.1</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.1/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.6.2">Glass 0.6.2</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">All releases</a>
 </p>
 
@@ -191,7 +191,7 @@ Open **Settings → Controls** and choose **Dark** or **Light**.
 
 If you see an arrow over a draggable chart or a zoom control, try the optional **Glass Cursor** extension for Windows.
 
-1. [Download Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.6.1/Glass-0.6.1-Browser.zip) and unzip it into a folder you can keep.
+1. [Download Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Browser.zip) and unzip it into a folder you can keep.
 2. Open `edge://extensions` or `chrome://extensions`. Turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Turn on **Match cursor** in Glass. On the page you want to use, click **Glass Cursor** in the browser’s Extensions menu. Its badge reads **ON**. Click again or reload the page to turn it off.
 

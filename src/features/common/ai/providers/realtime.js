@@ -8,7 +8,7 @@ const guideTool = {
     parameters: {
         type: 'object',
         properties: {
-            hint: { type: 'string', description: 'One short instruction for the user.' },
+            hint: { type: 'string', description: 'Give the concrete result and a brief reason. For a list, name the exact visible target. Never restate a question as a suggestion.' },
             task: { type: 'string', description: 'Current goal and progress.' },
             action: { type: 'string', enum: ['highlight', 'type', 'explain'] },
             row: { type: 'array', items: { type: 'integer' },

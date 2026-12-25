@@ -56,29 +56,40 @@ function refineBounds(frame, box, row) {
     const { width, height } = frame;
     const [left, top, right, bottom] = box;
     const w = right - left, h = bottom - top;
-    if (w < 120 || h > 200 || h < 6) return box;
+    if ((!row && w < 120) || h > 200 || h < 6) return box;
     const pixels = frame.bitmap();
     if (pixels.length !== width * height * 4) return box;
     const cx = Math.floor((left + right) * width / 2000);
     const cy = (top + bottom) * height / 2000;
     const radius = Math.max(height * .07, h * height * .0015);
-    const lines = detectRows(pixels, width, height, cx, row ? 1 : Math.max(1, Math.floor(cy - radius)),
+    const scan = x => detectRows(pixels, width, height, x, row ? 1 : Math.max(1, Math.floor(cy - radius)),
         row ? height : Math.min(height, Math.ceil(cy + radius)), width * Math.max(.1, w / 3000));
     const normalized = r => [r.left / width, r.top / height, r.right / width, r.bottom / height].map(n => n * 1000);
-    const nearby = r => Math.abs(r.center - cy) <= Math.max(r.height * .8, height * h / 1500) &&
-        r.right - r.left <= w * width / 550 && Math.abs((r.left + r.right) / 2 - cx) <= (r.right - r.left) * .34;
     if (row) {
-        const groups = [];
-        for (const r of lines) {
-            const prev = groups.at(-1)?.at(-1);
-            if (!prev || r.top - prev.bottom > Math.max(prev.height, r.height) * .85 ||
-                Math.abs(r.left - prev.left) + Math.abs(r.right - prev.right) > width * .025) groups.push([]);
-            groups.at(-1).push(r);
+        const matches = [];
+        const probes = new Set([cx, Math.floor(width / 2)]);
+        for (const x of probes) {
+            const groups = [];
+            for (const r of scan(x)) {
+                const prev = groups.at(-1)?.at(-1);
+                if (!prev || r.top - prev.bottom > Math.max(prev.height, r.height) * .85 ||
+                    Math.abs(r.left - prev.left) + Math.abs(r.right - prev.right) > width * .025) groups.push([]);
+                groups.at(-1).push(r);
+            }
+            for (const group of groups) {
+                if (group.length !== row[1]) continue;
+                const r = group[row[0] - 1];
+                const rw = r.right - r.left;
+                if (cx < r.left - rw * .25 || cx > r.right + rw * .25) continue;
+                if (cy < group[0].top - r.height * .8 || cy > group.at(-1).bottom + r.height * .8) continue;
+                if (!matches.some(m => m.left === r.left && m.top === r.top)) matches.push(r);
+            }
         }
-        const matches = groups.filter(group => group.length === row[1]).map(group => group[row[0] - 1]).filter(nearby);
-        if (matches.length === 1) return normalized(matches[0]);
+        return matches.length === 1 ? normalized(matches[0]) : box;
     }
-    const candidates = lines.filter(r => nearby(r) && r.height > h * height / 3000 &&
+    const lines = scan(cx);
+    const candidates = lines.filter(r => r.right - r.left <= w * width / 550 &&
+        Math.abs((r.left + r.right) / 2 - cx) <= (r.right - r.left) * .34 && r.height > h * height / 3000 &&
         r.height < h * height / 500 && cy >= r.top && cy <= r.bottom);
     if (candidates.length === 1) return normalized(candidates[0]);
     return box;

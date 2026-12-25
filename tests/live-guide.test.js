@@ -209,7 +209,7 @@ test('An unreadable result pauses automatic submissions until the user resumes',
     assert.equal(qa.guide.count, 1);
 });
 
-test('Guide keeps a readable answer while the next screenshot is loading and never draws stale coordinates', async t => {
+test('Guide retains a hint on a manual recheck but discards a late answer for a different screen', async t => {
     const qa = fixture(t);
     const { guide } = qa;
     guide.start();
@@ -222,14 +222,50 @@ test('Guide keeps a readable answer while the next screenshot is loading and nev
     assert.equal(qa.states.at(-1).state, 'reading');
     assert.deepEqual(qa.states.at(-1).previous, { hint: first.hint, text: first.text });
     qa.color = 220;
-    finish(JSON.stringify({ hint: 'Open the totals.', box: [1, 2, 4, 5] }));
+    finish(JSON.stringify({ hint: 'Open the totals.', task: 'Obsolete task', box: [1, 2, 4, 5] }));
     await next();
     assert.equal(qa.states.at(-1).state, 'waiting');
     assert.equal(qa.states.at(-1).step, null);
-    assert.deepEqual(qa.states.at(-1).previous, { hint: 'Open the totals.', text: '' });
+    assert.equal(qa.states.at(-1).previous, null);
+    assert.equal(guide.task, 'Sum values');
     assert.equal(qa.draws.length, 1);
     guide.pause();
-    assert.equal(qa.states.at(-1).previous.hint, 'Open the totals.');
+    assert.equal(qa.states.at(-1).previous, null);
+});
+
+test('Guide clears the previous hint while waiting and sends only the newest screen after the cooldown', async t => {
+    const qa = fixture(t);
+    const { guide } = qa;
+    guide.capture = async () => ({ displayId: qa.id, base64: String(qa.color), sample: Buffer.alloc(40, qa.color) });
+    guide.start();
+    await next();
+    qa.color = 125;
+    qa.time = 3100;
+    await guide.tick();
+    assert.equal(qa.states.at(-1).state, 'waiting');
+    assert.equal(qa.states.at(-1).previous, null);
+    assert.equal(qa.states.at(-1).step, null);
+    assert.equal(qa.hidden, true);
+    qa.color = 220;
+    qa.time = 5000;
+    await guide.tick();
+    assert.deepEqual(qa.requests.map(request => request.image), ['0', '220']);
+    assert.equal(qa.states.at(-1).state, 'ready');
+});
+
+test('An unreadable reply for a screen that has already changed cannot pause the guide', async t => {
+    let finish;
+    const qa = fixture(t, { ask: () => new Promise(resolve => { finish = resolve; }) });
+    const { guide } = qa;
+    guide.start();
+    await next();
+    qa.color = 125;
+    finish('{unfinished');
+    await next();
+    assert.equal(guide.paused, false);
+    assert.equal(qa.states.at(-1).state, 'waiting');
+    assert.equal(qa.states.at(-1).previous, null);
+    assert.equal(qa.draws.length, 0);
 });
 
 test('A spoken follow-up during a slow response queues the new words without starving the first step', async t => {

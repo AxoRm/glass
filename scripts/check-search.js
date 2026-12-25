@@ -65,6 +65,10 @@ async function check() {
                     if (!name) this.receive({type:'response.output_text.delta',response_id:id,delta:'[ANSWER] A direct answer.'});
                     const args = name === 'show_step' ? qa.target || {hint:'Choose Save.', action:'highlight',box:[695,718,821,794],text:'',font:'sans',task:'Save settings'}
                         : {query:'Latest project release notes?'};
+                    if (qa.nextScreen && name === 'show_step') {
+                        Object.assign(qa, qa.nextScreen);
+                        qa.nextScreen = null;
+                    }
                     this.receive({type:'response.done',response:{id,status:'completed',output:name ? [
                         {type:'function_call',name,arguments:JSON.stringify(args)},
                     ] : []}});
@@ -182,13 +186,36 @@ async function check() {
         }, rows);
         await listen.getByRole('button',{name:/Check now/}).click();
         await listen.getByText('Choose Family.').waitFor();
-        const edges = await overlay.locator('#target').evaluate(async el => {
+        const bounds = () => overlay.locator('#target').evaluate(async el => {
             await Promise.all(el.getAnimations().map(anim => anim.finished));
             const r = el.getBoundingClientRect();
             return [(r.left+4)/innerWidth,(r.top+4)/innerHeight,(r.right-4)/innerWidth,(r.bottom-4)/innerHeight].map(n=>Math.round(1000*n));
         });
+        const edges = await bounds();
         assert.ok(edges.every((n,i)=>Math.abs(n-[275,439,663,477][i]) < 4), JSON.stringify(edges));
         console.log('Corrected row edges in the rendered overlay:',edges);
+        await app.evaluate(({nativeImage}) => {
+            const qa = global.qa;
+            qa.target = { ...qa.target, hint:'Choose Work.', row:[3,4], box:[117,303,731,340] };
+            const next = qa.thumbnail.toBitmap();
+            for (let i=0; i<next.length; i+=4) {
+                next[i] = 255 - next[i];
+                next[i+1] = 255 - next[i+1];
+                next[i+2] = 255 - next[i+2];
+            }
+            qa.nextScreen = {
+                thumbnail:nativeImage.createFromBitmap(next,qa.thumbnail.getSize()),
+                target:{ ...qa.target, hint:'Choose Friends.', row:[2,4], box:[117,426,731,463] },
+            };
+        });
+        await listen.getByRole('button',{name:/Check now/}).click();
+        await listen.getByText('Waiting for next check', {exact:true}).waitFor();
+        assert.equal(await listen.locator('.guide-body .hint').count(),0);
+        assert.equal(await button(listen,'Copy step').count(),0);
+        await listen.getByText('Choose Friends.', {exact:true}).waitFor({timeout:11000});
+        const corrected = await bounds();
+        assert.ok(corrected.every((n,i)=>Math.abs(n-[275,349,663,387][i]) < 4),JSON.stringify(corrected));
+        console.log('Discarded a delayed response and aligned the next highlight:',corrected);
         await button(listen,'Stop').click();
         assert.deepEqual(errors, []);
         console.log('Passed Ask search on/off with/without screen, links, Realtime toggle and Live guide function output. Highlight pixels:',pixels);

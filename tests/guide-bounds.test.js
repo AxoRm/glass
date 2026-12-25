@@ -53,6 +53,18 @@ test('Guide matches a zoomed group on a dark background and avoids unrelated gro
     assert.deepEqual(refineBounds(flat,unrelated,[1,4]),unrelated);
 });
 
+test('A numbered row wins over a box one line away or a small marker near the list', () => {
+    const frame = makeRows(1920,1080);
+    checkBounds(refineBounds(frame, [255,305,730,342], [2,4]), frame.rows[1]);
+    checkBounds(refineBounds(frame, [255,393,730,428], [4,4]), frame.rows[3]);
+    checkBounds(refineBounds(frame, [195,284,213,303], [1,4]), frame.rows[0]);
+    checkBounds(refineBounds(frame, [111,360,662,389], [4,4]), frame.rows[3]);
+    const unrelated = [50,70,900,120];
+    assert.deepEqual(refineBounds(frame,unrelated,[2,4]), unrelated);
+    const ambiguous = [255,305,730,342];
+    assert.deepEqual(refineBounds(frame,ambiguous,[1,3]), ambiguous);
+});
+
 test('Invalid row hints cannot select a different row', () => {
     for (const row of [[0,3], [3,2], [1,1], [1,99], [1.5,2], ['2',3], [], 1]) {
         assert.equal(parseStep(JSON.stringify({hint:'Save',row})).row,null);
