@@ -27,7 +27,7 @@ async function check() {
             models.getCurrentModelInfo = async () => ({provider:'openai', model:'gpt-5.4', apiKey:'test'});
             req('./src/features/common/repositories/providerSettings').getByProvider = async () => ({api_key:'test'});
             desktopCapturer.getSources = async () => [{display_id:String(screen.getPrimaryDisplay().id),
-                thumbnail:nativeImage.createFromBitmap(Buffer.alloc(160 * 90 * 4, 240), {width:160,height:90})}];
+                thumbnail:qa.thumbnail || nativeImage.createFromBitmap(Buffer.alloc(160 * 90 * 4, 240), {width:160,height:90})}];
             const fetch = global.fetch;
             global.fetch = async (url, init) => {
                 if (url !== 'https://api.openai.com/v1/responses') {
@@ -63,7 +63,7 @@ async function check() {
                     const name = frame.response.tools?.[0]?.name;
                     this.receive({type:'response.created',response:{id}});
                     if (!name) this.receive({type:'response.output_text.delta',response_id:id,delta:'[ANSWER] A direct answer.'});
-                    const args = name === 'show_step' ? {hint:'Choose Save.', action:'highlight',box:[695,718,821,794],text:'',font:'sans',task:'Save settings'}
+                    const args = name === 'show_step' ? qa.target || {hint:'Choose Save.', action:'highlight',box:[695,718,821,794],text:'',font:'sans',task:'Save settings'}
                         : {query:'Latest project release notes?'};
                     this.receive({type:'response.done',response:{id,status:'completed',output:name ? [
                         {type:'function_call',name,arguments:JSON.stringify(args)},
@@ -157,6 +157,38 @@ async function check() {
         assert.ok(pixels > 100, 'The guide did not paint the target border: ' + pixels);
         await save(listen,'search-guide');
         await save(overlay,'guide-frame');
+        const rows = await header.evaluate(() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1994;
+            canvas.height = 1172;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fffefa';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.strokeStyle = '#c9d6d3';
+            ctx.lineWidth = 1.5;
+            ctx.font = '15px Arial';
+            ctx.fillStyle = '#173d36';
+            ['Personal','Friends','Work','Family'].forEach((value,i) => {
+                ctx.beginPath();
+                ctx.roundRect(548,356+53*i,774,44,8);
+                ctx.stroke();
+                ctx.fillText(value,600,383+53*i);
+            });
+            return canvas.toDataURL();
+        });
+        await app.evaluate(({nativeImage},image) => {
+            global.qa.thumbnail = nativeImage.createFromDataURL(image);
+            global.qa.target = {hint:'Choose Family.',action:'highlight',box:[105,416,849,470],row:[4,4],text:'',font:'sans',task:'Choose profile'};
+        }, rows);
+        await listen.getByRole('button',{name:/Check now/}).click();
+        await listen.getByText('Choose Family.').waitFor();
+        const edges = await overlay.locator('#target').evaluate(async el => {
+            await Promise.all(el.getAnimations().map(anim => anim.finished));
+            const r = el.getBoundingClientRect();
+            return [(r.left+4)/innerWidth,(r.top+4)/innerHeight,(r.right-4)/innerWidth,(r.bottom-4)/innerHeight].map(n=>Math.round(1000*n));
+        });
+        assert.ok(edges.every((n,i)=>Math.abs(n-[275,439,663,477][i]) < 4), JSON.stringify(edges));
+        console.log('Corrected row edges in the rendered overlay:',edges);
         await button(listen,'Stop').click();
         assert.deepEqual(errors, []);
         console.log('Passed Ask search on/off with/without screen, links, Realtime toggle and Live guide function output. Highlight pixels:',pixels);

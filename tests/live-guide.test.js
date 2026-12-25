@@ -161,6 +161,19 @@ test('Guide waits for a complete spoken task, keeps it for one step and never di
     assert.equal(qa.draws.length, 2);
 });
 
+test('A changing page cannot turn a previous model suggestion into a new user goal', async t => {
+    const qa = fixture(t, { goal:'' });
+    qa.guide.start();
+    await next();
+    qa.time = 5500;
+    qa.color = 125;
+    await qa.guide.tick();
+    const context = JSON.parse(qa.requests[1].context);
+    assert.equal(context.goal, '');
+    assert.equal(context.task, '');
+    assert.equal(qa.states.at(-1).state, 'ready');
+});
+
 test('Pausing or closing discards a late response and resume captures a new frame', async t => {
     let finish;
     const qa = fixture(t, { ask: () => new Promise(resolve => { finish = resolve; }) });

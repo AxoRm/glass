@@ -11,6 +11,8 @@ const guideTool = {
             hint: { type: 'string', description: 'One short instruction for the user.' },
             task: { type: 'string', description: 'Current goal and progress.' },
             action: { type: 'string', enum: ['highlight', 'type', 'explain'] },
+            row: { type: 'array', items: { type: 'integer' },
+                description: 'For a vertical group of similar controls, [one-based target row, total visible rows in that group]. Otherwise [].' },
             box: {
                 type: 'array', items: { type: 'number' },
                 description: 'For highlight or type, [left, top, right, bottom] on the full screenshot using 0 to 1000 per axis. Use [] only for explain.',
@@ -18,7 +20,7 @@ const guideTool = {
             text: { type: 'string', description: 'Only the missing text for type. Empty string for highlight and explain.' },
             font: { type: 'string', enum: ['mono', 'sans'] },
         },
-        required: ['hint', 'task', 'action', 'box', 'text', 'font'],
+        required: ['hint', 'task', 'action', 'box', 'row', 'text', 'font'],
         additionalProperties: false,
     },
 };

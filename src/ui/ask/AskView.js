@@ -578,7 +578,7 @@ export class AskView extends LitElement {
             flex: 1 1 190px;
             min-width: 0;
             padding: 10px 14px;
-            background: color-mix(in srgb,light-dark(#fff,#0003) var(--controls-strength),transparent);
+            background: color-mix(in srgb,var(--custom-field,light-dark(#fff,#0003)) var(--controls-strength),transparent);
             border-radius: 20px;
             outline: none;
             border: none;
@@ -588,7 +588,8 @@ export class AskView extends LitElement {
             font-weight: 400;
         }
 
-        #textInput::placeholder { color: var(--placeholder); }
+        #textInput {color:var(--field-ink,var(--strong))}
+        #textInput::placeholder { color:var(--field-ink,var(--placeholder)); }
 
         :host-context([data-theme=light]) #textInput {box-shadow:inset 0 0 0 1px var(--control-edge)}
         #textInput:focus-visible {box-shadow:inset 0 0 0 1px var(--focus)}
@@ -746,9 +747,9 @@ export class AskView extends LitElement {
         .screen:has(:disabled) {opacity:.62}
         .screen input { accent-color:var(--accent); width:15px; height:15px; margin:0; }
         .text-input-container.hidden {display:none}
-        .submit-btn {background:var(--accent-fill);color:color-mix(in srgb,light-dark(#fff,#14251e) var(--text-strength),transparent); min-height:32px;}
+        .submit-btn {background:var(--accent-fill);color:color-mix(in srgb,var(--custom-on-accent,light-dark(#fff,#14251e)) var(--text-strength),transparent); min-height:32px;}
         .submit-btn .btn-label,.submit-btn .btn-icon {color:inherit}
-        .submit-btn .btn-icon {background:var(--accent-detail);color:light-dark(#fff,#14251e);opacity:var(--icons-strength)}
+        .submit-btn .btn-icon {background:var(--accent-detail);color:var(--custom-on-accent,light-dark(#fff,#14251e));opacity:var(--icons-strength)}
         @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
         .header-controls svg {color:var(--icon)}
         .copy-button svg {color:var(--ask-icon)}

@@ -33,8 +33,9 @@
     --secondary: color-mix(in srgb, light-dark(#30424c, #d9dce6) var(--text-strength), transparent);
     --muted: color-mix(in srgb, light-dark(#465865, #c1cada) var(--text-strength), transparent);
     --placeholder: color-mix(in srgb, light-dark(#536370, #b4bdce) var(--text-strength), transparent);
-    --accent-text: color-mix(in srgb, var(--accent) var(--text-strength), transparent);
-    --on-accent: color-mix(in srgb, light-dark(#fff, #152921) var(--text-strength), transparent);
+    --accent-text: color-mix(in srgb, var(--custom-accent-label,var(--accent)) var(--text-strength), transparent);
+    --accent-ink: var(--custom-on-accent,light-dark(#fff, #152921));
+    --on-accent: color-mix(in srgb, var(--accent-ink) var(--text-strength), transparent);
     --selected-text: color-mix(in srgb, var(--base-selected-text) var(--text-strength), transparent);
     --danger: color-mix(in srgb, light-dark(#a7233d, #ffb6bd) var(--text-strength), transparent);
     --guide-text: color-mix(in srgb, light-dark(#0a5142, #b1ffe2) var(--text-strength), transparent);
@@ -49,15 +50,18 @@
 
     --control-edge: color-mix(in srgb, light-dark(#87979f, #484e60) var(--controls-strength), transparent);
     --settings-edge: color-mix(in srgb, light-dark(#87979f, #404657) var(--controls-strength), transparent);
-    --field: color-mix(in srgb, var(--base-field) var(--controls-strength), transparent);
+    --field: color-mix(in srgb, var(--custom-field,var(--base-field)) var(--controls-strength), transparent);
+    --field-ink: color-mix(in srgb, var(--custom-on-field) var(--text-strength), transparent);
+    --field-icon: color-mix(in srgb, var(--custom-on-field) var(--icons-strength), transparent);
+    --field-hover: color-mix(in srgb, var(--custom-field-hover,var(--base-hover)) var(--controls-strength), transparent);
     --control-tint: color-mix(in srgb, light-dark(#13435a0d, #ffffff0d) var(--controls-strength), transparent);
     --well: color-mix(in srgb, light-dark(#e9eff1, #0f1119) var(--controls-strength), transparent);
-    --raised: color-mix(in srgb, light-dark(#e1eaed, #373d49) var(--controls-strength), transparent);
+    --raised: color-mix(in srgb, var(--custom-field,light-dark(#e1eaed, #373d49)) var(--controls-strength), transparent);
     --hover: color-mix(in srgb, var(--base-hover) var(--controls-strength), transparent);
     --badge: color-mix(in srgb, light-dark(#d9e3e7, #484f61) var(--controls-strength), transparent);
     --selected: color-mix(in srgb, var(--base-selected) var(--controls-strength), transparent);
-    --accent-fill: color-mix(in srgb, var(--accent) var(--controls-strength), transparent);
-    --accent-hover: color-mix(in srgb, light-dark(#064b3e, #c9faea) var(--controls-strength), transparent);
+    --accent-fill: color-mix(in srgb, var(--custom-accent,var(--accent)) var(--controls-strength), transparent);
+    --accent-hover: color-mix(in srgb, var(--custom-accent-hover,light-dark(#064b3e, #c9faea)) var(--controls-strength), transparent);
     --accent-detail: color-mix(in srgb, light-dark(#ffffff24, #15292114) var(--controls-strength), transparent);
     --icon: color-mix(in srgb, light-dark(#18262d, #fff) var(--icons-strength), transparent);
     --chevron: color-mix(in srgb, light-dark(#30424c, #d9dce6) var(--icons-strength), transparent);

@@ -15,11 +15,11 @@ class GlassSelect extends LitElement {
         label {font-weight:var(--label-weight,inherit);overflow-wrap:anywhere}
         button {display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0; width:100%;
             min-height:var(--field-height,34px); padding:6px 11px; cursor:var(--glass-pointer, default); font:inherit; text-align:left;
-            color:inherit; background:var(--field); border:1px solid var(--control-edge); border-radius:9px; overflow-wrap:anywhere}
+            color:var(--field-ink,inherit); background:var(--field); border:1px solid var(--control-edge); border-radius:9px; overflow-wrap:anywhere}
         button::after {content:""; flex:none; width:6px; height:6px; margin:-3px 2px 0 0;
-            border:solid var(--select-chevron,var(--chevron)); border-width:0 1.5px 1.5px 0; transform:rotate(45deg)}
+            border:solid var(--field-icon,var(--select-chevron,var(--chevron))); border-width:0 1.5px 1.5px 0; transform:rotate(45deg)}
         button[aria-expanded=true]::after {transform:rotate(225deg); margin-top:3px}
-        button:hover:not(:disabled) {background:var(--hover)}
+        button:hover:not(:disabled) {background:var(--field-hover)}
         button:focus-visible {outline:2px solid var(--focus); outline-offset:1px}
         button[aria-expanded=true] {border-color:var(--accent-fill)}
         button:disabled {color:var(--muted); cursor:var(--glass-pointer, default); background:var(--well)}

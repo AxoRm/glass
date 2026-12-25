@@ -70,7 +70,7 @@ Glass sends a snapshot of the selected display on start and on **Resume screen**
 
 - **Check now** sends a snapshot immediately, without a preview. Press **Ctrl + Alt + X** on Windows or Linux, or **⌘ + ⌥ + X** on Mac.
 - **Pause screen** pauses snapshots. Your selected audio stays on.
-- **Stop** or **Hide** ends the guide and stops its audio. Showing Glass again leaves the guide off.
+- **Hide** pauses screenshots and clears the highlight. Showing Glass again resumes screen checks unless you pressed **Pause screen** yourself. The selected audio stays on. Use **Stop** to end the session.
 
 With **GPT Realtime**, OpenAI receives the snapshots and selected audio. API charges apply. To work offline, run a vision model in LM Studio or Ollama. You only need Whisper if you enable audio.
 
@@ -91,7 +91,7 @@ Under **Settings → Controls**, **Hide Glass from supported screen captures** a
 
 **If someone can see your monitor**, click **Hide** to take the overlay off your screen. Press **Ctrl + Alt + H** on Windows or Linux, or **⌘ + ⌥ + H** on Mac, to bring it back. In the tray menu, choose **Show** followed by the app name. The default is **Show Glass**.
 
-**Hide** ends Live guide, including audio. Realtime and Transcript keep listening when hidden. Click **Stop** to end the session. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
+**Hide** pauses automatic screenshots in Live guide. Audio stays on in Live guide, Realtime and Transcript. Click **Stop** to end the session. To launch straight into the tray, see [Start in the tray](docs/HIDDEN-LAUNCH.md).
 
 ## First launch
 
@@ -173,7 +173,10 @@ Search starts off. It’s unavailable in Local only, Live guide and Transcript. 
 
 ## Control the overlay
 
-Open **Settings → Controls → Theme** to choose **Dark** or **Light**. Under **Transparency**, adjust **Background**, **Text**, **Buttons & fields** and **Icons** separately. Changes apply immediately and survive a restart. **Reset** restores all four sliders to 0% extra transparency and keeps your theme.
+Open **Settings → Controls** and choose **Dark** or **Light**.
+
+- **Colors** · Select **Accent** for primary actions or **Buttons & fields** for secondary controls. Drag in the square, move the **Hue** slider or enter a six-digit hex color. Each theme saves its own colors. **Reset** restores this theme’s colors.
+- **Transparency** · Set the background, text, controls and icons independently from 0% to 100%. At 100% a layer becomes invisible. If you lose sight of the controls, right-click the Glass tray icon and choose **Reset transparency**. This keeps your theme and colors.
 
 | What you want to do | How to do it |
 | --- | --- |

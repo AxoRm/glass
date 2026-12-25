@@ -114,6 +114,52 @@ async function check() {
         await save(header, 'light-header');
         await save(ask, 'light-ask');
         await save(listen, 'light-guide');
+        const choose = async code => {
+            const field = settings.getByRole('textbox',{name:'Hex',exact:true});
+            await field.fill(code);
+            await field.press('Enter');
+        };
+        const applied = async (target, hex) => header.waitForFunction(([key, code]) =>
+            document.documentElement.style.getPropertyValue('--custom-' + key) === code, [target, hex]);
+        await button(settings,'Accent').click();
+        await choose('#1F61C3');
+        await applied('accent','#1f61c3');
+        const square = settings.getByRole('slider',{ name:'Saturation and brightness' });
+        await square.press('ArrowDown');
+        await settings.getByRole('slider',{ name:'Hue',exact:true }).fill('281');
+        await square.scrollIntoViewIfNeeded();
+        const bounds = await square.boundingBox();
+        assert.ok(Math.abs(bounds.width - bounds.height) < 1);
+        await settings.mouse.move(bounds.x + bounds.width/2, bounds.y + bounds.height/2);
+        await settings.mouse.down();
+        await settings.mouse.move(bounds.x + bounds.width * .8, bounds.y + bounds.height * .25,{ steps:5 });
+        const liveColor = await settings.getByRole('textbox',{name:'Hex',exact:true}).inputValue();
+        await applied('accent',liveColor.toLowerCase());
+        const stored = () => settings.evaluate(async () => (await window.api.settingsView.getDisplay()).colors.light);
+        assert.notEqual((await stored()).accent,liveColor.toLowerCase());
+        await settings.mouse.up();
+        await settings.waitForFunction(async code => (await window.api.settingsView.getDisplay()).colors.light.accent === code,liveColor.toLowerCase());
+        await save(settings,'colors-picker');
+        await choose('1F61C3');
+        await button(settings,'Buttons & fields').click();
+        await choose('#FFEDBB');
+        await applied('field','#ffedbb');
+        assert.deepEqual(await ask.locator('#textInput').evaluate(el => {
+            const context = document.createElement('canvas').getContext('2d');
+            context.fillStyle = getComputedStyle(el).backgroundColor;
+            context.fillRect(0,0,1,1);
+            return [...context.getImageData(0,0,1,1).data];
+        }),[255,237,187,255]);
+        await save(ask,'colors-ask');
+        await save(header,'colors-header');
+        await button(settings,'Buttons & fields').click();
+        await radio('Dark').click();
+        await applied('accent','');
+        await radio('Light').click();
+        await applied('accent','#1f61c3');
+        await button(settings,'Reset colors').click();
+        await applied('accent','');
+        await applied('field','');
         for (const page of [ask, listen, settings]) assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light');
         await checkLayout(app, settings);
         const amounts = [0,0,0,0];
@@ -124,15 +170,22 @@ async function check() {
             amounts[i] = 1;
             await levels(header, amounts);
             await track.press('End');
-            amounts[i] = 80;
+            amounts[i] = 100;
             await levels(header, amounts);
-            assert.equal(await track.getAttribute('aria-valuetext'), '80%');
+            assert.equal(await track.getAttribute('aria-valuetext'), '100%');
         }
         const panelState = await settings.locator('settings-view').evaluate(el => el.getReleaseState());
         assert.ok(panelState.canRelease, JSON.stringify(panelState));
         assert.equal(await reset.isEnabled(), true);
         await save(settings, 'max-transparency');
         await save(header, 'max-header');
+        await app.evaluate(({ app }) => {
+            const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+            req('./src/bridge/internalBridge').emit('display:reset');
+        });
+        await levels(header,zeros);
+        await settings.locator('#background[aria-valuetext="0%"]').waitFor();
+        await slider(settings,'Icons').press('End');
         await reset.click();
         await levels(header, zeros);
         assert.equal(await radio('Light').isChecked(), true);
@@ -145,7 +198,7 @@ async function check() {
         assert.equal((await settings.evaluate(() => window.api.settingsView.getDisplay())).transparency.background, 0);
         await settings.mouse.up();
         const drag = Number(await bg.inputValue());
-        assert.ok(drag > 36 && drag < 65, String(drag));
+        assert.ok(drag > 55 && drag < 75, String(drag));
         await settings.waitForFunction(async n => (await window.api.settingsView.getDisplay()).transparency.background === n, drag);
         await reset.click();
         await radio('Dark').click();

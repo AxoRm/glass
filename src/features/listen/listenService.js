@@ -134,8 +134,22 @@ class ListenService {
                     });
                     const stop = () => { if (this.active === run) this.closeSession(); };
                     const changed = (_event, target) => { if (String(target.id) === display.id) stop(); };
+                    const hide = () => {
+                        if (this.active !== run || run.guide.paused) return;
+                        run.resumeGuide = true;
+                        run.guide.pause();
+                    };
+                    const show = () => {
+                        if (this.active !== run || !run.resumeGuide || !win.isVisible()) return;
+                        run.resumeGuide = false;
+                        run.guide.start();
+                    };
+                    run.startGuide = () => {
+                        run.resumeGuide = true;
+                        show();
+                    };
                     const events = [
-                        [win, 'hide', stop], [win, 'closed', stop], [win.webContents, 'render-process-gone', stop],
+                        [win, 'hide', hide], [win, 'show', show], [win, 'closed', stop], [win.webContents, 'render-process-gone', stop],
                         [win.webContents, 'did-start-loading', stop], [powerMonitor, 'lock-screen', stop],
                         [powerMonitor, 'suspend', stop], [screen, 'display-removed', changed],
                         [screen, 'display-metrics-changed', changed],
@@ -206,7 +220,7 @@ class ListenService {
             if (this.active !== run) return;
             if (screenOnly) {
                 this.sendToRenderer('listen:state', { phase: 'active' });
-                run.guide.start();
+                run.startGuide();
                 return;
             }
             if (source !== 'mic' && process.platform !== 'win32') {
@@ -317,7 +331,7 @@ class ListenService {
             if (run.seen.size === (run.source === 'both' ? 2 : 1)) {
                 clearTimeout(run.timeout);
                 this.sendToRenderer('listen:state', { phase: 'active' });
-                run.guide?.start();
+                run.startGuide?.();
             }
         } catch (error) {
             this.fail(run, error);

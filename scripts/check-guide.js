@@ -294,9 +294,24 @@ async function check() {
         await listen.getByText('Screen read', { exact: true }).waitFor();
         await header.locator('.hide').click();
         await pause(250);
-        assert.equal(await getOverlay(), null);
-        assert.equal(await app.evaluate(() => !!global.qa.req('./src/features/listen/listenService').active), false);
+        assert.equal((await getOverlay()).visible, false);
+        assert.ok(await app.evaluate(() => global.qa.req('./src/features/listen/listenService').active?.guide.paused));
+        const hiddenCaptures = await count();
+        const requests = () => app.evaluate(() => global.qa.requests.length);
+        const hiddenRequests = await requests();
+        await pause(1800);
+        assert.equal(await count(), hiddenCaptures);
         await app.evaluate(() => global.qa.req('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
+        await listen.getByText('Screen read', {exact:true}).waitFor();
+        assert.equal(await requests(), hiddenRequests + 1);
+        assert.ok((await getOverlay()).visible);
+        await button(listen,'Pause screen').click();
+        await header.locator('.hide').click();
+        await pause(500);
+        await app.evaluate(() => global.qa.req('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
+        await button(listen,'Resume screen').waitFor();
+        assert.equal(await requests(), hiddenRequests + 1);
+        await button(listen,'Stop').click();
         await button(listen, 'Done').click();
         await activate();
         await start();
@@ -315,7 +330,10 @@ async function check() {
             const windows = qa.req('./src/window/windowManager').windowPool;
             qa.shown = [];
             for (const [name, win] of windows) win.on('show', () => qa.shown.push(name));
-            qa.req('./src/features/common/ai/providers/device').answer = async function* () {
+            const device = qa.req('./src/features/common/ai/providers/device');
+            const answer = device.answer;
+            device.answer = async function* () {
+                device.answer = answer;
                 await new Promise(resolve => { qa.finish = resolve; });
                 yield '{"hint":"Late response","box":[10,10,40,40]}';
             };
@@ -334,11 +352,14 @@ async function check() {
         assert.deepEqual(burst, [], 'A repeated hide shortcut reopened Glass');
         await pause(650);
         assert.deepEqual(await app.evaluate(() => global.qa.shown), []);
-        assert.equal(await getOverlay(), null);
+        assert.equal((await getOverlay()).visible, false);
         await app.evaluate(() => global.qa.hotkey());
-        await button(listen, 'Done').waitFor();
+        await listen.getByText('Screen read', { exact: true }).waitFor();
         await listen.getByText('Run the function to check the total.', { exact: true }).waitFor();
         assert.equal(await listen.getByText('Late response').count(), 0);
+        assert.ok(await app.evaluate(() => !!global.qa.req('./src/features/listen/listenService').active));
+        await button(listen, 'Stop').click();
+        await button(listen, 'Done').waitFor();
         assert.equal(await app.evaluate(() => !!global.qa.req('./src/features/listen/listenService').active), false);
         assert.deepEqual(errors, []);
         console.log('Passed Live guide capture protection, inline text, highlight, focus, copy, pause, screen updates, voice, mute, stop and hide.');

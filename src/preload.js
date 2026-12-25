@@ -11,11 +11,15 @@ if (window.location?.protocol === 'file:') {
     const root = document.documentElement;
     if (!root) return;
     root.dataset.theme = display.theme;
+    for (const [name, value] of Object.entries(display.paint)) {
+      root.style.setProperty('--custom-' + name, value || '');
+    }
     for (const [layer, amount] of Object.entries(display.transparency)) {
       root.style.setProperty('--' + layer + '-strength', (100 - amount) + '%');
     }
   };
   ipcRenderer.on('display:changed', (_, display) => applyDisplay(display));
+  ipcRenderer.on('display:reset', () => window.dispatchEvent(new Event('glass-display-reset')));
   ipcRenderer.invoke('display:get').then(display => applyDisplay(latest ?? display));
   window.addEventListener('DOMContentLoaded', () => { if (latest) applyDisplay(latest); }, { once: true });
 }
@@ -394,6 +398,7 @@ contextBridge.exposeInMainWorld('api', {
     getDisplay: () => ipcRenderer.invoke('display:get'),
     setDisplay: (key, value) => ipcRenderer.invoke('display:set', key, value),
     previewTransparency: value => ipcRenderer.send('display:preview', value),
+    previewColors: value => ipcRenderer.send('display:preview', value, 'colors'),
     getPointerMatch: () => ipcRenderer.invoke('settings:get-pointer-match'),
     setPointerMatch: enabled => ipcRenderer.invoke('settings:set-pointer-match', enabled),
     onPointerMatch: callback => {

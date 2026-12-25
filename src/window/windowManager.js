@@ -148,6 +148,7 @@ function setupTray() {
             { label: `Show ${label}`, click: () => shortcutsService.toggleAllWindowsVisibility(true) },
             { label: `Hide ${label}`, click: () => shortcutsService.toggleAllWindowsVisibility(false) },
             { label: 'Instructions', click: openLoginPage },
+            { label: 'Reset transparency', click: () => internalBridge.emit('display:reset') },
             { label: muted.mic ? 'Unmute microphone' : 'Mute microphone', visible: active && ['both','mic'].includes(source), click: () => listen.toggleInput('mic') },
             { label: muted.system ? 'Unmute system audio' : 'Mute system audio', visible: active && ['both','system'].includes(source), click: () => listen.toggleInput('system') },
             { label: 'Stop listening', visible: active, click: () => listen.closeSession() },

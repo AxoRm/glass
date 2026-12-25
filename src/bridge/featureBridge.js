@@ -23,7 +23,8 @@ module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
   initialize() {
     const windows = require('../window/windowManager');
-    registerDisplaySettings({ ipcMain, nativeTheme }, windows.windowPool, new Store({ name: 'glass-display' }));
+    const resetDisplay = registerDisplaySettings({ ipcMain, nativeTheme }, windows.windowPool, new Store({ name: 'glass-display' }));
+    require('./internalBridge').on('display:reset', resetDisplay);
     require('../window/pointerMatch').registerPointerMatch({ app, ipcMain, BrowserWindow }, windows);
     // Settings Service
     ipcMain.handle('settings:getPresets', async () => await settingsService.getPresets());

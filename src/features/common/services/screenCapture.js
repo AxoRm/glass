@@ -20,7 +20,8 @@ async function captureScreen(displayId, sample = false) {
         if (image.getSize().width > width) image = image.resize({ width, quality: 'best' });
         const base64 = image.toJPEG(78).toString('base64');
         if (base64.length <= 640000) return { base64, displayId: source.display_id || id, ...image.getSize(),
-            ...(sample ? { sample: image.resize({ width: 160, height: 90, quality: 'good' }).toBitmap() } : {}) };
+            ...(sample ? { sample: image.resize({ width: 160, height: 90, quality: 'good' }).toBitmap(),
+                bitmap: () => image.toBitmap() } : {}) };
     }
     throw new Error('The screenshot is too large. Try a smaller display.');
 }

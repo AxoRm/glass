@@ -40,9 +40,9 @@ export class ListenView extends LitElement {
         section.setup > * {flex-shrink:0}
         header,footer,.row {display:flex; align-items:center; justify-content:space-between; gap:10px;}
         header {font-size:17px;font-weight:600;flex-wrap:wrap}
-        button {font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; background:color-mix(in srgb,light-dark(#fff,#2c303e) var(--controls-strength),transparent);
-            color:inherit; border:1px solid var(--control-edge); cursor:var(--glass-pointer, default);}
-        button:hover {background:var(--hover)}
+        button {font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; background:color-mix(in srgb,var(--custom-field,light-dark(#fff,#2c303e)) var(--controls-strength),transparent);
+            color:var(--field-ink,inherit); border:1px solid var(--control-edge); cursor:var(--glass-pointer, default);}
+        button:hover {background:var(--field-hover)}
         button[aria-pressed=true],.start {background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill);font-weight:600}
         button:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
         button:disabled {opacity:.55;cursor:var(--glass-pointer, default)}
@@ -50,9 +50,9 @@ export class ListenView extends LitElement {
         .modes.choose {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
         .choose button {padding:7px 3px;white-space:normal;overflow-wrap:anywhere}
         .guide-goal {display:grid;gap:5px;color:var(--secondary)}
-        .guide-goal input {font:inherit;color:inherit;min-width:0;background:var(--field);border:1px solid var(--control-edge);
+        .guide-goal input {font:inherit;color:var(--field-ink,inherit);min-width:0;background:var(--field);border:1px solid var(--control-edge);
             border-radius:9px;padding:8px 10px}
-        .guide-goal input::placeholder {color:var(--placeholder)}
+        .guide-goal input::placeholder {color:var(--field-ink,var(--placeholder))}
         .guide-goal input:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
         .guide-note {color:var(--muted);font-size:13px;overflow-wrap:anywhere}
         .guide-head {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -105,7 +105,9 @@ export class ListenView extends LitElement {
         .close {color:color-mix(in srgb,light-dark(#18262d,#f6f7fa) var(--icons-strength),transparent);font-size:18px;padding:0;width:30px;height:30px}
         .views {min-height:0;flex:1;overflow:auto}
         .screen {display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
-        .screen kbd {font:12px system-ui;color:var(--muted)}
+        .screen kbd {font:12px system-ui;color:var(--field-ink,var(--muted))}
+        .inputs button:not(.muted) kbd {color:var(--field-ink,var(--muted))}
+        button.stop {background:var(--well)}
         .preview {min-height:min-content;display:grid;grid-template-rows:auto minmax(96px,1fr) auto;gap:7px;flex:1 0 auto}
         .preview img {contain:size;min-width:0;min-height:0;width:100%;height:100%;object-fit:contain;background:var(--well);border-radius:8px}
         .preview button {flex:1;min-width:0;overflow-wrap:anywhere}
@@ -326,7 +328,7 @@ export class ListenView extends LitElement {
             ${missing ? html`<p class="error" role="status">${missing}</p>` : html`
                 <p class="guide-note">${local ? 'Your computer processes' : 'OpenAI receives'} screenshots${audio ? ' and audio' : ''}.
                     Up to one automatic snapshot every 5 seconds.${local ? '' : ' API charges apply.'}
-                    ${audio ? 'Ask before listening.' : ''} Hiding Glass stops the guide.</p>`}
+                    ${audio ? 'Ask before listening.' : ''} Hide pauses the screen${audio ? ', audio stays on' : ''}.</p>`}
             <button class="start" ?disabled=${!!missing} @click=${this.start}>Start Live guide</button>
         `;
     }

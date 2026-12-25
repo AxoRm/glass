@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { refineBounds } = require('../src/features/listen/guideBounds');
+const { parseStep } = require('../src/features/listen/liveGuide');
+
+function makeRows(width, height, dark = false, expanded = false) {
+    const pixels = Buffer.alloc(width * height * 4, dark ? 24 : 251);
+    const left = Math.round(width * (expanded ? .042 : .275));
+    const right = Math.round(width * (expanded ? .85 : .663));
+    const rows = [];
+    function border(x, y) {
+        const offset = (y * width + x) * 4;
+        pixels.fill(dark ? 84 : 223, offset, offset + 3);
+    }
+    for (let n = 0; n < 4; n++) {
+        const top = Math.round(height * (expanded ? .426 + .108 * n : .304 + .045 * n));
+        const bottom = top + Math.round(height * (expanded ? .089 : .037));
+        for (let x = left + 6; x <= right - 6; x++) {
+            border(x, top);
+            border(x, bottom);
+        }
+        for (let y = top + 5; y < bottom - 4; y++) {
+            border(left, y);
+            border(right, y);
+        }
+        rows.push([left / width, top / height, right / width, bottom / height].map(v => 1000 * v));
+    }
+    return { width, height, bitmap: () => pixels, rows };
+}
+
+function checkBounds(actual, expected, tolerance = 3) {
+    assert.ok(actual.every((n, i) => Math.abs(n - expected[i]) < tolerance), JSON.stringify({ actual, expected }));
+}
+
+test('Guide fits a wide estimate to the intended row across display sizes', () => {
+    for (const [width, height] of [[1994,1172],[1280,720],[1920,1080],[1366,768],[1600,1200]]) {
+        const frame = makeRows(width, height);
+        checkBounds(refineBounds(frame, [105,416,849,470], [4,4]), frame.rows[3]);
+        checkBounds(refineBounds(frame, [105,416,849,470]), frame.rows[3]);
+        checkBounds(refineBounds(frame, [107,396,815,455], [4,4]), frame.rows[3]);
+        checkBounds(refineBounds(frame, [135,297,815,356], [1,4]), frame.rows[0]);
+    }
+});
+
+test('Guide matches a zoomed group on a dark background and avoids unrelated groups', () => {
+    const frame = makeRows(1902,978,true,true);
+    checkBounds(refineBounds(frame,[40,550,910,650],[2,4]),frame.rows[1]);
+    const unrelated = [50,70,900,120];
+    assert.deepEqual(refineBounds(frame,unrelated,[2,4]),unrelated);
+    const small = [128,297,160,343];
+    assert.deepEqual(refineBounds(frame,small,[1,4]),small);
+    const flat = {width:1000,height:500,bitmap:()=>Buffer.alloc(2000000)};
+    assert.deepEqual(refineBounds(flat,unrelated,[1,4]),unrelated);
+});
+
+test('Invalid row hints cannot select a different row', () => {
+    for (const row of [[0,3], [3,2], [1,1], [1,99], [1.5,2], ['2',3], [], 1]) {
+        assert.equal(parseStep(JSON.stringify({hint:'Save',row})).row,null);
+    }
+});

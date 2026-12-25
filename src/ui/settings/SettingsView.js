@@ -2,6 +2,7 @@ import { html, svg, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
 import { connectOllama } from '../app/connectOllama.js';
 import { labels, textLevels, resolveEffort } from '../../features/common/ai/reasoning.js';
 import '../GlassSelect.js';
+import './ColorPicker.js';
 
 const api = window.api.settingsView;
 const panels = ['Models', 'Local', 'Providers', 'Controls'];
@@ -25,12 +26,12 @@ export class SettingsView extends LitElement {
             background:var(--surface); border:1px solid var(--edge); border-radius:17px}
         header,nav,footer,.row {display:flex; align-items:center; justify-content:space-between; gap:8px}
         header {font-size:18px;font-weight:600; padding-left:3px; --glass-grip:1; -webkit-app-region:var(--glass-drag-region, drag); user-select:none}
-        button,input {font:inherit; border:1px solid var(--settings-edge); background:var(--field); color:inherit;
+        button,input {font:inherit; border:1px solid var(--settings-edge); background:var(--field); color:var(--field-ink,inherit);
             padding:7px 10px; min-height:34px; min-width:0; border-radius:9px}
         button {cursor:var(--glass-pointer, default); font-weight:550; flex-shrink:0}
-        input::placeholder {color:var(--placeholder)}
+        input::placeholder {color:var(--field-ink,var(--placeholder))}
         .row glass-select,.row input:not([type=checkbox]) {flex:1; width:0}
-        button:hover {background:var(--hover)}
+        button:hover {background:var(--field-hover)}
         button.close {--glass-grip:0; -webkit-app-region:no-drag; padding:0 10px; font-size:19px; line-height:1; border:none; background:color-mix(in srgb,light-dark(#e9eff1,#292d39) var(--controls-strength),transparent)}
         :focus-visible {outline:2px solid var(--focus); outline-offset:1px}
         :disabled {opacity:.55;cursor:var(--glass-pointer, default)}
@@ -91,7 +92,7 @@ export class SettingsView extends LitElement {
         .themes input {width:16px;height:16px;flex:none;margin:0 0 0 auto;min-height:0;padding:0;outline:none;accent-color:var(--accent)}
         .themes svg {flex:none}
         .restore {padding:3px 7px;min-height:28px;border:none;background:transparent;color:var(--accent);font-size:12px}
-        .sliders {display:grid;align-items:center;grid-template-columns:max-content minmax(60px,1fr) 4ch;column-gap:12px;
+        .sliders {display:grid;align-items:center;grid-template-columns:max-content minmax(60px,1fr) 5ch;column-gap:12px;
             font-variant-numeric:tabular-nums}
         .slider {display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center}
         .sliders label {margin:0;font-weight:400;line-height:1.35}
@@ -157,6 +158,7 @@ export class SettingsView extends LitElement {
         super();
         this.tab = '';
         this.reload = () => this.load();
+        this.restoreDisplay = async () => { this.display = await api.getDisplay(); };
         this.onShow = () => { this.visible = true; this.watchProcesses(); };
         this.onHide = () => { this.visible = false; this.watchProcesses(); };
         this.escape = e => { if (e.key === 'Escape') api.hideSettingsWindow(); };
@@ -168,6 +170,7 @@ export class SettingsView extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         window.addEventListener('keydown', this.escape);
+        window.addEventListener('glass-display-reset', this.restoreDisplay);
         window.addEventListener('glass-window-shown', this.onShow);
         window.addEventListener('glass-window-hidden', this.onHide);
         for (const event of ['SettingsUpdated','ShortcutsUpdated','PresetsUpdated','UserStateChanged']) api['on' + event](this.reload);
@@ -180,6 +183,7 @@ export class SettingsView extends LitElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         window.removeEventListener('keydown', this.escape);
+        window.removeEventListener('glass-display-reset', this.restoreDisplay);
         window.removeEventListener('glass-window-shown', this.onShow);
         window.removeEventListener('glass-window-hidden', this.onHide);
         clearInterval(this.processTimer);
@@ -514,6 +518,9 @@ export class SettingsView extends LitElement {
                         @change=${() => this.saveDisplay('theme', id)}>
                 </label>`)}
             </div>
+            <glass-color-picker .theme=${theme} .colors=${this.display.colors} .defaults=${this.display.defaults}
+                @color-change=${({ detail }) => detail.commit ? this.saveDisplay('colors', detail.colors) : api.previewColors(detail.colors)}>
+            </glass-color-picker>
             <div class="row"><h2 id="transparency-heading">Transparency</h2>
                 <button class="restore" aria-label="Reset transparency" ?disabled=${!changed}
                     @click=${() => this.saveDisplay('transparency', Object.fromEntries(Object.keys(layers).map(key => [key, 0])))}>Reset</button>

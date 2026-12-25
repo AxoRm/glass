@@ -18,13 +18,17 @@ export class MainHeader extends LitElement {
             padding:0 7px; color:inherit; border:0; border-radius:18px; font:inherit; font-weight:550; background:none; cursor:var(--glass-pointer, default); --glass-grip:0; -webkit-app-region:no-drag; }
         button:hover, button[aria-expanded=true] {background:color-mix(in srgb,light-dark(#d6e5e9,#383d4b) var(--controls-strength),transparent)}
         button:focus-visible {outline:2px solid var(--focus);outline-offset:0}
-        .listen-button {background:var(--raised);min-width:72px}
+        .listen-button {background:var(--raised);color:var(--field-ink,inherit);min-width:72px}
+        .listen-button:not(.active) svg {color:var(--field-icon,var(--icon))}
+        .listen-button:not(.active):hover {background:var(--field-hover)}
         .listen-button.active {background:color-mix(in srgb,#8c3047 var(--controls-strength),transparent);color:color-mix(in srgb,white var(--text-strength),transparent)}
         .ask-action {background:var(--accent-fill);color:var(--on-accent)}
-        .ask-action:hover {background:color-mix(in srgb,light-dark(#064b3e,#cafbeb) var(--controls-strength),transparent)}
+        .ask-action:hover {background:color-mix(in srgb,var(--custom-accent-hover,light-dark(#064b3e,#cafbeb)) var(--controls-strength),transparent)}
         .ask-action,.hide {flex:1; padding:0 3px}
         .hide {flex-grow:1.07;}
-        .match-cursor {flex:0 0 113px; padding:0 5px; background:color-mix(in srgb,light-dark(#e9eff1,#2b303d) var(--controls-strength),transparent); font-size:12px; white-space:nowrap; gap:5px}
+        .match-cursor {flex:0 0 113px; padding:0 5px; color:var(--field-ink,inherit);background:color-mix(in srgb,var(--custom-field,light-dark(#e9eff1,#2b303d)) var(--controls-strength),transparent); font-size:12px; white-space:nowrap; gap:5px}
+        .match-cursor:hover {background:var(--field-hover)}
+        .match-cursor[aria-pressed=false] strong {color:var(--text)}
         .match-cursor strong {min-width:25px; padding:2px 0; border-radius:9px; font-size:11px; background:var(--badge)}
         .match-cursor[aria-pressed=true] {background:var(--accent-fill);color:var(--on-accent)}
         .match-cursor[aria-pressed=true]:hover {background:var(--accent-hover)}

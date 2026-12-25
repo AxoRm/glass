@@ -56,7 +56,7 @@ export class ShortcutSettingsView extends LitElement {
         .shortcut-input{inline-size:120px;background:var(--field);
             border:1px solid var(--control-edge);border-radius:4px;
             padding:4px 6px;font:11px 'SF Mono','Menlo',monospace;
-            color:var(--text);text-align:right;margin-left:auto;}
+            color:var(--field-ink,var(--text));text-align:right;margin-left:auto;}
         .shortcut-input:focus,.shortcut-input.capturing{
             outline:none;border-color:var(--accent-fill);
             box-shadow:0 0 0 1px rgba(0,122,255,.3);}
