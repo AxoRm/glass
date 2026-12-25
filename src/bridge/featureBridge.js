@@ -62,6 +62,10 @@ module.exports = {
     ipcMain.handle('settings:has-completed-model-setup', async () => (await settingsService.getSettings()).modelSetupCompleted === true);
     ipcMain.handle('settings:complete-model-setup', () => settingsService.saveSettings({ modelSetupCompleted: true }));
     ipcMain.handle('settings:get-tray', () => traySettings.getSettings());
+    ipcMain.handle('settings:set-tray-visible', (event, visible) => {
+        if (windows.windowPool.get('settings')?.webContents !== event.sender) return false;
+        return traySettings.setVisible(visible);
+    });
     ipcMain.handle('settings:set-tray-name', (_, name) => traySettings.setName(name));
     ipcMain.handle('settings:choose-tray-icon', event => traySettings.chooseIcon(BrowserWindow.fromWebContents(event.sender)));
     ipcMain.handle('settings:reset-tray', () => traySettings.reset());

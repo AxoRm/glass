@@ -77,7 +77,7 @@ async function check() {
     try {
         let header = await app.firstWindow();
         await button(header, 'Skip for now').click({timeout:18000});
-        const settings = await panel(app, 'settings');
+        let settings = await panel(app, 'settings');
         await button(settings, 'Controls').click();
         const reset = button(settings, 'Reset transparency');
         await reset.waitFor();
@@ -111,6 +111,55 @@ async function check() {
         if (!await native.evaluate(win => win.isVisible())) await button(header, 'Settings').click();
         await native.dispose();
         await save(settings, 'light-controls');
+        const tray = () => settings.getByRole('checkbox', { name:'Show tray icon', exact:true });
+        const traySaved = visible => settings.waitForFunction(async visible => {
+            const box = document.querySelector('settings-view')?.shadowRoot?.querySelector('[aria-describedby="tray-help"]');
+            return box && !box.disabled && box.checked === visible && (await window.api.settingsView.getTraySettings()).showTrayIcon === visible;
+        },visible);
+        assert.ok(await tray().isChecked());
+        assert.equal(await header.evaluate(() => window.api.settingsView.setTrayVisible(false)), false);
+        assert.equal((await settings.evaluate(() => window.api.settingsView.setTrayVisible('false'))).success, false);
+        await app.evaluate(({ app, Tray }) => {
+            const req = (typeof require === 'function' ? require : process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json'))('node:module').createRequire(app.getAppPath() + '/package.json');
+            const events = req('./src/bridge/internalBridge');
+            const counts = () => ['listen:active','listen:mute','tray:appearance-changed'].map(key => events.listenerCount(key));
+            const qa = global.trayCheck = { destroyed:0, tips:[], events, counts, before:counts() };
+            const destroy = Tray.prototype.destroy;
+            const tooltip = Tray.prototype.setToolTip;
+            Tray.prototype.destroy = function () {
+                destroy.call(this);
+                if (this.isDestroyed()) qa.destroyed++;
+            };
+            Tray.prototype.setToolTip = function (text) {
+                qa.tips.push(text);
+                tooltip.call(this,text);
+            };
+        });
+        await tray().press('Space');
+        await traySaved(false);
+        await tray().evaluate(input => input.scrollIntoView({block:'center'}));
+        await save(settings,'tray-off');
+        await app.evaluate(() => {
+            global.trayCheck.events.emit('listen:active',true,'both');
+            global.trayCheck.events.emit('listen:mute',{mic:true});
+        });
+        assert.deepEqual(await app.evaluate(() => global.trayCheck.tips),[]);
+        await tray().check();
+        await traySaved(true);
+        assert.deepEqual(await app.evaluate(() => global.trayCheck.tips),['Glass · Listen · Mic off']);
+        await app.evaluate(() => global.trayCheck.events.emit('listen:active',false));
+        await save(settings,'tray-on');
+        for (const visible of [false,true,false]) {
+            await tray().setChecked(visible);
+            await traySaved(visible);
+        }
+        const cycle = await app.evaluate(() => {
+            const qa = global.trayCheck;
+            return {destroyed:qa.destroyed,counts:qa.counts(),before:qa.before};
+        });
+        assert.equal(cycle.destroyed,3);
+        assert.deepEqual(cycle.counts,cycle.before);
+        await settings.locator('.appearance').evaluate(node => node.scrollIntoView({block:'start'}));
         await save(header, 'light-header');
         await save(ask, 'light-ask');
         await save(listen, 'light-guide');
@@ -227,6 +276,13 @@ async function check() {
         await header.locator('.ask-action').waitFor({ timeout:15000 });
         await levels(header, restored);
         assert.equal(await header.evaluate(() => document.documentElement.dataset.theme), 'light');
+        assert.equal(await header.evaluate(async () => (await window.api.settingsView.getTraySettings()).showTrayIcon),false);
+        await app.evaluate(({app}) => app.emit('second-instance', {}, [process.execPath], process.cwd()));
+        settings = await panel(app,'settings');
+        await traySaved(false);
+        await tray().check();
+        await traySaved(true);
+        console.log('Passed tray removal, active audio status, repeated toggles, restart and restore.');
         assert.deepEqual(errors, []);
         console.log('Passed theme defaults, keyboard, layout, independent opacity, live preview, reset, menus and restart.');
     } catch (error) {

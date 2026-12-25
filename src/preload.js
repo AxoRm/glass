@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 ipcRenderer.on('window:hidden', () => window.dispatchEvent(new Event('glass-window-hidden')));
 ipcRenderer.on('window:shown', () => window.dispatchEvent(new Event('glass-window-shown')));
+ipcRenderer.on('settings:open-controls', () => window.dispatchEvent(new Event('glass-open-controls')));
 
 if (window.location?.protocol === 'file:') {
   let latest;
@@ -446,6 +447,7 @@ contextBridge.exposeInMainWorld('api', {
     getAiProxyUrl: () => ipcRenderer.invoke('settings:get-ai-proxy-url'),
     setAiProxyUrl: (value) => ipcRenderer.invoke('settings:set-ai-proxy-url', value),
     getTraySettings: () => ipcRenderer.invoke('settings:get-tray'),
+    setTrayVisible: visible => ipcRenderer.invoke('settings:set-tray-visible', visible),
     setTrayName: name => ipcRenderer.invoke('settings:set-tray-name', name),
     chooseTrayIcon: () => ipcRenderer.invoke('settings:choose-tray-icon'),
     resetTray: () => ipcRenderer.invoke('settings:reset-tray'),

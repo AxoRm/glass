@@ -6,7 +6,7 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const internalBridge = require('../../bridge/internalBridge');
 
-const store = new Store({ name: 'glass-tray', defaults: { name: 'Glass', iconDataUrl: '', systemIconId: '' } });
+const store = new Store({ name: 'glass-tray', defaults: { name: 'Glass', iconDataUrl: '', systemIconId: '', showTrayIcon: true } });
 const defaultIcon = () => nativeImage.createFromPath(path.join(__dirname, '../../ui/assets/logo.png'));
 let choosing = false;
 const extensions = process.platform === 'win32' ? ['png', 'jpg', 'jpeg', 'ico'] : ['png', 'jpg', 'jpeg'];
@@ -23,7 +23,8 @@ function getSettings(includeWindows = true) {
     let icon = saved.iconDataUrl ? nativeImage.createFromDataURL(saved.iconDataUrl) : nativeImage.createEmpty();
     const customIcon = !icon.isEmpty();
     if (!customIcon) icon = defaultIcon();
-    const settings = { name, iconDataUrl: icon.toDataURL(), customIcon, systemIconId: customIcon ? saved.systemIconId || '' : '' };
+    const settings = { name, iconDataUrl: icon.toDataURL(), customIcon, systemIconId: customIcon ? saved.systemIconId || '' : '',
+        showTrayIcon: saved.showTrayIcon !== false };
     if (includeWindows) settings.windows = require('./windowsIdentity').getStatus(settings);
     return settings;
 }
@@ -87,6 +88,15 @@ function save(settings) {
     }
 }
 
+function isVisible() {
+    return store.get('showTrayIcon') !== false;
+}
+
+function setVisible(showTrayIcon) {
+    if (typeof showTrayIcon !== 'boolean') return { success: false, error: 'Invalid tray icon setting.' };
+    return save({ showTrayIcon });
+}
+
 function setName(value) {
     const name = typeof value === 'string' ? value.trim() : '';
     if (!name || name.length > 64 || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name)) {
@@ -126,4 +136,4 @@ function reset() {
     return save({ name: 'Glass', iconDataUrl: '', systemIconId: '' });
 }
 
-module.exports = { getSettings, setName, chooseIcon, getSystemIcons, setSystemIcon, reset };
+module.exports = { getSettings, isVisible, setVisible, setName, chooseIcon, getSystemIcons, setSystemIcon, reset };

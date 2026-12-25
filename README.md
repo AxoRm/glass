@@ -177,6 +177,7 @@ Open **Settings → Controls** and choose **Dark** or **Light**.
 
 - **Colors** · Select **Accent** for primary actions or **Buttons & fields** for secondary controls. Drag in the square, move the **Hue** slider or enter a six-digit hex color. Each theme saves its own colors. **Reset** restores this theme’s colors.
 - **Transparency** · Set the background, text, controls and icons independently from 0% to 100%. At 100% a layer becomes invisible. If you lose sight of the controls, right-click the Glass tray icon and choose **Reset transparency**. This keeps your theme and colors.
+- **Show tray icon** · Turn this off to remove the icon from the system tray or Mac menu bar. Glass remembers the setting. Use the **Show or hide Glass** shortcut to bring back the panel. If the icon is off, opening Glass again while it’s running brings up **Controls**, where you can reset transparency or turn the icon back on.
 
 | What you want to do | How to do it |
 | --- | --- |

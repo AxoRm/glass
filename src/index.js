@@ -41,8 +41,9 @@ if (require('electron-squirrel-startup')) {
 
 const { app, BrowserWindow, shell, ipcMain, dialog, desktopCapturer, session } = require('electron');
 const identity = require('./features/settings/windowsIdentity');
-if (identity.redirectIfPrepared(require('./features/settings/traySettings').getSettings(false))) return;
-const { createWindows } = require('./window/windowManager.js');
+const traySettings = require('./features/settings/traySettings');
+if (identity.redirectIfPrepared(traySettings.getSettings(false))) return;
+const { createWindows, restoreControls } = require('./window/windowManager.js');
 const listenService = require('./features/listen/listenService');
 const { initializeFirebase } = require('./features/common/services/firebaseClient');
 const databaseInitializer = require('./features/common/services/databaseInitializer');
@@ -94,8 +95,6 @@ function setupProtocolHandling() {
     // Handle protocol URLs on Windows/Linux
     app.on('second-instance', (event, commandLine, workingDirectory) => {
         console.log('[Protocol] Second instance command line:', commandLine);
-        
-        focusMainWindow();
         
         let protocolUrl = null;
         
@@ -222,6 +221,14 @@ if (!gotTheLock) {
 }
 
 // setup protocol after single instance lock
+app.on('second-instance', (_event, args) => {
+    if (args.includes('--background')) return;
+    if (args.some(arg => arg.startsWith('pickleglass://')) || traySettings.isVisible()) {
+        focusMainWindow();
+    } else {
+        restoreControls();
+    }
+});
 if (!app.commandLine.hasSwitch('user-data-dir')) setupProtocolHandling();
 
 app.whenReady().then(async () => {
@@ -364,6 +371,8 @@ app.on('before-quit', async (event) => {
 app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
         createWindows();
+    } else if (process.platform === 'darwin' && !traySettings.isVisible()) {
+        restoreControls();
     }
 });
 

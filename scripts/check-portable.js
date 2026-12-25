@@ -61,6 +61,21 @@ async function check(file) {
         const files = fs.readdirSync(runtime, { recursive: true }).filter(name => fs.statSync(path.join(runtime, name)).isFile() && !name.endsWith('.log'));
         assert.ok(files.includes(helper));
         const digest = hash(path.join(runtime, helper));
+        const settings = await until('settings window', () => browser.contexts()[0]?.pages()
+            .find(page => page.url().includes('view=settings')));
+        await settings.getByRole('button', { name: 'Controls', exact: true }).click({ timeout: 15000 });
+        const showTray = settings.getByRole('checkbox', { name: 'Show tray icon' });
+        assert.ok(await showTray.isChecked());
+        await showTray.uncheck();
+        await settings.waitForFunction(async () => !(await window.api.settingsView.getTraySettings()).showTrayIcon);
+        for (const name of ['Background', 'Text', 'Buttons & fields', 'Icons']) {
+            await settings.getByRole('slider', { name, exact: true }).press('End');
+        }
+        await settings.waitForFunction(async () => Object.values((await window.api.settingsView.getDisplay()).transparency).every(n => n === 100));
+        await settings.getByRole('button', { name: 'Models', exact: true }).click();
+        await settings.getByRole('button', { name: 'Close settings' }).click();
+        await header.getByRole('button', { name: 'Settings', expanded: false }).waitFor();
+        await header.evaluate(() => window.api.mainHeader.sendToggleAllWindowsVisibility());
         const second = start(file, profile, temp, false);
         await until('second launcher to exit', () => {
             if (second.failure) throw second.failure;
@@ -71,6 +86,15 @@ async function check(file) {
         const missing = files.filter(name => !fs.existsSync(path.join(runtime, name)));
         assert.equal(missing.length, 0, 'Lost ' + missing.length + ' files on second launch. Cursor helper missing: ' + missing.includes(helper));
         assert.equal(hash(path.join(runtime, helper)), digest);
+        await header.getByRole('button', { name: 'Settings', expanded: true }).waitFor({ timeout: 15000 });
+        await settings.getByRole('button', { name: 'Controls', pressed: true }).waitFor();
+        const reset = settings.getByRole('button', { name: 'Reset transparency' });
+        assert.ok(await reset.evaluate(el => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= innerHeight));
+        await reset.click();
+        await header.waitForFunction(() => document.documentElement.style.getPropertyValue('--text-strength') === '100%');
+        await showTray.check();
+        await settings.waitForFunction(async () => (await window.api.settingsView.getTraySettings()).showTrayIcon);
+        console.log('Recovered Controls on relaunch with no tray and 100% transparency');
         await header.getByRole('button', { name: 'Match cursor', pressed: false }).click({ timeout: 8000 });
         await header.getByRole('button', { name: 'Match cursor', pressed: true }).waitFor({ timeout: 8000 });
         console.log('Passed second portable launch with ' + files.length + ' files intact and Match cursor enabled');

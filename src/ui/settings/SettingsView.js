@@ -77,8 +77,8 @@ export class SettingsView extends LitElement {
         kbd {font:12px system-ui; color:var(--muted)}
         .keys .check {margin:0; font-weight:400; gap:8px; flex-wrap:wrap}
         .keys .check kbd {margin-left:auto}
-        .keys .pointer-option {display:grid; grid-template-columns:17px minmax(0,1fr); gap:3px 8px; align-items:center; margin:0 0 4px; font-weight:400}
-        .pointer-option .muted {grid-column:2}
+        .keys .option-help {display:grid; grid-template-columns:17px minmax(0,1fr); gap:3px 8px; align-items:center; margin:0 0 4px; font-weight:400}
+        .option-help .muted {grid-column:2}
         .keys {margin-bottom:20px;display:grid;gap:8px}
         .appearance {container-type:inline-size;margin:0 0 15px; padding:0 0 11px; border-bottom:1px solid var(--divider);
             color:var(--base-text);background:var(--base-surface)}
@@ -159,6 +159,11 @@ export class SettingsView extends LitElement {
         this.tab = '';
         this.reload = () => this.load();
         this.restoreDisplay = async () => { this.display = await api.getDisplay(); };
+        this.openControls = () => {
+            this.pendingResume = null;
+            this.controlsRequested = !this.data;
+            if (this.data) this.selectTab('Controls');
+        };
         this.onShow = () => { this.visible = true; this.watchProcesses(); };
         this.onHide = () => { this.visible = false; this.watchProcesses(); };
         this.escape = e => { if (e.key === 'Escape') api.hideSettingsWindow(); };
@@ -171,6 +176,7 @@ export class SettingsView extends LitElement {
         super.connectedCallback();
         window.addEventListener('keydown', this.escape);
         window.addEventListener('glass-display-reset', this.restoreDisplay);
+        window.addEventListener('glass-open-controls', this.openControls);
         window.addEventListener('glass-window-shown', this.onShow);
         window.addEventListener('glass-window-hidden', this.onHide);
         for (const event of ['SettingsUpdated','ShortcutsUpdated','PresetsUpdated','UserStateChanged']) api['on' + event](this.reload);
@@ -184,6 +190,7 @@ export class SettingsView extends LitElement {
         super.disconnectedCallback();
         window.removeEventListener('keydown', this.escape);
         window.removeEventListener('glass-display-reset', this.restoreDisplay);
+        window.removeEventListener('glass-open-controls', this.openControls);
         window.removeEventListener('glass-window-shown', this.onShow);
         window.removeEventListener('glass-window-hidden', this.onHide);
         clearInterval(this.processTimer);
@@ -243,7 +250,8 @@ export class SettingsView extends LitElement {
                     this.tab = 'Local';
                     if (!this.busy) this.scan();
                 }
-                if (this.pendingResume) await this.applyResume();
+                if (this.controlsRequested) this.openControls();
+                else if (this.pendingResume) await this.applyResume();
             }
         } catch { this.error = 'Could not load settings. Try again.'; }
     }
@@ -548,6 +556,13 @@ export class SettingsView extends LitElement {
             ${this.appearance()}
             <div class="keys">
                 <div class="row">Show or hide Glass <kbd>${keys.toggleVisibility || 'Off'}</kbd></div>
+                <label class="option-help">
+                    <input type="checkbox" .checked=${tray.showTrayIcon} ?disabled=${!!this.busy}
+                        aria-label="Show tray icon" aria-describedby="tray-help"
+                        @change=${e => this.run(() => api.setTrayVisible(e.target.checked))}>
+                    Show tray icon
+                    <span id="tray-help" class="muted">With the icon off, launch Glass again to open Controls.</span>
+                </label>
                 <label class="check">
                     <input type="checkbox" .checked=${!!this.clickThrough?.enabled} aria-label="Pass clicks through Ask and Listen"
                         @change=${e => window.api.clickThrough.set(e.target.checked)}>
@@ -558,7 +573,7 @@ export class SettingsView extends LitElement {
                     ${this.clickThrough.unavailable} is unavailable. Use the checkbox above or change the shortcut.
                 </div>` : ''}
                 ${this.pointerMatch ? html`
-                    <label class="pointer-option">
+                    <label class="option-help">
                         <input type="checkbox" .checked=${this.pointerMatch.enabled}
                             ?disabled=${!!this.busy || !this.pointerMatch.available}
                             aria-label="Match the cursor to the app below" aria-describedby="pointer-help"

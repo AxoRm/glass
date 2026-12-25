@@ -127,18 +127,19 @@ internalBridge.on('tray:appearance-changed', () => {
 
 const shouldOpenDevTools = () => !app.isPackaged && process.env.GLASS_DEVTOOLS === '1';
 
-let tray;
+let trayInitialized = false;
 function setupTray() {
-    if (tray) return;
+    if (trayInitialized) return;
+    trayInitialized = true;
     const { Tray, Menu } = require('electron');
-    const icon = nativeImage.createFromDataURL(appearance.getSettings().iconDataUrl);
-    tray = new Tray(icon.resize({ width: 20, height: 20 }));
+    let tray;
+    let name;
     const listen = require('../features/listen/listenService');
     let active = false;
     let source;
     let muted = {};
     const update = () => {
-        const { name } = appearance.getSettings();
+        if (!tray) return;
         const label = process.platform === 'darwin' ? name : name.replace(/&/g, '&&');
         const status = [muted.mic && 'Mic off', muted.system && 'System audio off'].filter(Boolean);
         tray.setToolTip(active ? [name, 'Listen', ...status].join(' · ') : name);
@@ -163,13 +164,24 @@ function setupTray() {
         update();
     });
     internalBridge.on('listen:mute', value => { muted = value; update(); });
-    internalBridge.on('tray:appearance-changed', () => {
-        const image = nativeImage.createFromDataURL(appearance.getSettings().iconDataUrl);
-        tray.setImage(image.resize({ width: 20, height: 20 }));
+    const sync = () => {
+        if (!appearance.isVisible()) {
+            tray?.destroy();
+            tray = undefined;
+            return;
+        }
+        const settings = appearance.getSettings(false);
+        name = settings.name;
+        const icon = nativeImage.createFromDataURL(settings.iconDataUrl).resize({ width: 20, height: 20 });
+        if (tray) tray.setImage(icon);
+        else {
+            tray = new Tray(icon);
+            tray.on('click', () => shortcutsService.toggleAllWindowsVisibility());
+        }
         update();
-    });
-    update();
-    tray.on('click', () => shortcutsService.toggleAllWindowsVisibility());
+    };
+    internalBridge.on('tray:appearance-changed', sync);
+    sync();
 }
 
 
@@ -199,6 +211,20 @@ function updateChildWindowLayouts(animated = true) {
 const showSettingsWindow = () => {
     internalBridge.emit('window:requestVisibility', { name: 'settings', visible: !windowPool.get('settings')?.requestedVisible });
 };
+
+let pendingControls = false;
+async function restoreControls() {
+    if (!windowPool.get('header')?.initialized) {
+        pendingControls = true;
+        return;
+    }
+    pendingControls = false;
+    shortcutsService.toggleAllWindowsVisibility(true).catch(error => console.error('[Shortcuts] Could not restore shortcuts', error));
+    const settings = await ensureFeatureWindow('settings');
+    if (!settings) return;
+    settings.webContents.send('settings:open-controls');
+    internalBridge.emit('window:requestVisibility', { name: 'settings', visible: true });
+}
 
 const hideSettingsWindow = () => {
     internalBridge.emit('window:requestVisibility', { name: 'settings', visible: false });
@@ -861,6 +887,7 @@ const handleHeaderStateChanged = (state) => {
 
     if (state === 'main') {
         preloadFeatureWindows();
+        if (pendingControls) restoreControls();
     } else {         // 'apikey' | 'permission'
         destroyFeatureWindows();
     }
@@ -881,6 +908,7 @@ module.exports = {
     resizeHeaderWindow,
     getContentProtectionStatus,
     showSettingsWindow,
+    restoreControls,
     hideSettingsWindow,
     openLoginPage,
     moveWindowStep,
