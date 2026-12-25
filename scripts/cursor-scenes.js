@@ -160,7 +160,7 @@ const dashboard = `
 <style>
     main { background:#15191f; height:366px; position:relative; user-select:none }
     #panel { position:absolute; left:56px; top:54px; width:236px; height:150px; background:#252c35; box-shadow:0 0 0 1px #526379 }
-    #move { position:absolute; top:21px; left:32px; width:140px; color:white; cursor:move; height:24px }
+    #move { position:absolute; top:21px; left:32px; right:32px; color:white; cursor:move; height:24px }
     #chart { position:absolute; left:24px; top:62px; width:182px; height:52px; pointer-events:none }
     [data-dir] { position:absolute; width:18px; height:18px; background:#61728b }
     [data-dir*=w] { left:0 }
