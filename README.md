@@ -2,7 +2,7 @@
   <strong>English</strong> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a>
 </p>
 
-<h1 align="center"><img src="docs/preview.svg" width="100%" alt="Glass"></h1>
+<h1 align="center"><a href="#keyboard-shortcuts" title="Keyboard shortcuts"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-preview.png"><img src="docs/preview.svg" width="100%" alt="Glass · Keyboard shortcuts"></picture></a></h1>
 
 <p align="center">
   <strong>Ask out loud. See the next line of code right in your editor.</strong><br>
@@ -36,33 +36,44 @@ These builds are unsigned. Windows or macOS may show a warning. Download from th
 
 </details>
 
-**New in 0.6.0** · [Search the web](#search-the-web) in Ask and Realtime, switch to a [light theme](#control-the-overlay) and adjust how much of your desktop shows through each part of Glass.
+## Glass in action
+
+<p align="center">
+  <a href="#live-guide"><img src="docs/readme/go-guide.svg" width="140" alt="Live guide · Follow a step on screen"></a>
+  <a href="#live-answers-during-a-call"><img src="docs/readme/go-realtime.svg" width="140" alt="Realtime · Ask out loud"></a>
+  <a href="#ask-about-your-screen"><img src="docs/readme/go-ask.svg" width="140" alt="Ask · Ask about a screenshot"></a>
+  <a href="#control-the-overlay"><img src="docs/readme/go-controls.svg" width="140" alt="Controls · Adjust theme and transparency"></a>
+</p>
+
+<p align="center">
+  <a href="#first-launch">First launch</a> &nbsp;·&nbsp;
+  <a href="#work-offline">Work offline</a> &nbsp;·&nbsp;
+  <a href="#search-the-web">Web search</a> &nbsp;·&nbsp;
+  <a href="#keyboard-shortcuts">Keyboard shortcuts</a>
+</p>
+
+Click any of the four demos below to see its settings and examples.
 
 ## Live guide
 
 Show Glass a task, then switch to your editor on the same display. Glass remembers the task and suggests one step at a time. In this example, it suggests `return sum(prices)` and then highlights **Run**. You decide what to paste and when to run it.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/guide-hint.png">
-  <img src="docs/readme/live-guide.svg" width="100%" alt="Live guide suggests return sum(prices) on line 2. You paste the line and click the highlighted Run button. The program prints 42.">
-</picture>
-
-1. Open **Listen → Live guide**. Choose a [local vision model](#work-offline) or [GPT Realtime](#use-an-api). Under **Screen**, pick a display and close any private windows on it.
-2. For silent help, keep **Screen only**. To ask out loud, choose **Microphone** under **Audio source**. To include a call, choose **System audio** or **Microphone + system audio** with everyone’s permission.
-3. Show the task. You can add a **Goal** such as “Help me finish the total function.” Click **Start Live guide**, then ask your question if you’re using the microphone. Wait for **Screen read** before switching to your editor.
-4. Glass shows suggested text directly on the line. Review it, then type it yourself or click **Copy text** and paste it. Buttons still get a frame you can click through. **Hide highlight** hides the frame or inline text until you choose **Show highlight**. The guide keeps running.
-
 <details>
-<summary><strong>See the setup, the answer and the highlight in Glass</strong></summary>
+<summary><strong>See the Live guide setup and first step</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-live-guide.png"><img src="docs/readme/live-guide.svg" width="100%" alt="Paste the suggested line, hide the panels with Ctrl + Alt + H and toggle the outline with Ctrl + Alt + G. Click Run to see 42."></picture></summary>
 
 <p align="center">
-  <img src="docs/readme/guide-setup.png" width="43%" alt="Live guide with a local vision model, one display and a goal">
-  <img src="docs/readme/guide-step.png" width="43%" alt="A step suggesting return sum(prices), with controls to copy the text and pause the screen">
+  <img src="docs/readme/guide-setup.png" width="350" alt="Live guide with a local vision model, one display and a goal">
+  <img src="docs/readme/guide-step.png" width="350" alt="A step suggesting return sum(prices), with controls to copy the text and pause the screen">
 </p>
 
 <p align="center"><img src="docs/readme/guide-hint.png" width="345" alt="The suggested line as it appears over the editor"></p>
 
 </details>
+
+1. Open **Listen → Live guide**. Choose a [local vision model](#work-offline) or [GPT Realtime](#use-an-api). Under **Screen**, pick a display and close any private windows on it.
+2. For silent help, keep **Screen only**. To ask out loud, choose **Microphone** under **Audio source**. To include a call, choose **System audio** or **Microphone + system audio** with everyone’s permission.
+3. Show the task. You can add a **Goal** such as “Help me finish the total function.” Click **Start Live guide**, then ask your question if you’re using the microphone. Wait for **Screen read** before switching to your editor.
+4. Glass shows suggested text directly on the line. Review it, then type it yourself or click **Copy text** and paste it. Buttons still get a frame you can click through. **Hide highlight** hides the frame or inline text until you choose **Show highlight**. The guide keeps running.
 
 ### When does Glass send a screenshot?
 
@@ -74,7 +85,9 @@ Glass sends a snapshot of the selected display on start and on **Resume screen**
 
 With **GPT Realtime**, OpenAI receives the snapshots and selected audio. API charges apply. To work offline, run a vision model in LM Studio or Ollama. You only need Whisper if you enable audio.
 
-**Last step** marks an earlier suggestion while Glass checks a new screen. If you see **Text only**, the model returned advice without locating a target. Describe what you want to do and press **Check now**. Typing suggestions appear inline without a border.
+On a new screen, Glass clears the old step and discards late replies. When you recheck the same screen, **Last step** lets you read the previous suggestion. **Text only** means the model gave advice without locating a target. Try a more specific goal or press **Check now**.
+
+[↑ Back to demos](#glass-in-action)
 
 ## Which mode should I use?
 
@@ -115,7 +128,16 @@ Turn off **Local only**, add a key under **Settings → Providers** and choose y
 
 ## Live answers during a call
 
-<img src="docs/readme/realtime.svg" width="100%" alt="Realtime example. Muting the microphone stops its waveform. System audio stays on and Glass finishes the answer about caching.">
+<details>
+<summary><strong>Find the microphone and reasoning settings</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-realtime.png"><img src="docs/readme/realtime.svg" width="100%" alt="Mute mic silences the microphone. Glass keeps receiving system audio and finishes the answer about caching."></picture></summary>
+
+In **Listen → Realtime**, select **gpt-realtime-2.1** to see **Reasoning effort**. The default is **Low**. For **Live guide**, set the level here, switch tabs in the same window and select the same model. You can skip **Start Realtime**.
+
+<p align="center">
+  <img src="docs/readme/reasoning.png" width="420" alt="Reasoning effort for GPT Realtime 2.1, from Minimal to Extra high">
+</p>
+
+</details>
 
 1. Open **Listen → Realtime** and pick a local model or GPT Realtime.
 2. Choose **System audio** for the other side of a call or **Microphone + system audio** for both sides.
@@ -142,8 +164,8 @@ If you hear an echo, try headphones to keep speaker audio out of the microphone.
 While someone is speaking or after the answer appears, click **Attach screen** or press **Ctrl + Alt + X** (**⌘ + ⌥ + X** on Mac). If you have multiple monitors, pick one under **Screenshot** before starting.
 
 <p align="center">
-  <img src="docs/readme/attach.png" width="43%" alt="Preview of an order table before sending a screenshot">
-  <img src="docs/readme/local-answer.png" width="43%" alt="Local answer with the order counts 142 and 179 and the subject of the recording">
+  <img src="docs/readme/attach.png" width="350" alt="Preview of an order table before sending a screenshot">
+  <img src="docs/readme/local-answer.png" width="350" alt="Local answer with the order counts 142 and 179 and the subject of the recording">
 </p>
 
 In this example, Whisper transcribed a recording and Gemma 4 read the table. The instruction asked for the two order counts and the topic of the recording.
@@ -156,9 +178,20 @@ This button is available on models that accept images. An update stays in the sa
 
 For a record of the call, open **Listen → Transcript** and choose a language and audio source. Glass saves the transcript and sends the text to your selected model for a summary.
 
+[↑ Back to demos](#glass-in-action)
+
 ## Ask about your screen
 
-<img src="docs/readme/ask.svg" width="100%" alt="Ask example. With Screen checked, Glass compares 80 orders in March with 100 in April and calculates a 25% increase.">
+<details>
+<summary><strong>Compare Screen and Search</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-ask.png"><img src="docs/readme/ask.svg" width="100%" alt="With Screen on, Ask reads the chart. The user clicks Submit, then copies the 25% increase calculated from 80 and 100 orders."></picture></summary>
+
+For this example, **Screen** is off and **Search** is on. The sample reply shows where to find **Sources**. [Check which models support search](#search-the-web).
+
+<p align="center">
+  <img src="docs/readme/search.png" width="690" alt="Sample Ask panel with Search checked and a link under Sources">
+</p>
+
+</details>
 
 Open **Ask** and type or paste a question. Leave **Screen** checked to send a screenshot to a model that supports images. Clear **Screen** to send just the text. Check what’s visible before you submit.
 
@@ -173,9 +206,21 @@ While Glass is hidden, **Ctrl + Alt + A** (**⌘ + ⌥ + A** on Mac) sends a scr
 
 Search starts off. It’s unavailable in Local only, Live guide and Transcript. Avoid including private details in search questions.
 
+[↑ Back to demos](#glass-in-action)
+
 ## Control the overlay
 
 Open **Settings → Controls** and choose **Dark** or **Light**.
+
+<details>
+<summary><strong>Open the color picker and transparency settings</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-controls.png"><img src="docs/readme/controls.svg" width="100%" alt="Switch to Light, then drag Background to 40%. The hills show through the answer while its text stays solid."></picture></summary>
+
+<p align="center">
+  <img src="docs/readme/palette.png" width="310" alt="Light theme with the Accent color picker open">
+  <img src="docs/readme/transparency.png" width="310" alt="Four transparency sliders in the dark theme">
+</p>
+
+</details>
 
 - **Colors** · Select **Accent** for primary actions or **Buttons & fields** for secondary controls. Drag in the square, move the **Hue** slider or enter a six-digit hex color. Each theme saves its own colors. **Reset** restores this theme’s colors.
 - **Transparency** · Set the background, text, controls and icons independently from 0% to 100%. At 100% a layer becomes invisible. If you lose sight of the controls, right-click the Glass tray icon and choose **Reset transparency**. This keeps your theme and colors.
@@ -201,6 +246,8 @@ The extension adds temporary classes to visible elements on that page so Windows
 
 The extension works in the main document. Embedded frames, hover-only styles and elements missing from the accessibility tree can differ. Glass keeps the pointer visible when a site hides it and skips custom cursor images. **Match cursor** leaves clicks in Glass. Use **Pass clicks** to interact with the page underneath.
 
+[↑ Back to demos](#glass-in-action)
+
 ## Write your own instructions
 
 Open **Edit instructions** in **Settings → Models** or in **Listen** with Realtime or Transcript selected. Keep Glass running while you edit in your browser. In Live guide, describe your task in **Goal** instead.
@@ -212,8 +259,8 @@ Search by name or by a phrase in the prompt. Select **Use a copy** to change a t
 ## Providers and app icons
 
 <p align="center">
-  <img src="docs/readme/providers.png" width="43%" alt="Providers with the local Ollama model field open">
-  <img src="docs/readme/tray.png" width="43%" alt="Windows icons with the generic Application icon selected">
+  <img src="docs/readme/providers.png" width="350" alt="Providers with the local Ollama model field open">
+  <img src="docs/readme/tray.png" width="350" alt="Windows icons with the generic Application icon selected">
 </p>
 
 In **Settings → Controls → Icon**, enter an app name and click **Save name**. The name and selected icon update the tray and windows. On Windows, choose **Windows icons → Application** for the standard window icon. Click **Apply in Windows and restart** to use the name and icon in Task Manager too. Your profile and settings are kept. Stop Listen and wait for any answer to finish before restarting.
@@ -223,7 +270,7 @@ You can also choose a PNG or JPG up to 5 MB, or an ICO on Windows. Glass saves a
 ## Manage memory use
 
 <p align="center">
-  <img src="docs/readme/performance.png" width="43%" alt="Performance settings with Balanced selected and five processes running">
+  <img src="docs/readme/performance.png" width="350" alt="Performance settings with Balanced selected and five processes running">
 </p>
 
 Open **Settings → Controls → Performance** to see how many processes Glass is running. The count varies with your operating system, open panels and audio sessions.
@@ -254,6 +301,8 @@ Hold **Ctrl + Alt** on Windows and Linux or **⌘ + ⌥** on Mac, then press a k
 | <kbd>S</kbd> | Open settings |
 
 Change a shortcut in **Settings → Controls → Edit shortcuts**. Click **Edit**, press the new combination and save. In Realtime and Transcript, the mute shortcuts for active sources also work with Glass hidden.
+
+[↑ Back to demos](#glass-in-action)
 
 ## Configuration and development
 

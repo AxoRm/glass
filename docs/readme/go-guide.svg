@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96" role="img" aria-labelledby="name">
+  <title id="name">Live guide</title>
+  <defs>
+    <linearGradient id="tint" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#112637"/><stop offset="1" stop-color="#165456"/></linearGradient>
+  </defs>
+  <rect x="2.5" y="2.5" width="155" height="91" rx="16" fill="url(#tint)" stroke="#acffe4" stroke-opacity=".42"/>
+  <g stroke="#acffe4" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(18 14) scale(.9)" color="#acffe4"><path d="M4 13V6a2 2 0 0 1 2-2h7m11 0h7a2 2 0 0 1 2 2v7M4 24v7a2 2 0 0 0 2 2h7m18-6 4 7m-17-17 1 15 5-6 8-2Z"/><circle cx="18" cy="17" r="3" fill="currentColor" stroke="none"/></g>
+    <path d="m122 22 15 15m-14 0h14V23" stroke-width="2" opacity=".9"/>
+  </g>
+  <text x="20" y="75" fill="#fff" font-family="'Segoe UI',Arial,'Liberation Sans',sans-serif" font-size="21" font-weight="600">Live guide</text>
+</svg>

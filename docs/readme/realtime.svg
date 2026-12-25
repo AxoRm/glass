@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 420" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 452" role="img" aria-labelledby="title description">
   <title id="title">Glass · Realtime</title>
   <desc id="description">A question comes through system audio. Muting the microphone stops its waveform. The answer keeps appearing in Glass.</desc>
   <defs>
     <linearGradient id="background" x2="1" y2=".6"><stop stop-color="#0d1930"/><stop offset="1" stop-color="#174254"/></linearGradient>
     <radialGradient id="light"><stop stop-color="#8ef8da" stop-opacity=".42"/><stop offset="1" stop-color="#86f7d8" stop-opacity="0"/></radialGradient>
-    <clipPath id="frame"><rect width="1040" height="420" rx="26"/></clipPath>
+    <clipPath id="frame"><rect width="1040" height="452" rx="26"/></clipPath>
     <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#020d22" flood-opacity=".37"/></filter>
     <g id="sound">
       <path id="shape0" d="M0 -4v8M40 -22v44M80 -6v12M120 -8v16M160 -10v20M200 -13v26M240 -5.5v11M280 -19v38M320 -6v12"/>
@@ -16,6 +16,7 @@
       text{font-family:'Segoe UI',Arial,'Liberation Sans',sans-serif;font-size:18px;fill:#f4f8fc}
       .hint{font-size:16px;fill:#c4cbd8}
       .live{fill:#abf2da}
+      .pointer,.ring{opacity:0}
       .wave{animation:bounce 1s ease-in-out infinite}
       .w1{animation-delay:-.25s}.w2{animation-delay:-.42s}.w3{animation-delay:-.7s}
       .open{opacity:0;animation:on 10s infinite}
@@ -23,23 +24,36 @@
       .signal{opacity:0;animation:quiet 10s infinite}
       .click{opacity:0;animation:tap 10s infinite}
       .line{animation:print 10s linear infinite}
+      .pointer{animation:move 10s ease-in-out infinite}
+      .ring{animation:ripple 10s ease-out infinite}
+      @keyframes move{
+        0%,6%{opacity:0;transform:translate(399px,318px)}
+        12%{opacity:1}22%,26%{transform:translate(579px,377px)}
+        24%{transform:translate(579px,377px) scale(.8)}
+        33%{opacity:1;transform:translate(633px,407px)}
+        37%,76%{opacity:0;transform:translate(647px,411px)}
+        80%{opacity:1}90%,94%{transform:translate(579px,377px)}
+        92%{transform:translate(579px,377px) scale(.8)}
+        99%,100%{opacity:0;transform:translate(514px,419px)}
+      }
+      @keyframes ripple{0%,24%,91%{opacity:0;r:2px}25%,92%{opacity:.95}31%,32%,90%,98%,100%{opacity:0;r:35px}}
       @keyframes bounce{0%,100%{transform:scaleY(.38)}45%{transform:scaleY(1)}}
       @keyframes on{0%,25%,93%,100%{opacity:1}26%,92%{opacity:0}}
       @keyframes off{0%,25%,93%,100%{opacity:0}26%,92%{opacity:1}}
       @keyframes quiet{0%,24%,94%,100%{opacity:1;transform:scaleY(1)}26%,92%{opacity:0;transform:scaleY(.04)}}
       @keyframes tap{0%,21%,32%,89%,98%,100%{opacity:0}24%,27%,92%,94%{opacity:1}}
-      @keyframes print{0%,14%,83%,100%{opacity:1;clip-path:inset(0)}19%,26%{opacity:0;clip-path:inset(0)}27%{opacity:1;clip-path:inset(0 100% 0 0)}54%{opacity:1;clip-path:inset(0)}}
+      @keyframes print{0%,26%,98%,100%{opacity:0;clip-path:inset(0 100% 0 0)}27%{opacity:1;clip-path:inset(0 100% 0 0)}54%,94%{opacity:1;clip-path:inset(0)}97%{opacity:0;clip-path:inset(0)}}
       @media (prefers-reduced-motion:reduce){*{animation:none!important}}
     </style>
   </defs>
   <g clip-path="url(#frame)">
-    <path d="M0 0H1040V420H0Z" fill="url(#background)"/>
+    <path d="M0 0H1040V452H0Z" fill="url(#background)"/>
     <ellipse cx="550" cy="391" rx="560" ry="355" fill="url(#light)"/>
     <g fill="none" stroke="#62dbc4" stroke-width="1" opacity=".17">
       <path d="M-20 354Q230 500 559 326T1100 31"/><path d="M-20 368Q218 493 548 345T1100 67"/>
       <path d="M-20 382Q218 497 538 362T1100 99"/><path d="M-20 396Q218 502 528 377T1100 130"/>
     </g>
-    <g transform="translate(52 0)">
+    <g transform="translate(52 16)">
       <g transform="translate(1 66)" fill="none" stroke="#9bedda" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
         <path d="M0-6h5l7-6v23L5 5H0Z M17-6q6 6 0 12m4-16q10 10 0 20"/>
       </g>
@@ -58,8 +72,8 @@
         <path class="mute" d="M0 0H335" stroke="#adbfcc" stroke-linecap="round" stroke-width="4" stroke-dasharray="1 9"/>
       </g>
     </g>
-    <g transform="translate(447 35)" filter="url(#shadow)">
-      <rect width="553" height="350" rx="22" fill="#171c27" stroke="#527180"/>
+    <g transform="translate(447 24)" filter="url(#shadow)">
+      <rect width="553" height="404" rx="22" fill="#171c27" stroke="#527180"/>
       <text x="26" y="46" style="font-size:24px;font-weight:650">Realtime</text>
       <circle cx="256" cy="38" r="4.5" fill="#a2edd6"/><text x="269" y="45" class="live" font-weight="600">00:17</text>
       <rect x="463" y="18" width="64" height="40" rx="11" fill="#2c303e" stroke="#484e60"/>
@@ -73,7 +87,12 @@
       <path d="M26 170H527" stroke="#3c4250"/>
       <text x="26" y="207" style="font-size:21px">A cache keeps a copy of data nearby.</text>
       <g transform="translate(26 239)"><text class="line" style="font-size:21px;transform-box:fill-box">The next request can use that copy.</text></g>
-      <g transform="translate(26 268)" text-anchor="middle">
+      <rect x="26" y="260" width="342" height="46" rx="11" fill="#2c303e" stroke="#484e60"/>
+      <text x="66" y="289">Attach screen</text>
+      <text x="220" y="289" class="hint">Ctrl+Alt+X</text>
+      <rect x="409" y="274" width="18" height="18" rx="3" fill="none" stroke="#aab4c8" stroke-width="1.7"/>
+      <text x="438" y="289">Search</text>
+      <g transform="translate(26 319)" text-anchor="middle">
         <g class="open"><rect width="139" height="61" rx="11" fill="#2c303e" stroke="#484e60"/><text x="69" y="25" style="font-size:16px">Mute mic</text></g>
         <g class="mute"><rect width="139" height="61" rx="11" fill="#603549" stroke="#a2516e"/><text x="69" y="25" style="font-size:16px">Unmute mic</text></g>
         <text x="69" y="47" class="hint" style="font-size:14px">Ctrl+Alt+V</text>
@@ -85,5 +104,7 @@
         <text x="426" y="37" style="font-size:16px">Copy answer</text>
       </g>
     </g>
+    <circle class="ring" cx="579" cy="377" r="2" fill="none" stroke="#ffd0db" stroke-width="3"/>
+    <g class="pointer"><path d="M0 0 1.8 26l6.5-6 6 12 5.9-3-6.1-11.8 10-1.6Z" fill="#fff" stroke="#101323" stroke-width="2.1" stroke-linejoin="round"/></g>
   </g>
 </svg>

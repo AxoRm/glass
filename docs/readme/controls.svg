@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 422" role="img" aria-labelledby="name description">
+  <title id="name">Glass · Theme and transparency</title>
+  <desc id="description">Choose Light in Controls and drag Background to 40%. The hills show through the answer while its text stays solid. Reset the slider and switch back to Dark.</desc>
+  <defs>
+    <linearGradient id="sky" x2=".3" y2="1">
+      <stop stop-color="#635d9a"/><stop offset=".62" stop-color="#eaa09c"/><stop offset="1" stop-color="#ffe4af"/>
+    </linearGradient>
+    <linearGradient id="rock" x2=".15" y2="1">
+      <stop stop-color="#925c91"/><stop offset="1" stop-color="#342e61"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1040" height="422" rx="24"/></clipPath>
+    <filter id="shadow" x="-25%" y="-35%" width="150%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#14142c" flood-opacity=".28"/></filter>
+    <style>
+      text{font-family:'Segoe UI',Arial,'Liberation Sans',sans-serif;font-size:19px;fill:currentColor}
+      .strong{font-weight:600}
+      .small{font-size:17px}
+      .ink{color:#152832}
+      .surface{fill:#fcfdff;stroke:#a8b8c5}
+      .raised{fill:#e9eff1;stroke:#b7c9d1}
+      .accent{fill:#095f51}
+      .rail{stroke:#dbe4e6}
+      .selected{fill:#def3e9;stroke:#168363;stroke-width:1.6}
+      .ten,.twenty,.thirty,.zero,.night,.cursor,.ripple{opacity:0}
+      .amount{transform:translateX(75px)}
+      .progress{transform:scaleX(.4)}
+      .answer{opacity:.6}
+      @media (prefers-reduced-motion:no-preference) {
+        .ink{animation:ink 12s infinite}
+        .surface{animation:surface 12s infinite}
+        .raised{animation:raised 12s infinite}
+        .accent{animation:accent 12s infinite}
+        .rail{animation:rail 12s infinite}
+        .day{animation:day 12s infinite}
+        .night{animation:night 12s infinite}
+        .cursor{animation:move 12s ease-in-out infinite}
+        .ripple{animation:ripple 12s ease-out infinite}
+        .right{animation-delay:-3.6s}
+        .amount{animation:drag 12s ease-in-out infinite}
+        .progress{animation:grow 12s ease-in-out infinite}
+        .answer{animation:fade 12s ease-in-out infinite}
+        .zero{animation:zero 12s step-end infinite}
+        .ten{animation:ten 12s step-end infinite}
+        .twenty{animation:twenty 12s step-end infinite}
+        .thirty{animation:thirty 12s step-end infinite}
+        .forty{animation:forty 12s step-end infinite}
+      }
+      @keyframes ink{0%,17.9%,88.1%,100%{color:#f4f6fb}18%,88%{color:#152832}}
+      @keyframes surface{0%,17.9%,88.1%,100%{fill:#151823;stroke:#575f74}18%,88%{fill:#fcfdff;stroke:#a8b8c5}}
+      @keyframes raised{0%,17.9%,88.1%,100%{fill:#2b303d;stroke:#465267}18%,88%{fill:#e9eff1;stroke:#b7c9d1}}
+      @keyframes accent{0%,17.9%,88.1%,100%{fill:#a8f3da}18%,88%{fill:#095f51}}
+      @keyframes rail{0%,17.9%,88.1%,100%{stroke:#454b60}18%,88%{stroke:#dbe4e6}}
+      @keyframes day{0%,17.9%,88.1%,100%{opacity:0}18%,88%{opacity:1}}
+      @keyframes night{0%,17.9%,88.1%,100%{opacity:1}18%,88%{opacity:0}}
+      @keyframes drag{0%,32%,72%,100%{transform:translateX(0)}44%,70%{transform:translateX(75px)}}
+      @keyframes grow{0%,32%,72%,100%{transform:scaleX(0)}44%,70%{transform:scaleX(.4)}}
+      @keyframes fade{0%,32%,72%,100%{opacity:1}44%,70%{opacity:.6}}
+      @keyframes zero{0%,72%,100%{opacity:1}35%{opacity:0}}
+      @keyframes ten{0%,37%,100%{opacity:0}35%{opacity:1}}
+      @keyframes twenty{0%,39%,100%{opacity:0}37%{opacity:1}}
+      @keyframes thirty{0%,41%,100%{opacity:0}39%{opacity:1}}
+      @keyframes forty{0%,72%,100%{opacity:0}41%{opacity:1}}
+      @keyframes move{
+        0%,6%{opacity:0;transform:translate(507px,236px)}
+        10%{opacity:1}16%,18%{transform:translate(345px,166px)}
+        17%{transform:translate(345px,166px) scale(.8)}
+        30%,32%{transform:translate(211px,276px)}
+        44%,47%{transform:translate(286px,276px)}
+        54%,59%{transform:translate(329px,319px)}
+        69%,71%{transform:translate(417px,229px)}
+        70%{transform:translate(417px,229px) scale(.8)}
+        86%,88%{transform:translate(155px,166px)}
+        87%{transform:translate(155px,166px) scale(.8)}
+        93%{opacity:1;transform:translate(135px,226px)}
+        97%,100%{opacity:0;transform:translate(145px,275px)}
+      }
+      @keyframes ripple{0%,17%{r:2px;opacity:0}18%{opacity:.85}22%,100%{r:30px;opacity:0}}
+    </style>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path d="M0 0h1040v422H0Z" fill="url(#sky)"/>
+    <circle cx="839" cy="112" r="73" fill="#ffdda5"/>
+    <g fill="#ffe5c9" opacity=".56">
+      <path d="M97 56h293l51 4H130zM542 108h266l49 5H591zM887 61h91l-62 4H791z"/>
+    </g>
+    <path d="M0 254 122 163 275 206 392 138 537 193 672 116 797 202 927 155 1040 181V422H0Z" fill="#bf7c9d"/>
+    <path d="M0 284 92 174 197 206 320 169 461 268 537 213 606 225 713 160 793 223 858 209 1040 94V422H0Z" fill="url(#rock)"/>
+    <path d="M0 305 105 273 254 315 360 265 468 310 676 221 816 302 943 197 1040 233V422H0Z" fill="#493769"/>
+    <path d="M0 298C231 308 304 403 515 330S823 371 1040 245V422H0Z" fill="#282b51"/>
+    <path d="M0 347Q100 329 287 391T604 373 1040 337V422H0Z" fill="#191f3d"/>
+    <g filter="url(#shadow)" class="ink">
+      <rect x="34" y="32" width="440" height="358" rx="20" class="surface"/>
+      <text x="62" y="78" class="strong" style="font-size:24px">Controls</text>
+      <text x="62" y="123" class="strong">Theme</text>
+      <rect x="62" y="138" width="186" height="51" rx="12" class="raised"/>
+      <rect x="260" y="138" width="186" height="51" rx="12" class="raised"/>
+      <g class="night">
+        <rect x="62" y="138" width="186" height="51" rx="12" fill="#203932" stroke="#76eaca"/>
+        <circle cx="222" cy="164" r="8" fill="#aaf0dc"/>
+      </g>
+      <g class="day">
+        <rect x="260" y="138" width="186" height="51" rx="12" class="selected"/>
+        <circle cx="420" cy="164" r="8" fill="#096051"/>
+      </g>
+      <g stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M96 154a10 10 0 1 0 8 12 11 11 0 0 1-8-12Z"/>
+        <circle cx="291" cy="164" r="6"/><path d="M291 151v3m0 20v3m-13-13h3m20 0h3m-22-9 2 2m14 14 2 2m-18 0 2-2m14-14 2-2"/>
+      </g>
+      <text x="115" y="170">Dark</text><text x="317" y="170">Light</text>
+      <text x="62" y="234" class="strong">Transparency</text>
+      <text x="446" y="233" text-anchor="end" class="small" style="opacity:.87">Reset</text>
+      <text x="62" y="282" class="small">Background</text>
+      <text x="62" y="339" class="small">Text</text>
+      <path class="rail" d="M211 276H398M211 333H398" fill="none" stroke-width="8" stroke-linecap="round"/>
+      <g transform="translate(211 276)">
+        <g class="progress"><rect class="accent" y="-4" width="187" height="8" rx="4"/></g>
+        <g class="amount"><circle class="accent" r="11"/></g>
+        <circle class="accent" cy="57" r="11"/>
+      </g>
+      <g text-anchor="end" class="strong">
+        <text x="446" y="282" class="zero small">0%</text>
+        <text x="446" y="282" class="ten small">10%</text>
+        <text x="446" y="282" class="twenty small">20%</text>
+        <text x="446" y="282" class="thirty small">30%</text>
+        <text x="446" y="282" class="forty small">40%</text>
+        <text x="446" y="339" class="small">0%</text>
+      </g>
+      <g class="answer"><rect x="508" y="104" width="498" height="214" rx="19" class="surface"/></g>
+      <text x="537" y="145" class="strong">AI Response</text>
+      <path d="M951 131h15v16h-15zM947 143h-2v-17h15m17 6 13 13m0-13-13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M509 167H1005" class="rail"/>
+      <text x="537" y="205" class="strong" style="font-size:22px">April orders grew by 25%.</text>
+      <text x="537" y="234">100 orders in April, up from 80 in March.</text>
+      <rect x="532" y="256" width="321" height="42" rx="21" class="raised"/>
+      <text x="552" y="283" class="small">Ask a question</text>
+      <rect x="864" y="256" width="118" height="42" rx="10" class="accent"/>
+      <text x="923" y="283" text-anchor="middle" class="strong day" style="fill:white">Submit</text>
+      <text x="923" y="283" text-anchor="middle" class="strong night" style="fill:#152832">Submit</text>
+    </g>
+    <g fill="none" stroke="#4bc5a7" stroke-width="3">
+      <circle class="ripple" cx="345" cy="166" r="2"/><circle class="ripple right" cx="155" cy="166" r="2"/>
+    </g>
+    <g class="cursor"><path d="M0 0 1.8 26l6.5-6 6 12 5.9-3-6.1-11.8 10-1.6Z" fill="#fff" stroke="#101323" stroke-width="2.1" stroke-linejoin="round"/></g>
+  </g>
+</svg>

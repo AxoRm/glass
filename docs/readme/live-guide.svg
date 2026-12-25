@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 408" role="img" aria-labelledby="name description">
   <title id="name">Glass Live guide in a Python editor</title>
-  <desc id="description">Glass suggests return sum(prices). The user copies and pastes the line, then clicks Run through the highlight. The result is 42.</desc>
+  <desc id="description">Glass suggests return sum(prices). The user pastes the line, hides the panel with Ctrl + Alt + H, toggles the outline with Ctrl + Alt + G, and clicks Run. The result is 42.</desc>
   <defs>
     <linearGradient id="desk" x2="1" y2="1">
       <stop stop-color="#142539"/>
@@ -20,41 +20,71 @@
       .number { fill: #91a1b7; text-anchor: end; font-size: 18px }
       .tag { fill: #b1ffe2; font-size: 17px; font-weight: 600; text-anchor: middle }
       .outline { stroke: #63f4c2; fill: #70ebba; fill-opacity: .06; stroke-width: 2.5 }
-      .entered, .second, .output, .pointer, .paste, .copied { opacity: 0 }
-      @media (prefers-reduced-motion: no-preference) {
-        .pointer { animation: point 12s ease-in-out infinite }
-        .copy { animation: copy 12s linear infinite }
-        .copied { animation: copied 12s linear infinite }
-        .paste { animation: paste 12s ease-in-out infinite }
-        .hint { animation: hint 12s linear infinite }
-        .entered { animation: entered 12s linear infinite }
-        .first { animation: first 12s linear infinite }
-        .second { animation: second 12s linear infinite }
-        .output { animation: output 12s ease-out infinite }
+      .entered,.second,.output,.pointer,.paste,.copied,.run-target,.tip,.click,.pulse,.off,.checking,.done{opacity:0}
+      .hotkey{fill:#151e2f;stroke:#74849b;stroke-width:1.6}
+      .click{fill:none;stroke-width:3}
+      @media (prefers-reduced-motion:no-preference) {
+        .pointer{animation:point 16s ease-in-out infinite}
+        .copy{animation:copy 16s linear infinite}
+        .copied{animation:copied 16s linear infinite}
+        .paste{animation:paste 16s ease-in-out infinite}
+        .hint{animation:hint 16s linear infinite}
+        .entered{animation:entered 16s linear infinite}
+        .first{animation:first 16s linear infinite}
+        .second{animation:second 16s linear infinite}
+        .output{animation:output 16s ease-out infinite}
+        .panel{animation:hide 16s ease-in-out infinite}
+        .run-target{animation:target 16s ease-out infinite}
+        .tip{animation:tip 16s ease-out infinite}
+        .click{animation:click 16s ease-out infinite}
+        .pulse{animation:pulse 16s ease-out infinite}
+        .h{animation:h 16s infinite}
+        .g{animation:g 16s infinite}
+        .on{animation:on 16s infinite}
+        .off{animation:off 16s infinite}
+        .checking{animation:checking 16s infinite}
+        .status{animation:status 16s infinite}
+        .done{animation:done 16s infinite}
+        .todo{animation:todo 16s infinite}
+        .actions{animation:actions 16s infinite}
       }
-      @keyframes point {
-        0%, 5% { opacity: 0; transform: translate(755px, 261px) }
-        8% { opacity: 1 }
-        16%, 19% { transform: translate(927px, 355px) }
-        17.5% { transform: translate(927px, 355px) scale(.8) }
-        28%, 31% { transform: translate(173px, 181px) }
-        29.5% { transform: translate(173px, 181px) scale(.8) }
-        36% { opacity: 1; transform: translate(293px, 216px) }
-        39%, 57% { opacity: 0; transform: translate(333px, 233px) }
-        62% { opacity: 1 }
-        70%, 73% { transform: translate(546px, 64px) }
-        71.5% { transform: translate(546px, 64px) scale(.8) }
-        78% { opacity: 1 }
-        82%, 100% { opacity: 0; transform: translate(561px, 115px) }
+      @keyframes point{
+        0%,6%{opacity:0;transform:translate(741px,220px)}
+        9%{opacity:1}
+        14%,16%{transform:translate(926px,355px)}
+        15%{transform:translate(926px,355px) scale(.8)}
+        23%,25%{transform:translate(167px,185px)}
+        24%{transform:translate(167px,185px) scale(.8)}
+        30%{opacity:1;transform:translate(349px,227px)}
+        32%,70%{opacity:0;transform:translate(476px,180px)}
+        74%{opacity:1}
+        80%,82%{transform:translate(546px,65px)}
+        81%{transform:translate(546px,65px) scale(.78)}
+        85%{opacity:1}
+        89%,100%{opacity:0;transform:translate(610px,105px)}
       }
-      @keyframes copy { 0%, 17%, 35%, 100% { opacity: 1 } 18%, 34% { opacity: 0 } }
-      @keyframes copied { 0%, 17%, 35%, 100% { opacity: 0 } 18%, 34% { opacity: 1 } }
-      @keyframes paste { 0%, 31%, 46%, 100% { opacity: 0 } 33%, 43% { opacity: 1 } }
-      @keyframes hint { 0%, 33%, 98%, 100% { opacity: 1 } 35%, 95% { opacity: 0 } }
-      @keyframes entered { 0%, 34%, 97%, 100% { opacity: 0 } 35%, 94% { opacity: 1 } }
-      @keyframes first { 0%, 49%, 98%, 100% { opacity: 1 } 51%, 95% { opacity: 0 } }
-      @keyframes second { 0%, 51%, 96%, 100% { opacity: 0 } 53%, 94% { opacity: 1 } }
-      @keyframes output { 0%, 73%, 96%, 100% { opacity: 0 } 76%, 94% { opacity: 1 } }
+      @keyframes click{0%,14%{opacity:0;r:3px}15%{opacity:.9}19%,100%{r:32px;opacity:0}}
+      @keyframes pulse{0%,80%{opacity:0;r:3px}81%{opacity:.9}85%,100%{r:35px;opacity:0}}
+      @keyframes copy{0%,15%,29%,100%{opacity:1}16%,28%{opacity:0}}
+      @keyframes copied{0%,15%,29%,100%{opacity:0}16%,28%{opacity:1}}
+      @keyframes paste{0%,24%,35%,100%{opacity:0}25%,33%{opacity:1}}
+      @keyframes hint{0%,26%,99%,100%{opacity:1}27%,97%{opacity:0}}
+      @keyframes entered{0%,26%,98%,100%{opacity:0}27%,96%{opacity:1}}
+      @keyframes first{0%,29%,99%,100%{opacity:1}30%,97%{opacity:0}}
+      @keyframes status{0%,29%,40%,100%{opacity:1}30%,39%{opacity:0}}
+      @keyframes checking{0%,29%,40%,100%{opacity:0}30%,39%{opacity:1}}
+      @keyframes second{0%,39%,98%,100%{opacity:0}41%,96%{opacity:1}}
+      @keyframes done{0%,84%,100%{opacity:0}85%,96%{opacity:1}98%{opacity:0}}
+      @keyframes todo{0%,83%,99%,100%{opacity:1}84%,98%{opacity:0}}
+      @keyframes actions{0%,29%,41%,100%{opacity:1}30%,39%{opacity:0}}
+      @keyframes target{0%,39%,61%,69%,83%,100%{opacity:0}41%,60%,70%,81%{opacity:1}}
+      @keyframes output{0%,81%,98%,100%{opacity:0}83%,96%{opacity:1}}
+      @keyframes hide{0%,50%,92%,100%{opacity:1;transform:translateY(0)}52%,90%{opacity:0;transform:translateY(6px)}}
+      @keyframes tip{0%,45%,91%,100%{opacity:0}48%,89%{opacity:1}}
+      @keyframes h{0%,50%,55%,87%,91%,100%{fill:#151e2f}51%,54%,88%,90%{fill:#037a66;stroke:#9bffe7}}
+      @keyframes g{0%,58%,62%,67%,71%,100%{fill:#151e2f}59%,61%,68%,70%{fill:#037a66;stroke:#9bffe7}}
+      @keyframes on{0%,60%,70%,100%{opacity:1}61%,69%{opacity:0}}
+      @keyframes off{0%,60%,70%,100%{opacity:0}61%,69%{opacity:1}}
     </style>
   </defs>
 
@@ -68,7 +98,7 @@
   <rect x="475" y="40" width="104" height="36" rx="9" fill="#254341"/>
   <path d="M495 51v14l12-7z" fill="#aaf0dc"/>
   <text x="518" y="65" class="bold" style="fill:#aaf0dc">Run</text>
-  <g class="second">
+  <g class="run-target">
     <rect x="469" y="34" width="116" height="48" rx="12" class="outline"/>
     <rect x="281" y="41" width="177" height="34" rx="8" fill="#152b27" stroke="#75eac1"/>
     <text x="369.5" y="64" class="tag">Glass · Next step</text>
@@ -94,37 +124,67 @@
   <path d="m58 346 8 7-8 7" fill="none" stroke="#90d5ff" stroke-width="2"/>
   <text x="84" y="361" class="mono output" style="font-size:25px;fill:#aaf0dc">42</text>
 
-  <rect x="620" y="24" width="376" height="360" rx="17" fill="#151720" stroke="#667283"/>
-  <text x="642" y="65" class="bold" style="font-size:25px">Live guide</text>
-  <rect x="901" y="40" width="74" height="36" rx="9" fill="#2b303e" stroke="#465061"/>
-  <text x="938" y="64" text-anchor="middle" class="bold small" style="fill:#ffb4b4">Stop</text>
-  <text x="642" y="108" class="bold" style="fill:#aaf0dc">Screen read</text>
-  <text x="769" y="108" class="small muted">Display 1</text>
-  <text x="642" y="136" class="small muted">Screen only · On device</text>
-  <g class="first">
-    <text x="642" y="181">Use sum to add the prices.</text>
-    <rect x="641" y="198" width="334" height="49" rx="9" fill="#0d111a"/>
-    <text x="657" y="230" class="mono" style="fill:#c4f7ed">return sum(prices)</text>
-  </g>
-  <g class="second">
-    <text x="642" y="181">Click Run to check the total.</text>
-    <text x="642" y="213">You should see 42.</text>
-  </g>
-  <rect x="641" y="282" width="162" height="38" rx="9" fill="#aaf0dc"/>
-  <g fill="#2b303e" stroke="#465061">
-    <rect x="813" y="282" width="162" height="38" rx="9"/>
-    <rect x="641" y="329" width="162" height="38" rx="9"/>
-    <rect x="813" y="329" width="162" height="38" rx="9"/>
-  </g>
-  <g text-anchor="middle">
-    <text x="722" y="307" class="small" style="fill:#101825">Pause screen</text>
-    <text x="894" y="307" class="small">Check now</text>
-    <text x="722" y="354" class="small">Hide highlight</text>
-    <g class="first">
-      <text x="894" y="354" class="small copy">Copy text</text>
-      <text x="894" y="354" class="small copied" style="fill:#aaf0dc">Copied</text>
+  <g class="tip">
+    <g class="bold" text-anchor="middle">
+      <text x="808" y="106">Glass panels</text>
+      <rect x="680" y="124" width="82" height="51" rx="10" class="hotkey h"/>
+      <rect x="773" y="124" width="72" height="51" rx="10" class="hotkey h"/>
+      <rect x="856" y="124" width="70" height="51" rx="10" class="hotkey h"/>
+      <text x="721" y="156">Ctrl</text><text x="809" y="156">Alt</text><text x="891" y="156">H</text>
+      <text x="808" y="232" class="on">Highlight <tspan fill="#aaf0dc">on</tspan></text>
+      <text x="808" y="232" class="off">Highlight <tspan fill="#ffc093">off</tspan></text>
+      <rect x="680" y="250" width="82" height="51" rx="10" class="hotkey g"/>
+      <rect x="773" y="250" width="72" height="51" rx="10" class="hotkey g"/>
+      <rect x="856" y="250" width="70" height="51" rx="10" class="hotkey g"/>
+      <text x="721" y="282">Ctrl</text><text x="809" y="282">Alt</text><text x="891" y="282">G</text>
     </g>
-    <text x="894" y="354" class="small second">Copy step</text>
   </g>
-  <path class="pointer" d="M0 0 2 24l6-6 6 11 5-3-6-10 9-1z" fill="#fff" stroke="#090f18" stroke-linejoin="round" stroke-width="1.8"/>
+  <g class="panel">
+    <rect x="620" y="24" width="376" height="360" rx="17" fill="#151720" stroke="#667283"/>
+    <text x="642" y="65" class="bold" style="font-size:25px">Live guide</text>
+    <rect x="901" y="40" width="74" height="36" rx="9" fill="#2b303e" stroke="#465061"/>
+    <text x="938" y="64" text-anchor="middle" class="bold small" style="fill:#ffb4b4">Stop</text>
+    <text x="642" y="108" class="checking">Reading screen…</text>
+    <text x="642" y="108" class="bold status" style="fill:#aaf0dc">Screen read</text>
+    <text x="769" y="108" class="small muted first">Display 1 · 1 snapshot</text>
+    <text x="769" y="108" class="small muted second"><tspan class="todo">Display 1 · 2 snapshots</tspan></text>
+    <text x="769" y="108" class="small muted done">Display 1 · 3 snapshots</text>
+    <text x="642" y="136" class="small muted">Screen only · On device</text>
+    <g class="first">
+      <text x="642" y="181">Use sum to add the prices.</text>
+      <rect x="641" y="198" width="334" height="49" rx="9" fill="#0d111a"/>
+      <text x="657" y="230" class="mono" style="fill:#c4f7ed">return sum(prices)</text>
+    </g>
+    <g class="done">
+      <text x="642" y="181">The total is 42.</text>
+      <text x="642" y="213">That matches 12 + 30.</text>
+    </g>
+    <g class="second"><g class="todo">
+      <text x="642" y="181">Click Run to check the total.</text>
+      <text x="642" y="213">You should see 42.</text>
+    </g></g>
+    <rect x="641" y="282" width="162" height="38" rx="9" fill="#aaf0dc"/>
+    <g fill="#2b303e" stroke="#465061">
+      <rect x="813" y="282" width="162" height="38" rx="9"/>
+      <g class="actions"><rect class="todo" x="641" y="329" width="162" height="38" rx="9"/></g>
+      <g class="actions">
+        <rect class="todo" x="813" y="329" width="162" height="38" rx="9"/>
+        <rect class="done" x="641" y="329" width="334" height="38" rx="9"/>
+      </g>
+    </g>
+    <g text-anchor="middle">
+      <text x="722" y="307" class="small" style="fill:#101825">Pause screen</text>
+      <text x="894" y="307" class="small">Check now</text>
+      <text x="722" y="354" class="small actions"><tspan class="todo">Hide highlight</tspan></text>
+      <g class="first">
+        <text x="894" y="354" class="small copy">Copy text</text>
+        <text x="894" y="354" class="small copied" style="fill:#aaf0dc">Copied</text>
+      </g>
+      <text x="894" y="354" class="small second"><tspan class="todo">Copy step</tspan></text>
+      <text x="808" y="354" class="small done">Copy step</text>
+    </g>
+  </g>
+  <circle cx="926" cy="355" class="click" stroke="#aaf0dc" r="3"/>
+  <circle cx="546" cy="65" class="pulse" stroke="#aaf0dc" fill="none" stroke-width="3" r="3"/>
+  <g class="pointer"><path d="M0 0 1.8 26l6.5-6 6 12 5.9-3-6.1-11.8 10-1.6Z" fill="#fff" stroke="#101323" stroke-width="2.1" stroke-linejoin="round"/></g>
 </svg>

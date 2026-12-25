@@ -2,7 +2,7 @@
   <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Русский</strong>
 </p>
 
-<h1 align="center"><img src="docs/preview.svg" width="100%" alt="Glass"></h1>
+<h1 align="center"><a href="#горячие-клавиши" title="Горячие клавиши"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-preview.png"><img src="docs/preview.svg" width="100%" alt="Glass · Горячие клавиши"></picture></a></h1>
 
 <p align="center">
   <strong>Вы видите подсказку прямо в строке кода.</strong><br>
@@ -36,33 +36,44 @@
 
 </details>
 
-**Новое в 0.6.0** · В Ask и Realtime появился [поиск в интернете](#поиск-в-интернете). В настройках можно выбрать [светлую тему](#управление-панелью) и отдельно настроить прозрачность фона, текста, кнопок и значков.
+## Как работает Glass
+
+<p align="center">
+  <a href="#live-guide"><img src="docs/readme/go-guide.svg" width="140" alt="Live guide · Подсказки на экране"></a>
+  <a href="#подсказки-во-время-разговора"><img src="docs/readme/go-realtime.svg" width="140" alt="Realtime · Голосовые вопросы"></a>
+  <a href="#вопросы-по-экрану"><img src="docs/readme/go-ask.svg" width="140" alt="Ask · Вопросы по снимку экрана"></a>
+  <a href="#управление-панелью"><img src="docs/readme/go-controls.svg" width="140" alt="Controls · Тема и прозрачность"></a>
+</p>
+
+<p align="center">
+  <a href="#первый-запуск">Первый запуск</a> &nbsp;·&nbsp;
+  <a href="#без-интернета">Без интернета</a> &nbsp;·&nbsp;
+  <a href="#поиск-в-интернете">Поиск в интернете</a> &nbsp;·&nbsp;
+  <a href="#горячие-клавиши">Горячие клавиши</a>
+</p>
+
+Нажмите на любую из четырёх анимаций ниже, чтобы раскрыть настройки и примеры.
 
 ## Live guide
 
 Покажите Glass условие задачи и откройте редактор на том же мониторе. Glass запомнит условие и будет подсказывать по одному шагу. В этом примере он предлагает строку `return sum(prices)`, а затем выделяет кнопку **Run**. Вы сами решаете, что вставить и когда запустить код.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/guide-hint.png">
-  <img src="docs/readme/live-guide.svg" width="100%" alt="Live guide подсказывает return sum(prices) во второй строке. Вы вставляете код и нажимаете подсвеченную кнопку Run. Программа выводит 42.">
-</picture>
-
-1. Откройте **Listen → Live guide**. Выберите [локальную модель с поддержкой изображений](#без-интернета) или [GPT Realtime](#через-api). В поле **Screen** укажите монитор и закройте на нём окна с личными данными.
-2. Для работы без звука оставьте **Screen only**. Чтобы спросить вслух, выберите **Microphone** в поле **Audio source**. Чтобы Glass услышал собеседника, с согласия участников выберите **System audio** или **Microphone + system audio**.
-3. Откройте условие. При желании укажите цель в **Goal**, например «Помоги дописать функцию total». Нажмите **Start Live guide**. Если выбрали микрофон, теперь можно задать вопрос. Дождитесь надписи **Screen read** и перейдите в редактор.
-4. Код и текст появляются прямо в строке без рамки. Проверьте подсказку и наберите текст сами или нажмите **Copy text** и вставьте его. Кнопки Glass выделяет рамкой, через которую можно нажимать. **Hide highlight** убирает рамку или текст до нажатия **Show highlight**. Сеанс продолжается.
-
 <details>
-<summary><strong>Как выглядят настройки, ответ и подсветка в Glass</strong></summary>
+<summary><strong>Настройки Live guide и первый шаг</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-live-guide.png"><img src="docs/readme/live-guide.svg" width="100%" alt="Вставьте строку, скройте панели через Ctrl + Alt + H и переключите рамку через Ctrl + Alt + G. Нажмите Run, чтобы получить 42."></picture></summary>
 
 <p align="center">
-  <img src="docs/readme/guide-setup.png" width="43%" alt="Запуск Live guide с локальной моделью, выбранным экраном и целью">
-  <img src="docs/readme/guide-step.png" width="43%" alt="Подсказка return sum(prices) и кнопки копирования текста и паузы">
+  <img src="docs/readme/guide-setup.png" width="350" alt="Запуск Live guide с локальной моделью, выбранным экраном и целью">
+  <img src="docs/readme/guide-step.png" width="350" alt="Подсказка return sum(prices) и кнопки копирования текста и паузы">
 </p>
 
 <p align="center"><img src="docs/readme/guide-hint.png" width="345" alt="Полупрозрачная строка поверх редактора"></p>
 
 </details>
+
+1. Откройте **Listen → Live guide**. Выберите [локальную модель с поддержкой изображений](#без-интернета) или [GPT Realtime](#через-api). В поле **Screen** укажите монитор и закройте на нём окна с личными данными.
+2. Для работы без звука оставьте **Screen only**. Чтобы спросить вслух, выберите **Microphone** в поле **Audio source**. Чтобы Glass услышал собеседника, с согласия участников выберите **System audio** или **Microphone + system audio**.
+3. Откройте условие. При желании укажите цель в **Goal**, например «Помоги дописать функцию total». Нажмите **Start Live guide**. Если выбрали микрофон, теперь можно задать вопрос. Дождитесь надписи **Screen read** и перейдите в редактор.
+4. Код и текст появляются прямо в строке без рамки. Проверьте подсказку и наберите текст сами или нажмите **Copy text** и вставьте его. Кнопки Glass выделяет рамкой, через которую можно нажимать. **Hide highlight** убирает рамку или текст до нажатия **Show highlight**. Сеанс продолжается.
 
 ### Когда Glass отправляет снимок экрана?
 
@@ -74,7 +85,9 @@
 
 В режиме **GPT Realtime** снимки и выбранный звук получает OpenAI. Использование API оплачивается отдельно. Для работы без интернета запустите модель с поддержкой изображений в LM Studio или Ollama. Whisper нужен только для звука.
 
-Пометка **Last step** означает, что Glass показывает предыдущую подсказку, пока проверяет новый экран. Если вы видите **Text only**, модель дала совет без координат. Уточните цель и нажмите **Check now**. Подсказки для ввода текста появляются прямо в строке без рамки.
+При смене экрана Glass убирает прежнюю подсказку и отбрасывает запоздалый ответ. При повторной проверке того же экрана предыдущая подсказка доступна с пометкой **Last step**. Если видите **Text only**, модель дала совет без координат. Уточните цель или нажмите **Check now**.
+
+[↑ К примерам](#как-работает-glass)
 
 ## Какой режим выбрать?
 
@@ -115,7 +128,16 @@
 
 ## Подсказки во время разговора
 
-<img src="docs/readme/realtime.svg" width="100%" alt="Пример Realtime. После отключения микрофона Glass продолжает слушать звук компьютера и дописывает ответ на вопрос о кэше.">
+<details>
+<summary><strong>Настройки микрофона и уровня рассуждения</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-realtime.png"><img src="docs/readme/realtime.svg" width="100%" alt="После нажатия Mute mic Glass продолжает слушать звук компьютера и дописывает ответ о кэше."></picture></summary>
+
+В **Listen → Realtime** выберите **gpt-realtime-2.1**. Под моделью появится **Reasoning effort**. По умолчанию выбран **Low**. Для **Live guide** задайте уровень здесь, перейдите на его вкладку в том же окне и выберите ту же модель. Нажимать **Start Realtime** не нужно.
+
+<p align="center">
+  <img src="docs/readme/reasoning.png" width="420" alt="Пять уровней Reasoning effort для GPT Realtime 2.1 от Minimal до Extra high">
+</p>
+
+</details>
 
 1. Откройте **Listen → Realtime** и выберите локальную модель или GPT Realtime.
 2. Выберите **System audio**, чтобы Glass слышал собеседника, или **Microphone + system audio**, чтобы слышал обе стороны.
@@ -142,8 +164,8 @@
 Пока собеседник говорит или когда ответ уже появился, нажмите **Attach screen** или **Ctrl + Alt + X** (на Mac **⌘ + ⌥ + X**). Если мониторов несколько, выберите нужный перед запуском в поле **Screenshot**.
 
 <p align="center">
-  <img src="docs/readme/attach.png" width="43%" alt="Предпросмотр снимка таблицы с заказами перед отправкой">
-  <img src="docs/readme/local-answer.png" width="43%" alt="Ответ локальной модели с числами 142 и 179 и темой записи">
+  <img src="docs/readme/attach.png" width="350" alt="Предпросмотр снимка таблицы с заказами перед отправкой">
+  <img src="docs/readme/local-answer.png" width="350" alt="Ответ локальной модели с числами 142 и 179 и темой записи">
 </p>
 
 В этом примере Whisper распознал речь из записи, а Gemma 4 прочитала таблицу. В инструкции попросили назвать количество заказов за оба месяца и тему записи.
@@ -156,9 +178,20 @@
 
 Для конспекта откройте **Listen → Transcript** и выберите язык и источник звука. Glass сохранит расшифровку и отправит текст выбранной модели для составления конспекта.
 
+[↑ К примерам](#как-работает-glass)
+
 ## Вопросы по экрану
 
-<img src="docs/readme/ask.svg" width="100%" alt="Пример Ask. По графику с 80 заказами в марте и 100 в апреле Glass рассчитывает рост на 25%.">
+<details>
+<summary><strong>Чем отличаются Screen и Search</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-ask.png"><img src="docs/readme/ask.svg" width="100%" alt="В Ask включён Screen. После нажатия Submit Glass показывает рост заказов с 80 до 100 на 25%. Пользователь копирует ответ."></picture></summary>
+
+Здесь **Screen** выключен, а **Search** включён. В примере ответа видно, где искать ссылки на источники в разделе **Sources**. [Какие модели поддерживают поиск](#поиск-в-интернете).
+
+<p align="center">
+  <img src="docs/readme/search.png" width="690" alt="Пример ответа в Ask с включённым Search и ссылкой в разделе Sources">
+</p>
+
+</details>
 
 Откройте **Ask** и введите или вставьте вопрос. Оставьте **Screen** включённым, чтобы отправить снимок экрана модели с поддержкой изображений. Снимите флажок для отправки только текста. Перед отправкой проверьте, что видно на экране.
 
@@ -173,9 +206,21 @@
 
 По умолчанию поиск выключен. В режимах Local only, Live guide и Transcript он недоступен. Не включайте личные данные в поисковые запросы.
 
+[↑ К примерам](#как-работает-glass)
+
 ## Управление панелью
 
 В **Settings → Controls** выберите тёмную (**Dark**) или светлую (**Light**) тему.
+
+<details>
+<summary><strong>Палитра и настройки прозрачности</strong><br><br><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/still-controls.png"><img src="docs/readme/controls.svg" width="100%" alt="Выбрана светлая тема, прозрачность фона увеличена до 40%. Сквозь фон видны холмы, текст остаётся непрозрачным."></picture></summary>
+
+<p align="center">
+  <img src="docs/readme/palette.png" width="310" alt="Выбор цвета Accent в светлой теме">
+  <img src="docs/readme/transparency.png" width="310" alt="Четыре ползунка прозрачности в тёмной теме">
+</p>
+
+</details>
 
 - **Colors** · Нажмите **Accent** для основных кнопок или **Buttons & fields** для остальных кнопок и полей. Выберите оттенок на полосе **Hue** и цвет в квадрате или введите шестизначный код HEX. У каждой темы свои цвета. **Reset** восстанавливает исходную палитру выбранной темы.
 - **Transparency** · У фона, текста, кнопок с полями и значков отдельные ползунки от 0 до 100%. При 100% соответствующая часть интерфейса исчезает. Чтобы вернуть видимость, нажмите правой кнопкой на значок Glass в трее и выберите **Reset transparency**. Тема и цвета сохранятся.
@@ -201,6 +246,8 @@
 
 Расширение работает в основном документе. Во встроенных фреймах, на элементах со стилем только при наведении и там, где браузер не передаёт элемент Windows, курсор может отличаться. Glass оставляет указатель видимым и пропускает пользовательские картинки курсора. При включённом **Match cursor** клики остаются в Glass. Чтобы нажимать на элементы страницы под ответом, включите **Pass clicks**.
 
+[↑ К примерам](#как-работает-glass)
+
 ## Свои инструкции
 
 Нажмите **Edit instructions** в **Settings → Models** или в **Listen**, выбрав Realtime или Transcript. Библиотека откроется в браузере. Оставьте Glass запущенным, пока редактируете инструкции. В Live guide опишите задачу в поле **Goal**.
@@ -212,8 +259,8 @@
 ## Провайдеры и значок приложения
 
 <p align="center">
-  <img src="docs/readme/providers.png" width="43%" alt="Вкладка Providers с полем для названия локальной модели Ollama">
-  <img src="docs/readme/tray.png" width="43%" alt="В Windows icons выбран стандартный значок окна Application">
+  <img src="docs/readme/providers.png" width="350" alt="Вкладка Providers с полем для названия локальной модели Ollama">
+  <img src="docs/readme/tray.png" width="350" alt="В Windows icons выбран стандартный значок окна Application">
 </p>
 
 В **Settings → Controls → Icon** введите имя приложения и нажмите **Save name**. Имя и выбранный значок применяются к трею и окнам. Для стандартного значка окна в Windows выберите **Windows icons → Application**. Нажмите **Apply in Windows and restart**, чтобы применить имя и значок также в Диспетчере задач. Профиль и настройки сохраняются. Перед перезапуском остановите Listen и дождитесь завершения ответа.
@@ -223,7 +270,7 @@
 ## Как снизить расход памяти
 
 <p align="center">
-  <img src="docs/readme/performance.png" width="43%" alt="В разделе Performance выбран режим Balanced, запущено пять процессов">
+  <img src="docs/readme/performance.png" width="350" alt="В разделе Performance выбран режим Balanced, запущено пять процессов">
 </p>
 
 Откройте **Settings → Controls → Performance**. Рядом с заголовком видно текущее число процессов Glass. Оно зависит от открытых панелей, системы и работы со звуком.
@@ -254,6 +301,8 @@
 | <kbd>S</kbd> | Открыть настройки |
 
 Сочетания меняются в **Settings → Controls → Edit shortcuts**. Нажмите **Edit**, введите новое сочетание и сохраните. В Realtime и Transcript отключить выбранные источники звука с клавиатуры можно и при скрытой панели.
+
+[↑ К примерам](#как-работает-glass)
 
 ## Настройка и разработка
 

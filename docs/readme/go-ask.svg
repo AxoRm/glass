@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96" role="img" aria-labelledby="name">
+  <title id="name">Ask</title>
+  <defs>
+    <linearGradient id="tint" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#0d2038"/><stop offset="1" stop-color="#25538a"/></linearGradient>
+  </defs>
+  <rect x="2.5" y="2.5" width="155" height="91" rx="16" fill="url(#tint)" stroke="#bfddff" stroke-opacity=".42"/>
+  <g stroke="#bfddff" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(18 14) scale(.9)" color="#bfddff"><path d="M10 28H7a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H18l-8 6Zm1-15h14m-14 7h8"/></g>
+    <path d="m122 22 15 15m-14 0h14V23" stroke-width="2" opacity=".9"/>
+  </g>
+  <text x="20" y="75" fill="#fff" font-family="'Segoe UI',Arial,'Liberation Sans',sans-serif" font-size="21" font-weight="600">Ask</text>
+</svg>
