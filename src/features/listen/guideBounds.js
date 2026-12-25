@@ -41,12 +41,16 @@ function detectRows(pixels, width, height, center, top, bottom, minLength) {
         const a = lines[i-1], b = lines[i];
         const dy = b.y - a.y;
         if (dy < Math.max(9, height * .012) || dy > height * .16) continue;
-        if (Math.abs(a.left - b.left) + Math.abs(a.right - b.right) > width * .025) continue;
+        if (Math.abs(a.left - b.left) + Math.abs(a.right - b.right) > Math.min(width * .025, (b.right - b.left) * .04)) continue;
         const y1 = Math.ceil(a.y + dy * .22);
         const y2 = Math.floor(b.y - dy * .22);
         const left = side(Math.min(a.left,b.left), y1, y2, -1);
         const right = side(Math.max(a.right,b.right), y1, y2, 1);
-        if (left != null && right != null) rows.push({left, right, top:a.y, bottom:b.y, height:dy, center:(a.y+b.y)/2});
+        const rowTop = Math.max(a.y, a.end - 1);
+        const rowBottom = Math.min(b.y, b.start + 1);
+        if (left != null && right != null && rowBottom > rowTop) {
+            rows.push({left, right, top:rowTop, bottom:rowBottom, height:rowBottom - rowTop, center:(rowTop + rowBottom)/2});
+        }
     }
     return rows;
 }
@@ -63,7 +67,7 @@ function refineBounds(frame, box, row) {
     const cy = (top + bottom) * height / 2000;
     const radius = Math.max(height * .07, h * height * .0015);
     const scan = x => detectRows(pixels, width, height, x, row ? 1 : Math.max(1, Math.floor(cy - radius)),
-        row ? height : Math.min(height, Math.ceil(cy + radius)), width * Math.max(.1, w / 3000));
+        row ? height : Math.min(height, Math.ceil(cy + radius)), width * (row ? .1 : Math.max(.1, w / 3000)));
     const normalized = r => [r.left / width, r.top / height, r.right / width, r.bottom / height].map(n => n * 1000);
     if (row) {
         const matches = [];
@@ -73,7 +77,7 @@ function refineBounds(frame, box, row) {
             for (const r of scan(x)) {
                 const prev = groups.at(-1)?.at(-1);
                 if (!prev || r.top - prev.bottom > Math.max(prev.height, r.height) * .85 ||
-                    Math.abs(r.left - prev.left) + Math.abs(r.right - prev.right) > width * .025) groups.push([]);
+                    Math.abs(r.left - prev.left) + Math.abs(r.right - prev.right) > Math.min(width * .025, (r.right - r.left) * .04)) groups.push([]);
                 groups.at(-1).push(r);
             }
             for (const group of groups) {
@@ -81,7 +85,11 @@ function refineBounds(frame, box, row) {
                 const r = group[row[0] - 1];
                 const rw = r.right - r.left;
                 if (cx < r.left - rw * .25 || cx > r.right + rw * .25) continue;
-                if (cy < group[0].top - r.height * .8 || cy > group.at(-1).bottom + r.height * .8) continue;
+                const tolerance = Math.min(width * .03, rw * .12);
+                const aligned = Math.abs(left * width / 1000 - r.left) <= tolerance &&
+                    Math.abs(right * width / 1000 - r.right) <= tolerance &&
+                    h * height / 1000 >= r.height * .55 && h * height / 1000 <= r.height * 1.8;
+                if (!aligned && (cy < group[0].top - r.height * .8 || cy > group.at(-1).bottom + r.height * .8)) continue;
                 if (!matches.some(m => m.left === r.left && m.top === r.top)) matches.push(r);
             }
         }

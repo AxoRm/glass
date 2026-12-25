@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { setImmediate: next } = require('node:timers/promises');
-const { LiveGuide, parseStep, changed, ignorePanels } = require('../src/features/listen/liveGuide');
+const { LiveGuide, parseStep, changed } = require('../src/features/listen/liveGuide');
 const { RealtimeSession } = require('../src/features/listen/realtimeSession');
 
 const result = JSON.stringify({ hint: 'Write the formula.', box: [35, 40, 260, 100], text: 'return sum(values)', task: 'Sum values' });
@@ -35,7 +35,7 @@ test('Guide accepts only bounded rectangles, clears control characters and rejec
     const step = parseStep(fence + 'json\n' + result + '\n' + fence);
     assert.deepEqual(step.box, [35, 40, 260, 100]);
     assert.equal(step.text, 'return sum(values)');
-    for (const box of [[1, 2, 0, 3], [0, 0, 1001, 1], [1, '1', 4, 4], [0, 0, 1000, 1000], [-1, 0, 2, 3], null]) {
+    for (const box of [[1, 2, 0, 3], [0, 0, 1, 1], [0, 0, 1001, 1], [1, '1', 4, 4], [0, 0, 1000, 1000], [-1, 0, 2, 3], null]) {
         assert.equal(parseStep(JSON.stringify({ hint: 'Next', box })).box, null);
     }
     assert.throws(() => parseStep('{"hint":"broken'), /readable/);
@@ -45,6 +45,65 @@ test('Guide accepts only bounded rectangles, clears control characters and rejec
     assert.deepEqual(target.box, [125, 500, 250, 600]);
     assert.equal(target.text, '');
     assert.equal(parseStep('{"action":"explain","hint":"More detail","box":[0,0,50,50]}').box, null);
+});
+
+function fineText() {
+    const empty = Buffer.alloc(480 * 270 * 4, 250);
+    const detail = Buffer.from(empty);
+    for (let y = 40; y < 52; y += 2) {
+        for (let x = 138; x < 198; x += 3) {
+            const i = (y * 480 + x) * 4;
+            detail.fill(145, i, i + 3);
+        }
+    }
+    return { empty, detail };
+}
+
+test('Fine text can change on an otherwise identical screen without triggering on a clock or a masked panel', () => {
+    const sample = Buffer.alloc(160 * 90 * 4, 250);
+    const { empty, detail } = fineText();
+    assert.equal(changed(sample, sample, empty, detail), true);
+    const clock = Buffer.from(empty);
+    for (let y = 12; y < 24; y++) clock.fill(0, y * 480 * 4, (y * 480 + 14) * 4);
+    assert.equal(changed(sample, sample, empty, clock), false);
+    const { maskRegions } = require('../src/features/common/services/screenMask');
+    const size = {width:480, height:270};
+    maskRegions(detail, size, {x:0, y:0, ...size}, [{x:130, y:35, width:78, height:30}], true);
+    assert.equal(changed(sample, sample, empty, detail), false);
+    assert.equal(changed(sample, sample, detail, empty), false);
+});
+
+test('A selection followed immediately by navigation submits only the settled page and rejects a late response', async t => {
+    const { empty, detail } = fineText();
+    const sample = Buffer.alloc(160 * 90 * 4, 250);
+    let frame = { displayId:'7', sample, detail:empty, base64:'initial' };
+    const qa = fixture(t, { capture: async () => frame });
+    const { guide } = qa;
+    guide.start();
+    await next();
+    qa.time = 4200;
+    frame = { ...frame, sample:Buffer.alloc(sample.length, 120), base64:'selection' };
+    await guide.tick();
+    assert.equal(qa.hidden, true);
+    assert.equal(guide.state, 'waiting');
+    assert.equal(qa.requests.length, 1);
+    qa.time += 220;
+    frame = { ...frame, sample, detail, base64:'next' };
+    const ask = guide.ask;
+    guide.ask = async request => {
+        frame = { ...frame, detail:empty, base64:'later' };
+        return ask(request);
+    };
+    await guide.tick();
+    assert.equal(guide.state, 'waiting');
+    assert.equal(qa.draws.length, 1);
+    assert.equal(guide.previous, null);
+    qa.time += 2000;
+    guide.ask = ask;
+    await guide.tick();
+    assert.deepEqual(qa.requests.map(request => request.image), ['initial', 'next', 'later']);
+    assert.equal(guide.state, 'ready');
+    assert.equal(qa.draws.length, 2);
 });
 
 test('Guide detects text updates in a fixed layout while ignoring a pointer or a ticking clock', () => {
@@ -66,10 +125,11 @@ test('Local screen comparison ignores the moving Glass panels on a left-hand dis
     const updated = Buffer.from(original);
     updated.fill(255, 0, 160 * 4 * 10);
     assert.equal(changed(original, updated), true);
-    ignorePanels(updated, { x: -1600, y: -60, width: 1600, height: 900 }, [
+    const { maskRegions } = require('../src/features/common/services/screenMask');
+    maskRegions(updated, {width:160, height:90}, { x: -1600, y: -60, width: 1600, height: 900 }, [
         { x: -1600, y: -60, width: 1600, height: 100 },
         { x: 200, y: 200, width: 500, height: 400 },
-    ]);
+    ], true);
     assert.equal(changed(original, updated), false);
     assert.equal(changed(updated, original), false);
     updated.fill(220, 160 * 4 * 60, 160 * 4 * 65);
@@ -113,15 +173,15 @@ test('The guide pins the display, remembers the task and debounces automatic but
     await guide.tick();
     assert.equal(qa.requests.length, 1);
     qa.color = 125;
-    qa.time = 4500;
+    qa.time = 1999;
     await guide.tick();
     assert.equal(qa.hidden, true);
     assert.equal(qa.states.at(-1).state, 'waiting');
-    qa.time = 5000;
+    qa.time = 2000;
     await guide.tick();
     assert.equal(qa.requests.length, 2);
     assert.equal(JSON.parse(qa.requests[1].context).task, 'Sum values');
-    guide.dismiss();
+    await guide.toggleHighlight();
     assert.equal(qa.hidden, true);
     guide.check();
     await next();
@@ -131,6 +191,65 @@ test('The guide pins the display, remembers the task and debounces automatic but
     assert.equal(qa.states.at(-1).state, 'paused');
     assert.equal(qa.requests.length, 3);
     assert.equal(qa.hidden, true);
+});
+
+test('Switching highlights restores the current visual without sending another request or reviving an old step', async t => {
+    const qa = fixture(t);
+    const { guide } = qa;
+    guide.start();
+    await next();
+    const first = qa.draws[0];
+    await guide.toggleHighlight();
+    assert.equal(qa.hidden, true);
+    assert.equal(qa.states.at(-1).highlightEnabled, false);
+    await guide.toggleHighlight();
+    assert.deepEqual(qa.draws[1], first);
+    assert.equal(qa.requests.length, 1);
+    await guide.toggleHighlight();
+    qa.time = 2000;
+    qa.color = 125;
+    guide.ask = async input => {
+        qa.requests.push(input);
+        return JSON.stringify({ hint: 'Use the menu.', box: [710, 20, 740, 50] });
+    };
+    await guide.tick();
+    assert.equal(qa.requests.length, 2);
+    assert.equal(qa.draws.length, 2);
+    assert.equal(qa.states.at(-1).highlightEnabled, false);
+    await guide.toggleHighlight();
+    assert.equal(qa.draws[2].step.hint, 'Use the menu.');
+    assert.equal(qa.states.at(-1).highlightEnabled, true);
+    assert.equal(qa.requests.length, 2);
+    guide.pause();
+    await guide.toggleHighlight();
+    await guide.toggleHighlight();
+    assert.equal(qa.draws.length, 3);
+    assert.equal(qa.hidden, true);
+    guide.close();
+    await guide.toggleHighlight();
+    assert.equal(qa.draws.length, 3);
+});
+
+test('Turning off highlights while a step is in flight also hides its result until explicitly restored', async t => {
+    let finish;
+    const qa = fixture(t, { ask: () => new Promise(resolve => { finish = resolve; }) });
+    qa.guide.start();
+    await next();
+    await qa.guide.toggleHighlight();
+    finish(result);
+    await next();
+    assert.equal(qa.draws.length, 0);
+    assert.equal(qa.states.at(-1).state, 'ready');
+    await qa.guide.toggleHighlight();
+    assert.equal(qa.draws[0].step.text, 'return sum(values)');
+    qa.color = 220;
+    qa.time = 800;
+    await qa.guide.tick();
+    await qa.guide.toggleHighlight();
+    await qa.guide.toggleHighlight();
+    assert.equal(qa.states.at(-1).state, 'waiting');
+    assert.equal(qa.hidden, true);
+    assert.equal(qa.draws.length, 1);
 });
 
 test('Guide waits for a complete spoken task, keeps it for one step and never displays stale frames', async t => {
@@ -240,14 +359,14 @@ test('Guide clears the previous hint while waiting and sends only the newest scr
     guide.start();
     await next();
     qa.color = 125;
-    qa.time = 3100;
+    qa.time = 1250;
     await guide.tick();
     assert.equal(qa.states.at(-1).state, 'waiting');
     assert.equal(qa.states.at(-1).previous, null);
     assert.equal(qa.states.at(-1).step, null);
     assert.equal(qa.hidden, true);
     qa.color = 220;
-    qa.time = 5000;
+    qa.time = 2000;
     await guide.tick();
     assert.deepEqual(qa.requests.map(request => request.image), ['0', '220']);
     assert.equal(qa.states.at(-1).state, 'ready');

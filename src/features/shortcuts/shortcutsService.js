@@ -1,5 +1,6 @@
 const { globalShortcut, screen } = require('electron');
 const shortcutsRepository = require('./repositories');
+const ShortcutPress = require('./shortcutPress');
 const internalBridge = require('../../bridge/internalBridge');
 const askService = require('../ask/askService');
 const listenService = require('../listen/listenService');
@@ -12,6 +13,8 @@ class ShortcutsService {
         this.unavailableShortcut = '';
         this.windowPool = null;
         this.allWindowVisibility = true;
+        this.visibilityPress = new ShortcutPress();
+        this.highlightPress = new ShortcutPress();
     }
 
     initialize(windowPool) {
@@ -79,6 +82,7 @@ class ShortcutsService {
             toggleSettings: isMac ? 'Cmd+Alt+S' : 'Ctrl+Alt+S',
             closeExtraWindows: isMac ? 'Cmd+Alt+M' : 'Ctrl+Alt+M',
             manualScreenshot: isMac ? 'Cmd+Alt+X' : 'Ctrl+Alt+X',
+            toggleHighlight: isMac ? 'Cmd+Alt+G' : 'Ctrl+Alt+G',
             previousResponse: isMac ? 'Cmd+Alt+[' : 'Ctrl+Alt+[',
             nextResponse: isMac ? 'Cmd+Alt+]' : 'Ctrl+Alt+]',
             scrollUp: isMac ? 'Cmd+Alt+K' : 'Ctrl+Alt+K',
@@ -166,11 +170,8 @@ class ShortcutsService {
         console.log(`[Shortcuts] Saved keybinds.`);
     }
 
-    async toggleVisibilityShortcut() {
-        const now = performance.now();
-        const repeated = now - this.lastVisibilityKey < 400;
-        this.lastVisibilityKey = now;
-        if (!repeated) await this.toggleAllWindowsVisibility();
+    async toggleVisibilityShortcut(accelerator) {
+        if (this.visibilityPress.accept(accelerator)) await this.toggleAllWindowsVisibility();
     }
 
     async askShortcut() {
@@ -331,7 +332,7 @@ class ShortcutsService {
                 registered.add(accelerator);
                 this._registerShortcutSafe(
                     accelerator,
-                    () => this.toggleVisibilityShortcut(),
+                    () => this.toggleVisibilityShortcut(accelerator),
                     `toggleVisibility alias (${accelerator})`
                 );
             }
@@ -341,6 +342,13 @@ class ShortcutsService {
             if (!keybinds[action] || (this.activeAudioSource !== 'both' && this.activeAudioSource !== channel)) continue;
             const ok = this._registerShortcutSafe(this._normalizeAccelerator(keybinds[action]), () => listenService.toggleInput(channel), action);
             if (!ok) sendToRenderer('listen:notice', name + ' shortcut unavailable. Choose a different shortcut in Settings.');
+        }
+        if (!registerOnlyToggleVisibility && listenService.active?.guide && keybinds.toggleHighlight) {
+            const accelerator = this._normalizeAccelerator(keybinds.toggleHighlight);
+            const ok = this._registerShortcutSafe(accelerator, () => {
+                if (this.highlightPress.accept(accelerator)) return listenService.screen('highlight');
+            }, 'toggleHighlight');
+            if (!ok) sendToRenderer('listen:notice', 'Highlight shortcut unavailable. Choose a different one in Settings.');
         }
         if (registerOnlyToggleVisibility || !this.allWindowVisibility) {
             registerToggleVisibilityWithAliases();
@@ -378,7 +386,7 @@ class ShortcutsService {
         this.sendClickThrough();
 
         for (const action in keybinds) {
-            if (['toggleVisibility', 'toggleClickThrough', 'toggleMicrophone', 'toggleSystemAudio'].includes(action)) continue;
+            if (['toggleVisibility', 'toggleClickThrough', 'toggleMicrophone', 'toggleSystemAudio', 'toggleHighlight'].includes(action)) continue;
             const accelerator = this._normalizeAccelerator(keybinds[action]);
             if (!accelerator) continue;
 

@@ -1,5 +1,5 @@
 const { refineBounds } = require('./guideBounds');
-const interval = 5000;
+const interval = 2000;
 const sampleWidth = 160;
 const sampleHeight = 90;
 const guideInstructions = [
@@ -39,7 +39,8 @@ function parseStep(raw) {
     if (Array.isArray(rect) && rect.length === 4 && rect.every(n => Number.isFinite(n) && n >= 0 && n <= 1000)) {
         const [left, top, right, bottom] = rect;
         const scale = right <= 1 && bottom <= 1 && rect.some(n => !Number.isInteger(n)) ? 1000 : 1;
-        if (right > left && bottom > top && (right - left) * (bottom - top) * scale ** 2 < 550000) box = rect.map(n => n * scale);
+        if (right > left && bottom > top && Math.max(right - left, bottom - top) * scale >= 2 &&
+            (right - left) * (bottom - top) * scale ** 2 < 550000) box = rect.map(n => n * scale);
     }
     const text = data.action === 'highlight' || data.action === 'explain' ? '' : clean(data.text, 240);
     const row = Array.isArray(data.row) && data.row.length === 2 && data.row.every(Number.isInteger) &&
@@ -60,21 +61,29 @@ function lightBackground(pixels, [left, top, right, bottom]) {
     return light * 2 > end - start;
 }
 
-function ignorePanels(pixels, display, panels) {
-    const width = sampleWidth;
-    const height = sampleHeight;
-    for (const { x, y, width: w, height: h } of panels) {
-        const left = Math.max(0, Math.floor((x - display.x) * width / display.width) - 1);
-        const top = Math.max(0, Math.floor((y - display.y) * height / display.height) - 1);
-        const right = Math.min(width, Math.ceil((x + w - display.x) * width / display.width) + 1);
-        const bottom = Math.min(height, Math.ceil((y + h - display.y) * height / display.height) + 1);
-        for (let row = top; row < bottom; row++) {
-            for (let col = left; col < right; col++) pixels[(row * width + col) * 4 + 3] = 1;
-        }
+function detailChanged(previous, next) {
+    const width = sampleWidth * 3;
+    if (!previous || !next || previous.length !== next.length || next.length !== width * sampleHeight * 3 * 4) return false;
+    if (previous.equals?.(next)) return false;
+    let firstRow = -1;
+    let minX = width;
+    let maxX = 0;
+    let different = 0;
+    for (let i = 0; i < next.length; i += 4) {
+        if (previous[i+3] === 1 || next[i+3] === 1) continue;
+        const delta = Math.abs(previous[i] - next[i]) + Math.abs(previous[i+1] - next[i+1]) + Math.abs(previous[i+2] - next[i+2]);
+        if (delta < 75) continue;
+        const x = (i / 4) % width;
+        const y = Math.floor(i / (width * 4));
+        if (firstRow < 0) firstRow = y;
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        if (++different >= 100 && maxX - minX >= 36 && y - firstRow >= 5) return true;
     }
+    return false;
 }
 
-function changed(previous, next) {
+function changed(previous, next, previousDetail, nextDetail) {
     if (!previous || !next || !next.length || previous.length !== next.length) return true;
     let different = 0;
     let minX = sampleWidth;
@@ -89,7 +98,7 @@ function changed(previous, next) {
         different++;
     }
     const pixels = next.length / 4;
-    return different > pixels * .012 || (different > pixels * .003 && maxX - minX >= 12);
+    return different > pixels * .012 || (different > pixels * .003 && maxX - minX >= 12) || detailChanged(previousDetail, nextDetail);
 }
 
 class LiveGuide {
@@ -99,6 +108,7 @@ class LiveGuide {
         this.language = clean(language, 32);
         this.revision = 0;
         this.count = 0;
+        this.highlightEnabled = true;
         this.turns = [];
         this.paused = true;
         this.lastRequest = -Infinity;
@@ -107,8 +117,10 @@ class LiveGuide {
 
     status(state, message = '') {
         if (this.closed) return;
+        this.state = state;
+        this.message = message;
         this.show({
-            state, message, count: this.count, display: this.display.name,
+            state, message, highlightEnabled: this.highlightEnabled, count: this.count, display: this.display.name,
             step: this.step || null, previous: this.step ? null : this.previous || null,
         });
     }
@@ -120,7 +132,7 @@ class LiveGuide {
         this.check();
     }
 
-    schedule(delay = 1600) {
+    schedule(delay = 600) {
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.tick(), delay);
         this.timer.unref?.();
@@ -129,6 +141,7 @@ class LiveGuide {
     pause(message = '') {
         this.paused = true;
         this.revision++;
+        this.visual = null;
         clearTimeout(this.timer);
         this.overlay.clear();
         this.lastFrame = null;
@@ -156,8 +169,18 @@ class LiveGuide {
         this.tick();
     }
 
-    dismiss() {
-        this.overlay.clear();
+    async toggleHighlight() {
+        if (this.closed || !this.state) return;
+        this.highlightEnabled = !this.highlightEnabled;
+        this.status(this.state, this.message);
+        if (!this.highlightEnabled) return this.overlay.clear();
+        if (this.state !== 'ready' || !this.visual || this.paused) return;
+        const visual = this.visual;
+        try {
+            await this.overlay.draw(this.display.id, visual);
+        } catch (error) {
+            if (this.highlightEnabled && this.visual === visual && !this.closed && !this.paused) this.pause(error.message);
+        }
     }
 
     async tick() {
@@ -174,10 +197,12 @@ class LiveGuide {
             if (stale()) return;
             if (!manual && this.now() < this.speakingUntil) return;
             if (frame.displayId !== this.display.id) throw new Error('Display changed. Stop and choose a display again.');
-            const different = changed(this.lastFrame, frame.sample);
+            const different = changed(this.lastFrame?.sample, frame.sample, this.lastFrame?.detail, frame.detail);
             if (!manual && !this.pendingVoice && !different) return;
             if (different) this.previous = null;
-            const remaining = this.lastRequest + interval - this.now();
+            this.visual = null;
+            const settle = different && this.lastFrame && frame.detail && !this.pendingVoice ? 220 : 0;
+            const remaining = Math.max(settle, this.lastRequest + interval - this.now());
             if (!manual && remaining > 0) {
                 delay = remaining;
                 this.overlay.clear();
@@ -187,7 +212,7 @@ class LiveGuide {
                 return;
             }
             this.pendingVoice = false;
-            this.lastFrame = frame.sample;
+            this.lastFrame = { sample: frame.sample, detail: frame.detail };
             this.lastRequest = this.now();
             this.count++;
             this.overlay.clear();
@@ -203,7 +228,7 @@ class LiveGuide {
             const latest = await this.capture(this.display.id);
             if (stale()) return;
             if (latest.displayId !== this.display.id) throw new Error('Display changed. Stop and choose a display again.');
-            if (changed(frame.sample, latest.sample)) {
+            if (changed(frame.sample, latest.sample, frame.detail, latest.detail)) {
                 this.previous = null;
                 this.lastFrame = null;
                 this.status('waiting');
@@ -223,8 +248,8 @@ class LiveGuide {
             if (step.box && !step.text) step.box = refineBounds(latest, step.box, step.row);
             this.step = { hint: step.hint, box: step.box, text: step.text };
             if (step.box) {
-                const visual = step.text ? { ...this.step, font: step.font, darkText: lightBackground(latest.sample, step.box) } : this.step;
-                await this.overlay.draw(this.display.id, visual);
+                this.visual = step.text ? { ...this.step, font: step.font, darkText: lightBackground(latest.sample, step.box) } : this.step;
+                if (this.highlightEnabled) await this.overlay.draw(this.display.id, this.visual);
             }
             if (stale()) return this.overlay.clear();
             this.status('ready');
@@ -250,4 +275,4 @@ class LiveGuide {
     }
 }
 
-module.exports = { LiveGuide, guideInstructions, parseStep, changed, ignorePanels };
+module.exports = { LiveGuide, guideInstructions, parseStep, changed };

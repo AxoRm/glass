@@ -38,12 +38,20 @@ async function checkPageChanges(app, header) {
     });
     const demo = await app.evaluate(({ nativeImage }, images) => {
         const { changed } = global.qa.req('./src/features/listen/liveGuide');
-        const [first, time, next] = images.map(url => nativeImage.createFromDataURL(url).resize({ width: 160, height: 90, quality: 'good' }).toBitmap());
-        return { clock: changed(first, time), text: changed(first, next) };
+        const [first, time, next] = images.map(url => {
+            const image = nativeImage.createFromDataURL(url);
+            return [1, 3].map(scale => image.resize({ width: 160 * scale, height: 90 * scale, quality: 'good' }).toBitmap());
+        });
+        return {
+            clock: changed(first[0], time[0], first[1], time[1]),
+            text: changed(first[0], next[0]),
+            fine: changed(first[0], first[0], first[1], next[1]),
+        };
     }, images);
     if (process.argv.includes('--snapshots')) fs.writeFileSync('output/screens/guide-example.png', Buffer.from(images[0].split(',')[1], 'base64'));
     assert.equal(demo.clock, false, 'A timer alone must not trigger a new screenshot request');
     assert.equal(demo.text, true, 'Missed a change of heading and text on the same page');
+    assert.equal(demo.fine, true, 'Missed new text when the small previews looked alike');
 }
 
 async function checkLayout(app, page, save, name) {
@@ -212,8 +220,16 @@ async function check() {
         await button(listen, 'Copy text').click();
         await button(listen, 'Copied').waitFor();
         assert.equal(await listen.evaluate(() => window.qaCopied), 'return sum(prices)');
+        const requests = () => app.evaluate(() => global.qa.requests.length);
+        const beforeToggle = await requests();
         await button(listen, 'Hide highlight').click();
+        await button(listen, 'Show highlight').waitFor();
         assert.equal((await getOverlay()).visible, false);
+        await button(listen, 'Show highlight').click();
+        await button(listen, 'Hide highlight').waitFor();
+        assert.equal((await getOverlay()).visible, true);
+        assert.equal(await overlay.locator('#line').textContent(), 'return sum(prices)');
+        assert.equal(await requests(), beforeToggle);
         await button(listen, 'Pause screen').click();
         await button(listen, 'Resume screen').waitFor();
         const count = () => app.evaluate(() => global.qa.captures);
@@ -292,23 +308,55 @@ async function check() {
         await listen.getByText('Audio continues while the screen is paused.').waitFor();
         await button(listen, 'Resume screen').click();
         await listen.getByText('Screen read', { exact: true }).waitFor();
+        await app.evaluate(() => {
+            const qa = global.qa;
+            const shortcuts = qa.req('./src/features/shortcuts/shortcutsService');
+            const register = shortcuts._registerShortcutSafe.bind(shortcuts);
+            shortcuts._registerShortcutSafe = (key, fn, label) => {
+                if (label === 'toggleHighlight') {
+                    if (key !== shortcuts.getDefaultKeybinds().toggleHighlight) throw Error('Wrong highlight shortcut');
+                    qa.highlight = fn;
+                }
+                return register(key, fn, label);
+            };
+            return shortcuts.registerShortcuts();
+        });
+        const panelsVisible = () => app.evaluate(() => [...global.qa.req('./src/window/windowManager').windowPool.values()].some(win => win.isVisible()));
+        const restore = () => app.evaluate(() => global.qa.req('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
+        const hiddenRequests = await requests();
+        await app.evaluate(() => { global.qa.highlight = null; });
         await header.locator('.hide').click();
         await pause(250);
-        assert.equal((await getOverlay()).visible, false);
-        assert.ok(await app.evaluate(() => global.qa.req('./src/features/listen/listenService').active?.guide.paused));
+        assert.equal(await panelsVisible(), false);
+        assert.ok((await getOverlay()).visible);
+        assert.equal(await app.evaluate(() => global.qa.req('./src/features/listen/listenService').active.guide.paused), false);
         const hiddenCaptures = await count();
-        const requests = () => app.evaluate(() => global.qa.requests.length);
-        const hiddenRequests = await requests();
-        await pause(1800);
-        assert.equal(await count(), hiddenCaptures);
-        await app.evaluate(() => global.qa.req('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
+        await app.evaluate(async () => { await global.qa.highlight(); await global.qa.highlight(); });
+        assert.equal((await getOverlay()).visible, false);
+        await app.evaluate(() => { global.qa.color = 40; });
+        for (let i = 0; i < 80 && await requests() === hiddenRequests; i++) await pause(100);
+        assert.equal(await requests(), hiddenRequests + 1);
+        assert.ok(await count() > hiddenCaptures);
+        await pause(700);
+        assert.equal((await getOverlay()).visible, false);
+        assert.equal(await panelsVisible(), false);
+        await app.evaluate(() => global.qa.highlight());
+        assert.ok((await getOverlay()).visible);
+        assert.equal(await panelsVisible(), false);
+        await restore();
         await listen.getByText('Screen read', {exact:true}).waitFor();
         assert.equal(await requests(), hiddenRequests + 1);
         assert.ok((await getOverlay()).visible);
         await button(listen,'Pause screen').click();
+        await button(listen, 'Resume screen').waitFor();
+        const pausedCount = await count();
         await header.locator('.hide').click();
-        await pause(500);
-        await app.evaluate(() => global.qa.req('./src/features/shortcuts/shortcutsService').toggleAllWindowsVisibility(true));
+        await pause(900);
+        await app.evaluate(() => { global.qa.color = 155; });
+        await pause(800);
+        assert.equal(await count(), pausedCount);
+        assert.equal((await getOverlay()).visible, false);
+        await restore();
         await button(listen,'Resume screen').waitFor();
         assert.equal(await requests(), hiddenRequests + 1);
         await button(listen,'Stop').click();
@@ -329,7 +377,14 @@ async function check() {
             };
             const windows = qa.req('./src/window/windowManager').windowPool;
             qa.shown = [];
-            for (const [name, win] of windows) win.on('show', () => qa.shown.push(name));
+            qa.focused = [];
+            qa.hidden = [];
+            qa.before = [...windows].filter(([, win]) => win.isVisible()).map(([name]) => name);
+            for (const [name, win] of windows) {
+                win.on('show', () => qa.shown.push(name));
+                win.on('focus', () => qa.focused.push(name));
+                win.on('hide', () => qa.hidden.push(name));
+            }
             const device = qa.req('./src/features/common/ai/providers/device');
             const answer = device.answer;
             device.answer = async function* () {
@@ -346,14 +401,29 @@ async function check() {
             const pool = qa.req('./src/window/windowManager').windowPool;
             await qa.hotkey();
             await qa.hotkey();
+            qa.color = 25;
             qa.finish();
             return [...pool].filter(([, win]) => win.isVisible()).map(([name]) => name);
         });
         assert.deepEqual(burst, [], 'A repeated hide shortcut reopened Glass');
         await pause(650);
         assert.deepEqual(await app.evaluate(() => global.qa.shown), []);
-        assert.equal((await getOverlay()).visible, false);
+        assert.equal(await listen.getByText('Late response').count(), 0);
+        await app.evaluate(() => {
+            global.qa.focused = [];
+            global.qa.hidden = [];
+            return global.qa.hotkey();
+        });
+        await pause(500);
         await app.evaluate(() => global.qa.hotkey());
+        await pause(160);
+        const restored = await app.evaluate(() => {
+            const { shown, hidden, focused, before } = global.qa;
+            return { shown, hidden, focused, before };
+        });
+        assert.deepEqual(restored.shown.sort(), restored.before.sort());
+        assert.deepEqual(restored.hidden, []);
+        if (process.platform === 'win32') assert.deepEqual(restored.focused, []);
         await listen.getByText('Screen read', { exact: true }).waitFor();
         await listen.getByText('Run the function to check the total.', { exact: true }).waitFor();
         assert.equal(await listen.getByText('Late response').count(), 0);

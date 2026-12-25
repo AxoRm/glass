@@ -360,6 +360,7 @@ function changeAllWindowsVisibility(windowPool, targetVisibility) {
   
       windowPool.forEach((win, name) => {
         if (win && !win.isDestroyed() && win.isVisible()) {
+          movementManager.cancelAnimation(win);
           lastVisibleWindows.add(name);
         } else if (win?.requestedVisible) {
           win.requestedVisible = false;
@@ -386,7 +387,9 @@ function changeAllWindowsVisibility(windowPool, targetVisibility) {
     }
     lastVisibleWindows.forEach(name => {
       const win = windowPool.get(name);
-      if (win && !win.isDestroyed()) showOverlay(win);
+      if (!win || win.isDestroyed() || win.isVisible()) return;
+      if (process.platform === 'win32') win.showInactive();
+      if (!win.isVisible()) showOverlay(win);
     });
   }
 

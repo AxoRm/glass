@@ -585,6 +585,7 @@ export class SettingsView extends LitElement {
                     </label>` : ''}
                 <div class="row">Mute or unmute mic <kbd>${keys.toggleMicrophone || 'Off'}</kbd></div>
                 <div class="row">Mute or unmute system audio <kbd>${keys.toggleSystemAudio || 'Off'}</kbd></div>
+                <div class="row">Show or hide Live guide highlights <kbd>${keys.toggleHighlight || 'Off'}</kbd></div>
                 <div class="row">Attach screen in Realtime <kbd>${keys.manualScreenshot || 'Off'}</kbd></div>
                 <button @click=${() => api.openShortcutSettingsWindow()}>Edit shortcuts</button>
             </div>

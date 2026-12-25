@@ -24,7 +24,7 @@ class GuideOverlay {
                     preload: path.join(__dirname, '../ui/guide/preload.js'),
                 },
             });
-            contentProtection.register(win);
+            contentProtection.register(win, () => this.regions);
             if (process.platform === 'win32') {
                 markScreenOverlay(win);
                 keepOnTop(win);

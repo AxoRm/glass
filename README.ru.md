@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.3/Glass-0.6.3-Windows-x64-Setup.exe"><img src="docs/readme/windows.svg" width="216" alt="Скачать Windows x64 · Setup.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.3/Glass-0.6.3-macOS-arm64.dmg"><img src="docs/readme/macos.svg" width="216" alt="Скачать macOS · Apple silicon · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.3/Glass-0.6.3-Linux-x64.AppImage"><img src="docs/readme/linux.svg" width="216" alt="Скачать Linux x64 · AppImage"></a>
   <br>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.3/Glass-0.6.3-Windows-x64-Portable.exe"><img src="docs/readme/portable.svg" width="216" alt="Скачать Windows x64 · Portable.exe"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.3/Glass-0.6.3-macOS-x64.dmg"><img src="docs/readme/intel.svg" width="216" alt="Скачать macOS · Intel · DMG"></a>
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.3/Glass-0.6.3-Linux-x64.deb"><img src="docs/readme/deb.svg" width="216" alt="Скачать Linux x64 · DEB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AxoRm/glass/releases/tag/v0.6.2">Glass 0.6.2</a> &nbsp;·&nbsp;
-  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.2/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/tag/v0.6.3">Glass 0.6.3</a> &nbsp;·&nbsp;
+  <a href="https://github.com/AxoRm/glass/releases/download/v0.6.3/SHA256SUMS.txt">Контрольные суммы</a> &nbsp;·&nbsp;
   <a href="https://github.com/AxoRm/glass/releases">Все версии</a>
 </p>
 
@@ -50,7 +50,7 @@
 1. Откройте **Listen → Live guide**. Выберите [локальную модель с поддержкой изображений](#без-интернета) или [GPT Realtime](#через-api). В поле **Screen** укажите монитор и закройте на нём окна с личными данными.
 2. Для работы без звука оставьте **Screen only**. Чтобы спросить вслух, выберите **Microphone** в поле **Audio source**. Чтобы Glass услышал собеседника, с согласия участников выберите **System audio** или **Microphone + system audio**.
 3. Откройте условие. При желании укажите цель в **Goal**, например «Помоги дописать функцию total». Нажмите **Start Live guide**. Если выбрали микрофон, теперь можно задать вопрос. Дождитесь надписи **Screen read** и перейдите в редактор.
-4. Код и текст появляются прямо в строке без рамки. Проверьте подсказку и наберите текст сами или нажмите **Copy text** и вставьте его. Кнопки Glass выделяет рамкой, через которую можно нажимать. **Hide highlight** убирает текущую подсказку с экрана. Сеанс продолжается.
+4. Код и текст появляются прямо в строке без рамки. Проверьте подсказку и наберите текст сами или нажмите **Copy text** и вставьте его. Кнопки Glass выделяет рамкой, через которую можно нажимать. **Hide highlight** убирает рамку или текст до нажатия **Show highlight**. Сеанс продолжается.
 
 <details>
 <summary><strong>Как выглядят настройки, ответ и подсветка в Glass</strong></summary>
@@ -66,11 +66,11 @@
 
 ### Когда Glass отправляет снимок экрана?
 
-Модель получает снимок выбранного монитора при запуске и после нажатия **Resume screen**. Glass отслеживает изменения на компьютере. Если содержимое экрана изменилось или прозвучал вопрос, Glass может отправить новый снимок, но не чаще раза в пять секунд.
+Модель получает снимок выбранного монитора при запуске и после нажатия **Resume screen**. Glass отслеживает изменения на компьютере. Если содержимое экрана изменилось или прозвучал вопрос, Glass может отправить новый снимок, но не чаще раза в две секунды. Если экран часто меняется, расходы на API могут вырасти.
 
 - **Check now** сразу отправляет снимок без предпросмотра. Сочетание клавиш — **Ctrl + Alt + X** в Windows и Linux или **⌘ + ⌥ + X** на Mac.
 - **Pause screen** приостанавливает отправку снимков. Выбранные источники звука остаются включёнными.
-- **Hide** убирает рамку и приостанавливает отправку снимков. Когда вы вернёте панель, проверка экрана возобновится, если вы сами не нажали **Pause screen**. Выбранный звук остаётся включённым. **Stop** завершает сеанс.
+- **Hide** скрывает панели. Рамка остаётся, Live guide продолжает проверять выбранный экран. **Ctrl + Alt + G** (**⌘ + ⌥ + G** на Mac) скрывает и возвращает рамку или текст даже при скрытых панелях. **Stop** завершает сеанс.
 
 В режиме **GPT Realtime** снимки и выбранный звук получает OpenAI. Использование API оплачивается отдельно. Для работы без интернета запустите модель с поддержкой изображений в LM Studio или Ollama. Whisper нужен только для звука.
 
@@ -89,9 +89,11 @@
 
 В **Settings → Controls** переключатель **Hide Glass from supported screen captures** управляет защитой окон Glass, включая текст и рамки Live guide. Настройку можно менять во время сеанса. В [поддерживаемых приложениях](https://www.electronjs.org/docs/latest/api/browser-window#winsetcontentprotectionenable-macos-windows) защита исключает окна Glass из снимков и записей экрана. Результат зависит от системы и способа захвата. Перед демонстрацией проверьте короткую запись.
 
-**Если кто-то смотрит на ваш монитор**, нажмите **Hide**, чтобы убрать панель с экрана. Вернуть её можно через **Ctrl + Alt + H** в Windows и Linux или **⌘ + ⌥ + H** на Mac. В трее выберите **Show** с именем приложения. По умолчанию это **Show Glass**.
+В поддерживаемых версиях Windows Glass исключает свои окна из снимков для Ask, Realtime и Live guide, даже когда защита от захвата выключена. Если система не показывает содержимое под панелью, Glass закрашивает эту область на снимке. При необходимости переместите панель в сторону.
 
-**Hide** приостанавливает автоматические снимки Live guide. В Live guide, Realtime и Transcript выбранный звук остаётся включённым. Чтобы завершить сеанс, нажмите **Stop**. Можно настроить [запуск сразу в трее](docs/HIDDEN-LAUNCH-RU.md).
+**Ctrl + Alt + H** (**⌘ + ⌥ + H** на Mac) скрывает и возвращает панели. В Live guide **Ctrl + Alt + G** (**⌘ + ⌥ + G** на Mac) отдельно управляет подсветкой. Вернуть панели можно и через **Show Glass** в трее.
+
+**Live guide продолжает делать снимки при скрытых панелях.** Если нужна пауза, перед скрытием нажмите **Pause screen**. В Live guide, Realtime и Transcript выбранный звук остаётся включённым. Чтобы завершить сеанс, нажмите **Stop**. Можно настроить [запуск сразу в трее](docs/HIDDEN-LAUNCH-RU.md).
 
 ## Первый запуск
 
@@ -191,7 +193,7 @@
 
 Если над графиком или кнопкой увеличения вы видите обычную стрелку, попробуйте расширение **Glass Cursor** для Windows.
 
-1. [Скачайте Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.6.2/Glass-0.6.2-Browser.zip) и распакуйте архив в папку, которую не будете удалять.
+1. [Скачайте Glass Cursor](https://github.com/AxoRm/glass/releases/download/v0.6.3/Glass-0.6.3-Browser.zip) и распакуйте архив в папку, которую не будете удалять.
 2. Откройте `edge://extensions` или `chrome://extensions`. Включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлом `manifest.json`.
 3. Включите **Match cursor** в Glass. На нужной странице нажмите **Glass Cursor** в меню расширений браузера. На значке появится **ON**. Чтобы отключить расширение на странице, нажмите ещё раз или перезагрузите вкладку.
 
@@ -240,7 +242,8 @@
 
 | Клавиша | Действие |
 | --- | --- |
-| <kbd>H</kbd> | Скрыть или вернуть окна Glass |
+| <kbd>H</kbd> | Скрыть или вернуть панели Glass |
+| <kbd>G</kbd> | Скрыть или вернуть рамку или текст Live guide |
 | <kbd>C</kbd> | Включить или выключить пропуск кликов через Ask и Listen |
 | <kbd>J</kbd> / <kbd>K</kbd> | Прокрутить ответ Ask вниз или вверх |
 | <kbd>V</kbd> | Выключить или включить микрофон в Glass |

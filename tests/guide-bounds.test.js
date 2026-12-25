@@ -70,3 +70,35 @@ test('Invalid row hints cannot select a different row', () => {
         assert.equal(parseStep(JSON.stringify({hint:'Save',row})).row,null);
     }
 });
+
+test('A matching row width and height can recover a vertical offset outside the list', () => {
+    const frame = makeRows(1920,1080);
+    checkBounds(refineBounds(frame, [276,16,668,52], [3,4]), frame.rows[2]);
+    const button = [276,16,344,52];
+    assert.deepEqual(refineBounds(frame, button, [3,4]), button);
+});
+
+test('A narrow list in a wider card does not count the card header or footer as extra rows', () => {
+    const width = 1920;
+    const height = 1080;
+    const pixels = Buffer.alloc(width * height * 4, 250);
+    function rectangle(left, top, right, bottom) {
+        for (const y of [top, bottom]) {
+            pixels.fill(200, (y * width + left) * 4, (y * width + right + 1) * 4);
+        }
+        for (let y = top; y <= bottom; y++) {
+            for (const x of [left, right]) pixels.fill(200, (y * width + x) * 4, (y * width + x + 1) * 4);
+        }
+    }
+    rectangle(774, 40, 1146, 259);
+    for (let i = 0; i < 4; i++) rectangle(786, 121 + i * 24, 1134, 141 + i * 24);
+    const frame = { width, height, bitmap: () => pixels };
+    checkBounds(refineBounds(frame, [409,12,591,31], [4,4]), [409,179,591,198]);
+    for (const y of [145, 169, 193]) {
+        for (const [i, shade] of [218, 243, 250, 243, 218].entries()) {
+            const start = ((y - 4 + i) * width + 786) * 4;
+            pixels.fill(shade, start, start + 349 * 4);
+        }
+    }
+    checkBounds(refineBounds(frame, [409,12,591,31], [3,4]), [409.4,156.5,591,175], 1.1);
+});

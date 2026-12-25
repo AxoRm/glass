@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Glass Cursor",
-    "version": "0.6.2",
+    "version": "0.6.3",
     "description": "Use the current page’s CSS cursors with Match cursor in Glass for Windows. Click again to turn it off.",
     "permissions": ["activeTab", "scripting"],
     "action": { "default_title": "Enable Glass Cursor on this page" },

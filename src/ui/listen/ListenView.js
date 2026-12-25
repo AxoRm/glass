@@ -18,7 +18,7 @@ export class ListenView extends LitElement {
         updatingFilter: {state:true}, filterError: {state:true},
         search: {state:true},
         preview: {state:true}, displayId: {state:true}, working: {state:true},
-        guide: {state:true}, guideSource: {state:true}, guideModel: {state:true}, goal: {state:true}, dismissed: {state:true},
+        guide: {state:true}, guideSource: {state:true}, guideModel: {state:true}, goal: {state:true},
         showSummary: {state:true}, copied: {state:true}, elapsed: {state:true},
     };
     static styles = css`
@@ -141,7 +141,6 @@ export class ListenView extends LitElement {
             if (event === 'listen:guide') {
                 this.guide = data;
                 this.copied = false;
-                if (data.state === 'ready') this.dismissed = false;
             }
             if (event === 'listen:screen') {
                 const moveFocus = !data || this.preview?.id !== data.id || this.preview?.at !== data.at;
@@ -227,7 +226,6 @@ export class ListenView extends LitElement {
         }
         if (phase === 'connecting') {
             this.guide = null;
-            this.dismissed = false;
             this.muted = {};
             this.responses = [];
             this.showSummary = false;
@@ -327,8 +325,8 @@ export class ListenView extends LitElement {
             </label>
             ${missing ? html`<p class="error" role="status">${missing}</p>` : html`
                 <p class="guide-note">${local ? 'Your computer processes' : 'OpenAI receives'} screenshots${audio ? ' and audio' : ''}.
-                    Up to one automatic snapshot every 5 seconds.${local ? '' : ' API charges apply.'}
-                    ${audio ? 'Ask before listening.' : ''} Hide pauses the screen${audio ? ', audio stays on' : ''}.</p>`}
+                    Up to one automatic snapshot every 2 seconds, even when hidden.${local ? '' : ' API charges apply.'}
+                    ${audio ? 'Ask before listening.' : ''} Use Pause screen to pause snapshots.</p>`}
             <button class="start" ?disabled=${!!missing} @click=${this.start}>Start Live guide</button>
         `;
     }
@@ -336,7 +334,7 @@ export class ListenView extends LitElement {
     renderGuideSession() {
         const stopped = this.phase === 'stopped';
         const active = this.phase === 'active';
-        const { state, message, step, previous, count = 0, display } = this.guide || {};
+        const { state, message, step, previous, count = 0, display, highlightEnabled = true } = this.guide || {};
         const answer = step || previous;
         const paused = state === 'paused';
         const status = stopped ? 'Stopped' : !active ? 'Connecting…' : paused ? 'Screen paused'
@@ -365,8 +363,10 @@ export class ListenView extends LitElement {
                     ${this.keys.manualScreenshot ? html`<kbd>${this.keys.manualScreenshot}</kbd>` : ''}</button>
             </div>` : ''}
             <div class="guide-actions">
-                ${active && state === 'ready' && step?.box && !this.dismissed ? html`
-                    <button @click=${() => { this.dismissed = true; api.screen('dismiss'); }}>Hide highlight</button>` : ''}
+                ${active && !paused && (state === 'ready' && step?.box || !highlightEnabled) ? html`
+                    <button aria-label=${highlightEnabled ? 'Hide highlight' : 'Show highlight'}
+                        @click=${() => api.screen('highlight')}>${highlightEnabled ? 'Hide highlight' : 'Show highlight'}
+                        ${this.keys.toggleHighlight ? html`<kbd>${this.keys.toggleHighlight}</kbd>` : ''}</button>` : ''}
                 ${answer ? html`<button @click=${this.copy}>${this.copied ? 'Copied' : answer.text ? 'Copy text' : 'Copy step'}</button>` : ''}
             </div>
             ${active && source !== 'none' ? html`<footer class="inputs">

@@ -1,7 +1,7 @@
 const SttService = require('./stt/sttService');
 const SummaryService = require('./summary/summaryService');
 const { RealtimeSession } = require('./realtimeSession');
-const { LiveGuide, ignorePanels } = require('./liveGuide');
+const { LiveGuide } = require('./liveGuide');
 const { noiseFilter, supportsScreen } = require('../common/ai/providers/realtime');
 const device = require('../settings/deviceSettings');
 const screenCapture = require('../common/services/screenCapture');
@@ -118,15 +118,7 @@ class ListenService {
                     const overlay = new GuideOverlay();
                     run.guide = new LiveGuide({
                         goal, display, language: app.getLocale(), overlay,
-                        capture: async id => {
-                            const bounds = screen.getAllDisplays().find(item => String(item.id) === id)?.bounds;
-                            if (!bounds) throw new Error('Display disconnected. Choose another display.');
-                            const panels = [...pool().values()].filter(w => !w.isDestroyed() && w.isVisible());
-                            const regions = [...panels.map(w => w.getBounds()), ...overlay.regions];
-                            const frame = await screenCapture.captureScreen(id, true);
-                            ignorePanels(frame.sample, bounds, regions);
-                            return frame;
-                        },
+                        capture: id => screenCapture.captureScreen(id, true),
                         ask: request => run.realtime.guideStep(request),
                         show: state => {
                             if (this.active === run) this.sendToRenderer('listen:guide', state);
@@ -134,22 +126,9 @@ class ListenService {
                     });
                     const stop = () => { if (this.active === run) this.closeSession(); };
                     const changed = (_event, target) => { if (String(target.id) === display.id) stop(); };
-                    const hide = () => {
-                        if (this.active !== run || run.guide.paused) return;
-                        run.resumeGuide = true;
-                        run.guide.pause();
-                    };
-                    const show = () => {
-                        if (this.active !== run || !run.resumeGuide || !win.isVisible()) return;
-                        run.resumeGuide = false;
-                        run.guide.start();
-                    };
-                    run.startGuide = () => {
-                        run.resumeGuide = true;
-                        show();
-                    };
+                    run.startGuide = () => run.guide.start();
                     const events = [
-                        [win, 'hide', hide], [win, 'show', show], [win, 'closed', stop], [win.webContents, 'render-process-gone', stop],
+                        [win, 'closed', stop], [win.webContents, 'render-process-gone', stop],
                         [win.webContents, 'did-start-loading', stop], [powerMonitor, 'lock-screen', stop],
                         [powerMonitor, 'suspend', stop], [screen, 'display-removed', changed],
                         [screen, 'display-metrics-changed', changed],
@@ -250,12 +229,13 @@ class ListenService {
     async screen(action = 'capture', id, questionId) {
         const run = this.active;
         const visible = () => this.active === run && pool().get('listen')?.isVisible();
-        if (run?.guide && visible()) {
+        if (run?.guide) {
+            if (action === 'highlight') return run.guide.toggleHighlight();
+            if (!visible()) return;
             if (run.source !== 'none' && run.seen.size !== (run.source === 'both' ? 2 : 1)) return;
             if (action === 'capture') run.guide.check();
             if (action === 'pause') run.guide.pause();
             if (action === 'resume') run.guide.start();
-            if (action === 'dismiss') run.guide.dismiss();
             return;
         }
         if (!run?.realtime?.vision || !visible() || run.seen.size !== (run.source === 'both' ? 2 : 1)) return;
